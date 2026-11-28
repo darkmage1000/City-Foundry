@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage }
+    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -18,6 +18,10 @@ namespace CityFoundry
         ZoneDrawing zoneDrawing;
         Interstate interstate;
         CityTraffic traffic;
+        UtilityLinkDrawing linkDrawing;
+        Vector3? linkStart, linkHover;
+        Vector2Int? fieldCell;
+        BuildingLot fieldSite;
         BuildTool tool;
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
@@ -30,6 +34,7 @@ namespace CityFoundry
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
             zoneDrawing = new ZoneDrawing(transform, mapMaterial);
+            linkDrawing = new UtilityLinkDrawing(transform,mapMaterial);
             roadDrawing.Rebuild(roads);
             interstate = new Interstate(transform, mapMaterial);
             traffic = new CityTraffic(transform, mapMaterial, roads, zoning);
@@ -46,6 +51,8 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) SetTool(BuildTool.Power);
             if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) SetTool(BuildTool.Water);
             if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) SetTool(BuildTool.Sewage);
+            if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) SetTool(BuildTool.Line);
+            if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9)) SetTool(BuildTool.Trench);
             if (zoning.Grow(Time.time))
             {
                 traffic.NetworkChanged(roads, zoning);
@@ -56,7 +63,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
-                if (tool != BuildTool.Road) SetTool(BuildTool.Road);
+                if (tool != BuildTool.Road && !linkStart.HasValue) SetTool(BuildTool.Road);
                 ClearPreview();
                 return;
             }
@@ -65,7 +72,8 @@ namespace CityFoundry
             bool inside = mouse.x >= 0 && mouse.x < Screen.width && mouse.y >= 0 && mouse.y < Screen.height;
             Vector3? world = inside && !hud.Covers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
             bool click = Input.GetMouseButtonDown(0);
-            if (tool != BuildTool.Road) UpdateZoning(world, click);
+            if (UtilityLinks.IsLink(tool)) UpdateLink(world,click);
+            else if (tool != BuildTool.Road) UpdateZoning(world, click);
             else UpdateRoad(world, click);
         }
 
@@ -87,24 +95,60 @@ namespace CityFoundry
                     zoning.Survey(roads);
                     traffic.NetworkChanged(roads, zoning);
                     roadDrawing.Rebuild(roads);
+                    linkDrawing.Refresh(tool, roads, zoning);
                     map.UpdateWoodland(roads, zoning);
                 }
             }
             roadDrawing.Preview(anchor, hover, valid || anchor == hover);
         }
 
+        void UpdateLink(Vector3? world, bool click)
+        {
+            Vector3? point = world.HasValue ? zoning.Links.Snap(tool,world.Value,roads,zoning) : null;
+            if (linkHover == point && !click) return;
+            linkHover = point;
+            valid = point.HasValue && (!linkStart.HasValue || zoning.Links.CanPlace(tool,linkStart.Value,point.Value));
+            if (click && valid)
+            {
+                if (!linkStart.HasValue) linkStart = point;
+                else if (zoning.Links.Place(tool,linkStart.Value,point.Value))
+                {
+                    history.Push(tool);
+                    linkStart = null;
+                    traffic.NetworkChanged(roads,zoning);
+                    linkDrawing.Refresh(tool,roads,zoning);
+                    zoneDrawing.ShowFrontage(zoning, tool);
+                }
+            }
+            linkDrawing.Preview(linkStart,point,valid);
+        }
+
         void UpdateZoning(Vector3? world, bool click)
         {
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
+            if (lot == null && world.HasValue && CityServices.IsFacility(tool))
+            {
+                Vector2Int cell = RoadNetwork.Snap(world.Value);
+                if (fieldCell != cell)
+                {
+                    fieldCell = cell;
+                    fieldSite = zoning.FieldSite(cell,roads);
+                }
+                lot = fieldSite;
+            }
             if (lot != hoverLot)
             {
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            if (!click || !zoning.Mark(lot, tool, Time.time)) return;
+            if (!click || lot == null || lot.Zoned) return;
+            bool placed = lot.Remote ? zoning.MarkField(lot,tool,Time.time,roads) : zoning.Mark(lot,tool,Time.time);
+            if (!placed) return;
+            fieldCell = null;
             history.Push(tool);
             zoneDrawing.Hover(null, tool);
             zoneDrawing.Rebuild(zoning);
+            linkDrawing.Refresh(tool,roads,zoning);
             zoneDrawing.ShowFrontage(zoning, tool);
             map.UpdateWoodland(roads, zoning);
         }
@@ -114,11 +158,16 @@ namespace CityFoundry
             if (tool == next) return;
             tool = next;
             ClearPreview();
+            linkDrawing.Refresh(tool,roads,zoning);
             zoneDrawing.ShowFrontage(zoning, tool);
         }
 
         void ClearPreview()
         {
+            linkStart = linkHover = null;
+            fieldCell = null;
+            fieldSite = null;
+            linkDrawing.Preview(null,null,false);
             anchor = hover = null;
             hoverLot = null;
             valid = blockedByLot = false;
@@ -130,7 +179,13 @@ namespace CityFoundry
         {
             ClearPreview();
             if (history.Count == 0) return;
-            if (history.Pop() != BuildTool.Road)
+            BuildTool last = history.Pop();
+            if (UtilityLinks.IsLink(last))
+            {
+                zoning.Links.Undo(last);
+                traffic.NetworkChanged(roads,zoning);
+            }
+            else if (last != BuildTool.Road)
             {
                 zoning.UndoLastLot(roads);
                 traffic.NetworkChanged(roads, zoning);
@@ -143,21 +198,28 @@ namespace CityFoundry
                 traffic.NetworkChanged(roads, zoning, removed: true);
                 roadDrawing.Rebuild(roads);
             }
+            linkDrawing.Refresh(tool,roads,zoning);
             zoneDrawing.ShowFrontage(zoning, tool);
             map.UpdateWoodland(roads, zoning);
         }
 
         string Prompt()
         {
+            if (UtilityLinks.IsLink(tool))
+            {
+                if (!linkStart.HasValue) return "Click a facility socket, street, existing span, or grid point to start";
+                if (linkHover.HasValue && !valid) return "Choose a different endpoint without overlapping an existing span";
+                return "Click to finish the connection · Esc cancels";
+            }
             if (tool != BuildTool.Road)
             {
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
                 if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
-                if (zoning.Available.Count == 0) return "Extend a road to open more lots";
-                if (tool == BuildTool.Power) return "Place power plant · 16 units along connected roads";
+                if (tool == BuildTool.Power) return "Place a plant on a roadside lot or clear ground · 16 power units";
                 if (tool == BuildTool.Water) return "Place water works · 12 units · requires electricity";
                 if (tool == BuildTool.Sewage) return "Place treatment works · 12 units · requires electricity";
+                if (zoning.Available.Count == 0) return "Extend a road to open more lots";
                 return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
@@ -181,10 +243,12 @@ namespace CityFoundry
                 case RoadHud.Action.Power: SetTool(BuildTool.Power); break;
                 case RoadHud.Action.Water: SetTool(BuildTool.Water); break;
                 case RoadHud.Action.Sewage: SetTool(BuildTool.Sewage); break;
+                case RoadHud.Action.Line: SetTool(BuildTool.Line); break;
+                case RoadHud.Action.Trench: SetTool(BuildTool.Trench); break;
                 case RoadHud.Action.Undo: Undo(); break;
             }
         }
 
-        void OnDestroy() { traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

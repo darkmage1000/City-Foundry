@@ -9,14 +9,17 @@ namespace CityFoundry
         public readonly Vector3 Center, Along, Back;
         public readonly float HalfWidth;
         public readonly int Style;
+        public readonly bool Remote;
+        public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
         public Supply Supply { get; set; }
         public bool Completed { get; private set; }
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
 
-        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth)
+        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false)
         {
+            Remote = remote;
             Center = center; Along = along; Back = back; HalfWidth = halfWidth;
             int seed = Mathf.RoundToInt(center.x * 11) * 397 ^ Mathf.RoundToInt(center.z * 17);
             Style = (seed & int.MaxValue) % 12;
@@ -76,6 +79,7 @@ namespace CityFoundry
         readonly List<BuildingLot> available = new(), marked = new();
         public IReadOnlyList<BuildingLot> Available => available;
         public IReadOnlyList<BuildingLot> Marked => marked;
+        public readonly UtilityLinks Links = new();
         public readonly CityServices Utilities = new();
         int completedCount;
         readonly int[] completed = new int[(int)BuildTool.Sewage + 1];
@@ -121,6 +125,20 @@ namespace CityFoundry
             foreach (var lot in marked) if (lot.Contains(world)) return lot;
             foreach (var lot in available) if (lot.Contains(world)) return lot;
             return null;
+        }
+
+        public BuildingLot FieldSite(Vector2Int cell, RoadNetwork roads)
+        {
+            var lot = new BuildingLot(RoadNetwork.World(cell),Vector3.right,Vector3.forward,3.2f,true);
+            return Fits(lot,roads,-1) ? lot : null;
+        }
+
+        public bool MarkField(BuildingLot lot, BuildTool use, float now, RoadNetwork roads)
+        {
+            if (lot == null || !lot.Remote || !CityServices.IsFacility(use) || !Fits(lot,roads,-1)) return false;
+            lot.Mark(use,now);
+            marked.Add(lot);
+            return true;
         }
 
         public bool Mark(BuildingLot lot, BuildTool use, float now)

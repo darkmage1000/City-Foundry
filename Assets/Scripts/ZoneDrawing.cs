@@ -20,16 +20,16 @@ namespace CityFoundry
         public void ShowFrontage(LotZoning zoning, BuildTool tool)
         {
             outlines.Clear();
-            if (tool != BuildTool.Road)
+            if (tool != BuildTool.Road && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
-            if (CityServices.IsFacility(tool))
+            if (CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool))
             {
-                Supply selected = CityServices.Service(tool);
+                Supply selected = tool == BuildTool.Line ? Supply.Power : tool == BuildTool.Trench ? Supply.Water | Supply.Sewage : CityServices.Service(tool);
                 foreach (var lot in zoning.Marked)
                 {
                     if (!lot.Completed) continue;
                     if (CityServices.IsFacility(lot.Use) && lot.Use != tool) continue;
-                    bool supplied = (lot.Supply & selected) != 0;
+                    bool supplied = (lot.Supply & selected) == selected;
                     Border(outlines, lot, Tint(supplied ? 0x28775e : 0xb64d36), .34f, .19f);
                 }
             }

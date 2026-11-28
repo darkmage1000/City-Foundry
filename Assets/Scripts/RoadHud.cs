@@ -5,7 +5,7 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Undo }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo }
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -14,7 +14,7 @@ namespace CityFoundry
         static Rect Brand => new(20, 20, 218, 59);
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
-        static Rect Tray => new((W - 640) / 2, H - 166, 640, 124);
+        static Rect Tray => new((W - 640) / 2, H - 201, 640, 159);
         static Rect Hint => new((W - 640) / 2, H - 42, 640, 24);
 
         public bool Covers(Vector3 screenPoint)
@@ -115,18 +115,22 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+12,r.y+49,154,32),"5   Power plant",tool==BuildTool.Power)) action=Action.Power;
             if (ToolButton(new Rect(r.x+171,r.y+49,154,32),"6   Water works",tool==BuildTool.Water)) action=Action.Water;
             if (ToolButton(new Rect(r.x+330,r.y+49,208,32),"7   Sewage treatment",tool==BuildTool.Sewage)) action=Action.Sewage;
+            if (ToolButton(new Rect(r.x+12,r.y+85,154,31),"8   Power line",tool==BuildTool.Line)) action=Action.Line;
+            if (ToolButton(new Rect(r.x+171,r.y+85,154,31),"9   Pipe trench",tool==BuildTool.Trench)) action=Action.Trench;
             Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
             if (canUndo)
             {
                 if (ToolButton(undo, "Undo   Z", false)) action = Action.Undo;
             }
             else GUI.Label(undo, "Undo   Z", footer);
-            GUI.Label(new Rect(r.x + 15, r.y + 87, r.width - 30, 29), prompt, body);
+            GUI.Label(new Rect(r.x + 15, r.y + 122, r.width - 30, 29), prompt, body);
             r = Hint;
             Box(r, Tint(0x38524e));
             string hint = CityServices.IsFacility(tool)
                 ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
                 : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
+            if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
+            if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";
             GUI.Label(r, hint, footer);
             GUI.matrix = old;
             return action;

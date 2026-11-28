@@ -6,7 +6,11 @@ The western interstate carries through traffic in both directions. Its diamond i
 
 ## City utilities
 
-Place a power plant (5), water works (6), and sewage treatment works (7) on vacant roadside lots. Roads carry all three services through connected intersections. Separate street networks have separate supplies.
+Place a power plant (5), water works (6), or sewage treatment works (7) on a roadside lot or on clear ground inside the survey grid. Streets distribute power, water and sewage service to their roadside lots. Separate street networks can share service through utility connections.
+
+Choose **Power line (8)** to string overhead wires, or **Pipe trench (9)** to see underground and lay a blue water main and a purple sewer together. Click a facility socket, street, existing span, or grid point, then click the other end. Click the same endpoint again to start another segment. A branch connects where an endpoint touches a span of the same kind. Mid-span crossings stay separate. Escape cancels an unfinished span and Undo removes the last placement.
+
+To supply a neighborhood from across a field, run a power line from the plant to the street. Connect remote water and sewage works to electricity, then lay a trench from each works to the street or to an existing connected trench. Each facility has a gold socket while a connection tool is selected. The water main and sewer share an excavation and have independent capacity and destinations.
 
 A plant produces 16 power units. A well and a treatment works each need one power unit to operate and each provides 12 units of its service. Facilities receive power first. Homes need one unit of each service, shops two, and factories three. Completed lots receive their full requirement for each service in zoning order while capacity is available.
 
@@ -22,8 +26,8 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 | --- | --- |
 | Pan | WASD, arrow keys, or hold and drag the middle mouse button |
 | Zoom toward the pointer | Mouse wheel |
-| Zoom at the center of the view | + or Ã¢Ë†â€™ |
-| Select a tool | Click its toolbar button, or press 1 for roads, 2 for residential, 3 for business, 4 for industrial, and 5–7 for utilities |
+| Zoom at the center of the view | + or − |
+| Select a tool | Click its toolbar button, or press 1 for roads, 2 for residential, 3 for business, 4 for industrial, 5–7 for facilities, 8 for power lines, or 9 for pipe trenches |
 | Place a road | With the road tool, left-click a start point and an end point within the survey grid |
 | Zone a building | With a zoning tool, left-click an outlined lot on either side of a road |
 | Cancel the preview | Escape or right-click |
@@ -33,4 +37,4 @@ Each grid interval is four metres. Roadside lots follow the street angle. Roads 
 
 ## Windows build
 
-Choose **City Foundry Ã¢â€ â€™ Build Windows playtest** in the Unity Editor. Launch `Builds/Windows/City Foundry.exe`, keeping the files in the build folder together.
+Choose **City Foundry → Build Windows playtest** in the Unity Editor. Launch `Builds/Windows/City Foundry.exe`, keeping the files in the build folder together.

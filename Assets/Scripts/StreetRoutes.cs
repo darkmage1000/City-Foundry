@@ -54,7 +54,7 @@ namespace CityFoundry
             var frontage = new Dictionary<BuildingLot,Vector2Int>();
             foreach(var lot in zoning.Marked)
             {
-                if(!lot.Completed) continue;
+                if(!lot.Completed || lot.Remote) continue;
                 Vector3 curb=lot.Center-lot.Back*(BuildingLot.HalfDepth+RoadNetwork.ShoulderRadius+.25f);
                 for(int i=0;i<count;i++)
                 {
@@ -97,7 +97,13 @@ namespace CityFoundry
             }
             var lotComponents = new Dictionary<BuildingLot,int>();
             foreach (var entry in frontage) lotComponents[entry.Key] = components[entry.Value];
-            zoning.Utilities.Recalculate(zoning.Marked, lotComponents);
+            foreach (var lot in zoning.Marked)
+                if (lot.Completed && !lotComponents.ContainsKey(lot)) lotComponents[lot] = ++id;
+            var roadDistricts = new int[count];
+            for (int i=0; i<count; i++) roadDistricts[i] = components[Key(start[i])];
+            var power = zoning.Links.Connect(BuildTool.Line,roads,roadDistricts,lotComponents,id);
+            var pipes = zoning.Links.Connect(BuildTool.Trench,roads,roadDistricts,lotComponents,id);
+            zoning.Utilities.Recalculate(zoning.Marked, power, pipes);
             foreach (var entry in frontage)
                 if (entry.Key.Supply == Supply.All) addresses.Add(entry.Value);
             if(!neighbors.ContainsKey(Root)) return;

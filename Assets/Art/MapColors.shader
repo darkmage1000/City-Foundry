@@ -1,11 +1,18 @@
 Shader "City Foundry/Map Colors"
 {
+    Properties
+    {
+        [HideInInspector] _DepthTest ("Depth test", Float) = 4
+        [HideInInspector] _DepthWrite ("Depth write", Float) = 1
+    }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
         Pass
         {
             Cull Off
+            ZTest [_DepthTest]
+            ZWrite [_DepthWrite]
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
