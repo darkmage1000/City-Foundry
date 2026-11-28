@@ -6,16 +6,18 @@ namespace CityFoundry
     internal sealed class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad }
-        public bool RoadMenu;
+        public bool RoadMenu, BudgetOpen;
         public RoadType ChosenRoad;
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
-        GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
+        GUIStyle title, body, small, darkText, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
         static float W => Screen.width / Scale;
         static float H => Screen.height / Scale;
         static Rect Brand => new(20, 20, 218, 59);
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
+        static Rect Treasury => new(20, 85, 282, 67);
+        static Rect BudgetPanel => new(20, 156, 282, 234);
         static Rect Tray => new((W - 640) / 2, H - 201, 640, 159);
         static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
         static Rect Hint => new((W - 640) / 2, H - 42, 640, 24);
@@ -23,7 +25,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -43,6 +45,7 @@ namespace CityFoundry
             title = Text(23, Paper, true);
             small = Text(11, Mint, true);
             body = Text(15, Paper);
+            darkText = Text(14, Ink);
             darkSmall = Text(10, Ink, true);
             darkNumber = Text(22, Ink, true);
             footer = Text(12, Paper, false, TextAnchor.MiddleCenter);
@@ -96,7 +99,47 @@ namespace CityFoundry
             return GUI.Button(cell, GUIContent.none, GUIStyle.none);
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, bool canUndo, float length, LotZoning zoning)
+        void DrawBudget(CityBudget budget)
+        {
+            Rect r = Treasury;
+            Box(r, Ink);
+            GUI.Label(new Rect(r.x + 12, r.y + 5, 160, 16), $"TREASURY   /   MONTH {budget.Month}", small);
+            GUI.Label(new Rect(r.x + 12, r.y + 22, 173, 37), CityBudget.Money(budget.Cash), title);
+            if (ToolButton(new Rect(r.xMax - 99, r.y + 21, 87, 31), "B   Budget", BudgetOpen))
+                ToggleBudget();
+            if (!BudgetOpen) return;
+
+            r = BudgetPanel;
+            Box(r, Paper);
+            GUI.Label(new Rect(r.x + 12, r.y + 6, 90, 19), "TAX RATES", darkSmall);
+            GUI.Label(new Rect(r.x + 193, r.y + 6, 85, 19), "TAX / MONTH", darkSmall);
+            string[] names = { "Homes", "Shops", "Factories" };
+            for (int i = 0; i < CityBudget.Sectors.Length; i++)
+            {
+                BuildTool sector = CityBudget.Sectors[i];
+                float y = r.y + 28 + i * 29;
+                GUI.Label(new Rect(r.x + 12, y, 65, 23), names[i], darkText);
+                if (ToolButton(new Rect(r.x + 82, y, 25, 23), "−", false)) budget.ChangeRate(sector, -1);
+                GUI.Label(new Rect(r.x + 111, y, 40, 23), $"{budget.Rate(sector)}%", darkText);
+                if (ToolButton(new Rect(r.x + 151, y, 25, 23), "+", false)) budget.ChangeRate(sector, 1);
+                GUI.Label(new Rect(r.x + 193, y, 83, 23), CityBudget.Money(budget.Revenue(sector)), darkText);
+            }
+            Box(new Rect(r.x + 12, r.y + 117, r.width - 24, 1), Tint(0xc9ccb9));
+            GUI.Label(new Rect(r.x + 12, r.y + 122, 260, 20), $"Monthly upkeep    {CityBudget.Money(budget.Upkeep)}", darkText);
+            GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Projected net    {CityBudget.Money(budget.MonthlyTax - budget.Upkeep)} / month", darkText);
+            GUI.Label(new Rect(r.x + 12, r.y + 169, 264, 18),
+                $"Next settlement in {budget.SecondsLeft}s   ·   Last net {CityBudget.Money(budget.LastNet)}", darkSmall);
+            GUI.Label(new Rect(r.x + 12, r.y + 190, 264, 18), "Only completed, fully serviced lots pay tax.", darkSmall);
+            GUI.Label(new Rect(r.x + 12, r.y + 207, 264, 18), "Higher rates slow new development.", darkSmall);
+        }
+
+        public void ToggleBudget()
+        {
+            BudgetOpen = !BudgetOpen;
+            if (BudgetOpen) RoadMenu = false;
+        }
+
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, float length, LotZoning zoning)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -109,6 +152,7 @@ namespace CityFoundry
             GUI.Label(new Rect(r.x + 53, r.y + 6, 160, 29), "City Foundry", title);
             GUI.Label(new Rect(r.x + 54, r.y + 34, 155, 15), "COASTAL SANDBOX", small);
 
+            DrawBudget(budget);
             r = Counter;
             Box(r, Paper);
             GUI.Label(new Rect(r.x + 14, r.y + 6, 112, 16), "ROAD LENGTH", darkSmall);
@@ -151,6 +195,7 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+330,r.y+49,208,32),"7   Sewage treatment",tool==BuildTool.Sewage)) action=Action.Sewage;
             if (ToolButton(new Rect(r.x+12,r.y+85,154,31),"8   Power line",tool==BuildTool.Line)) action=Action.Line;
             if (ToolButton(new Rect(r.x+171,r.y+85,154,31),"9   Pipe trench",tool==BuildTool.Trench)) action=Action.Trench;
+            GUI.Label(new Rect(r.x + 340, r.y + 85, 290, 31), price, body);
             if (RoadMenu)
             {
                 Rect menu = Palette;
@@ -167,7 +212,7 @@ namespace CityFoundry
                 }
             }
             Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
-            if (canUndo)
+            if (budget.CanUndo)
             {
                 if (ToolButton(undo, "Undo   Z", false)) action = Action.Undo;
             }

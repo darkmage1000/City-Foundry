@@ -62,10 +62,10 @@ namespace CityFoundry
                 Mathf.Abs(x * dz - z * dx) <= w * Mathf.Abs(dz) + h * Mathf.Abs(dx);
         }
 
-        public void Mark(BuildTool use, float now)
+        public void Mark(BuildTool use, float now, float buildTimeFactor = 1)
         {
             Use = use;
-            ReadyAt = now + 2f + Style * .14f;
+            ReadyAt = now + (2f + Style * .14f) * buildTimeFactor;
         }
 
         public bool Grow(float now)
@@ -144,10 +144,10 @@ namespace CityFoundry
             return true;
         }
 
-        public bool Mark(BuildingLot lot, BuildTool use, float now)
+        public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
             if (use == BuildTool.Road || lot == null || !available.Remove(lot)) return false;
-            lot.Mark(use, now);
+            lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);
             return true;
         }

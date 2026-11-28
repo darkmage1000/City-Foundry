@@ -4,6 +4,14 @@ A Unity city-building game. Lay a street on the coastal survey grid, choose **Re
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
+## City budget
+
+Start with $50,000 and a funded interstate access road. Each roadside lot costs $300 to develop for housing, $600 for a shop, or $900 for a factory. A power plant costs $8,000, water works $4,000, and sewage treatment $5,000. Roads cost $10–$160 per metre depending on type. Power lines cost $12 per metre and pipe trenches cost $20 per metre. The toolbar shows the exact price when you aim the second endpoint. Undo refunds the original construction charge.
+
+Open **Budget (B)** to set residential, commercial and industrial taxes from 0% to 20%. The starting rate is 10% in each sector. At that rate, a finished, fully serviced home earns the city $120 per month, a shop $250 and a factory $400. Higher rates slow construction on newly designated lots in that sector. Each city-built road, utility span and facility costs 1% of its construction price per month, rounded up to the next dollar. The starter road is funded separately.
+
+One budget month lasts 30 seconds of simulation time. Taxes and upkeep accrue for the portion of the month each rate or asset is active. The month-end settlement credits the difference to the treasury. A deficit can take the treasury below zero. Construction requires enough cash to cover the whole purchase.
+
 ## Roads
 
 Open **Roads** with **1** or **R** and choose a type. The bracket keys cycle through the choices. Click two grid points to build. The first click sets the travel direction on a one-way street. Connect one-way streets into a loop or give visitors another route back to the interchange.
