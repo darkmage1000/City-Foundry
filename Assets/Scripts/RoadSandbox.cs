@@ -216,9 +216,9 @@ namespace CityFoundry
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
                 if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
-                if (tool == BuildTool.Power) return "Place a plant on a roadside lot or clear ground · 16 power units";
-                if (tool == BuildTool.Water) return "Place water works · 12 units · requires electricity";
-                if (tool == BuildTool.Sewage) return "Place treatment works · 12 units · requires electricity";
+                if (tool == BuildTool.Power) return $"Place a plant on a roadside lot or clear ground · {CityServices.PlantCapacity} power units";
+                if (tool == BuildTool.Water) return $"Place water works · {CityServices.WaterCapacity} units · requires electricity";
+                if (tool == BuildTool.Sewage) return $"Place treatment works · {CityServices.TreatmentCapacity} units · requires electricity";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
                 return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }

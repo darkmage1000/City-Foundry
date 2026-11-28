@@ -31,7 +31,7 @@ namespace CityFoundry
         }
 
         public readonly Meter Power = new(), Water = new(), Sewage = new();
-        public const int PlantCapacity = 16, WaterCapacity = 12, TreatmentCapacity = 12;
+        public const int PlantCapacity = 160, WaterCapacity = 120, TreatmentCapacity = 120;
         public static bool IsFacility(BuildTool use) =>
             use == BuildTool.Power || use == BuildTool.Water || use == BuildTool.Sewage;
 

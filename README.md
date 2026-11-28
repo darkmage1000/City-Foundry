@@ -12,7 +12,7 @@ Choose **Power line (8)** to string overhead wires, or **Pipe trench (9)** to se
 
 To supply a neighborhood from across a field, run a power line from the plant to the street. Connect remote water and sewage works to electricity, then lay a trench from each works to the street or to an existing connected trench. Each facility has a gold socket while a connection tool is selected. The water main and sewer share an excavation and have independent capacity and destinations.
 
-A plant produces 16 power units. A well and a treatment works each need one power unit to operate and each provides 12 units of its service. Facilities receive power first. Homes need one unit of each service, shops two, and factories three. Completed lots receive their full requirement for each service in zoning order while capacity is available.
+A plant produces 160 power units. A well and a treatment works each need one power unit to operate and each provides 120 units of its service. Facilities receive power first. Homes need one unit of each service, shops two, and factories three. Completed lots receive their full requirement for each service in zoning order while capacity is available.
 
 The utilities panel shows units served, demanded, and available at full output from online facilities. Select a utility to see green borders on supplied buildings and red borders on buildings missing that service. Hover a completed lot with a zoning or utility tool to inspect its status. Undoing a connection or facility recalculates service immediately.
 

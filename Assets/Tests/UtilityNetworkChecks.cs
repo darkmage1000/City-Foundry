@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -29,7 +30,7 @@ namespace CityFoundry
             var well=Field(-12,7,BuildTool.Water);
             var treatment=Field(-4,7,BuildTool.Sewage);
             zoning.Grow(20); graph.Rebuild(roads,zoning);
-            Check(home.Supply==Supply.None && zoning.Utilities.Power.Capacity==16,"remote plant isolated");
+            Check(home.Supply==Supply.None && zoning.Utilities.Power.Capacity==CityServices.PlantCapacity,"remote plant isolated");
             Vector3 street=RoadNetwork.World(new(-8,0));
             var links=zoning.Links;
             void Link(BuildTool kind,Vector3 a,Vector3 b)
@@ -43,7 +44,7 @@ namespace CityFoundry
             var tap=(street+plant.Socket)*.5f;
             Link(BuildTool.Line,well.Socket,tap);
             Link(BuildTool.Line,treatment.Socket,tap);
-            Check(zoning.Utilities.Water.Capacity==12 && zoning.Utilities.Sewage.Capacity==12,"powered field facilities");
+            Check(zoning.Utilities.Water.Capacity==CityServices.WaterCapacity && zoning.Utilities.Sewage.Capacity==CityServices.TreatmentCapacity,"powered field facilities");
             Check(home.Supply==Supply.Power,"power poles never transmit water");
             Link(BuildTool.Trench,well.Socket,street);
             Check(home.Supply==(Supply.Power|Supply.Water),"water available without treatment");
@@ -61,7 +62,45 @@ namespace CityFoundry
             Link(BuildTool.Line,isolated.Socket,new Vector3(-8,0,12));
             Check(isolated.Supply==Supply.None,"crossing without endpoint is isolated");
             Check(links.Snap(BuildTool.Line,plant.Center,roads,zoning)==plant.Socket,"facility socket snapping");
-            Debug.Log("UTILITY CONNECTIONS VERIFIED");
+            CheckNeighborhoodCapacity();
+            Debug.Log("UTILITY CONNECTIONS AND NEIGHBORHOOD CAPACITY VERIFIED");
+        }
+
+        static void CheckNeighborhoodCapacity()
+        {
+            var services = new CityServices();
+            var lots = new List<BuildingLot>();
+            var district = new Dictionary<BuildingLot, int>();
+
+            void Add(BuildTool use)
+            {
+                var lot = new BuildingLot(Vector3.right * lots.Count * 8, Vector3.right, Vector3.forward, 3);
+                lot.Mark(use, 0);
+                lot.Grow(10);
+                lots.Add(lot);
+                district.Add(lot, 1);
+            }
+
+            void AddFacilities()
+            {
+                Add(BuildTool.Power);
+                Add(BuildTool.Water);
+                Add(BuildTool.Sewage);
+            }
+
+            AddFacilities();
+            for (int i = 0; i < 121; i++) Add(BuildTool.Residential);
+            services.Recalculate(lots, district, district);
+            if (services.Power.Capacity != 160 || services.Power.Served != 123 ||
+                lots.Count(lot => lot.Use == BuildTool.Residential && lot.Supply == Supply.All) != 120 ||
+                lots[lots.Count - 1].Supply != Supply.Power)
+                throw new Exception("Expected one facility set to fully serve 120 homes.");
+
+            AddFacilities();
+            services.Recalculate(lots, district, district);
+            if (services.Power.Capacity != 320 || services.Water.Capacity != 240 || services.Sewage.Capacity != 240 ||
+                lots.Any(lot => lot.Use == BuildTool.Residential && lot.Supply != Supply.All))
+                throw new Exception("Expected a second facility set to double capacity and serve the waiting home.");
         }
     }
 }
