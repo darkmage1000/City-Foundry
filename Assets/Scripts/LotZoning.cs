@@ -10,6 +10,7 @@ namespace CityFoundry
         public readonly float HalfWidth;
         public readonly int Style;
         public float ReadyAt { get; private set; }
+        public Supply Supply { get; set; }
         public bool Completed { get; private set; }
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
@@ -75,7 +76,9 @@ namespace CityFoundry
         readonly List<BuildingLot> available = new(), marked = new();
         public IReadOnlyList<BuildingLot> Available => available;
         public IReadOnlyList<BuildingLot> Marked => marked;
-        readonly int[] completed = new int[(int)BuildTool.Industrial + 1];
+        public readonly CityServices Utilities = new();
+        int completedCount;
+        readonly int[] completed = new int[(int)BuildTool.Sewage + 1];
         public int Count(BuildTool use) => completed[(int)use];
 
         public void Survey(RoadNetwork roads)
@@ -130,12 +133,13 @@ namespace CityFoundry
 
         public bool Grow(float now)
         {
-            if (Count(BuildTool.Residential) + Count(BuildTool.Commercial) + Count(BuildTool.Industrial) == marked.Count) return false;
+            if (completedCount == marked.Count) return false;
             bool changed = false;
             foreach (var lot in marked)
             {
                 if (!lot.Grow(now)) continue;
                 completed[(int)lot.Use]++;
+                completedCount++;
                 changed = true;
             }
             return changed;
@@ -144,7 +148,7 @@ namespace CityFoundry
         public void UndoLastLot(RoadNetwork roads)
         {
             if (marked.Count == 0) return;
-            if (marked[^1].Completed) completed[(int)marked[^1].Use]--;
+            if (marked[^1].Completed) { completed[(int)marked[^1].Use]--; completedCount--; }
             marked.RemoveAt(marked.Count - 1);
             Survey(roads);
         }

@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+
+namespace CityFoundry
+{
+    [Flags]
+    internal enum Supply { None = 0, Power = 1, Water = 2, Sewage = 4, All = Power | Water | Sewage }
+
+    internal sealed class CityServices
+    {
+        internal sealed class Meter
+        {
+            public int Capacity, Demand, Served;
+            public bool Allocate(int units)
+            {
+                Demand += units;
+                if (Served + units > Capacity) return false;
+                Served += units;
+                return true;
+            }
+            public void Clear() { Capacity = Demand = Served = 0; }
+            public void Add(Meter other)
+            {
+                Capacity += other.Capacity; Demand += other.Demand; Served += other.Served;
+            }
+        }
+
+        sealed class District
+        {
+            public readonly Meter Power = new(), Water = new(), Sewage = new();
+        }
+
+        public readonly Meter Power = new(), Water = new(), Sewage = new();
+        public const int PlantCapacity = 16, WaterCapacity = 12, TreatmentCapacity = 12;
+        public static bool IsFacility(BuildTool use) =>
+            use == BuildTool.Power || use == BuildTool.Water || use == BuildTool.Sewage;
+
+        public static Supply Service(BuildTool use) => use switch
+        {
+            BuildTool.Power => Supply.Power, BuildTool.Water => Supply.Water,
+            BuildTool.Sewage => Supply.Sewage, _ => Supply.None
+        };
+
+        public void Recalculate(IReadOnlyList<BuildingLot> lots, Dictionary<BuildingLot,int> components)
+        {
+            Power.Clear(); Water.Clear(); Sewage.Clear();
+            var districts = new Dictionary<int,District>();
+            foreach (var lot in lots)
+            {
+                lot.Supply = Supply.None;
+                if (!components.TryGetValue(lot, out int id)) continue;
+                if (!districts.TryGetValue(id, out var district)) districts[id] = district = new();
+                if (lot.Use == BuildTool.Power)
+                {
+                    district.Power.Capacity += PlantCapacity;
+                    lot.Supply = Supply.Power;
+                }
+            }
+            // Pumps and treatment works receive electricity before other buildings.
+            foreach (var lot in lots)
+            {
+                if (lot.Use != BuildTool.Water && lot.Use != BuildTool.Sewage) continue;
+                if (!components.TryGetValue(lot, out int id)) continue;
+                var district = districts[id];
+                if (!district.Power.Allocate(1)) continue;
+                lot.Supply = Supply.Power | Service(lot.Use);
+                if (lot.Use == BuildTool.Water) district.Water.Capacity += WaterCapacity;
+                else district.Sewage.Capacity += TreatmentCapacity;
+            }
+            foreach (var lot in lots)
+            {
+                if (IsFacility(lot.Use) || !components.TryGetValue(lot, out int id)) continue;
+                int demand = lot.Use == BuildTool.Industrial ? 3 : lot.Use == BuildTool.Commercial ? 2 : 1;
+                var district = districts[id];
+                if (district.Power.Allocate(demand)) lot.Supply |= Supply.Power;
+                if (district.Water.Allocate(demand)) lot.Supply |= Supply.Water;
+                if (district.Sewage.Allocate(demand)) lot.Supply |= Supply.Sewage;
+            }
+            foreach (var district in districts.Values)
+            {
+                Power.Add(district.Power); Water.Add(district.Water); Sewage.Add(district.Sewage);
+            }
+        }
+
+        public static string Status(BuildingLot lot)
+        {
+            if (IsFacility(lot.Use))
+                return (lot.Supply & Supply.Power) == 0 ? "Offline · needs electricity" : "Online";
+            if (lot.Supply == Supply.All) return "Fully serviced";
+            var missing = Supply.All & ~lot.Supply;
+            return $"Needs {missing.ToString().ToLowerInvariant()}";
+        }
+    }
+}

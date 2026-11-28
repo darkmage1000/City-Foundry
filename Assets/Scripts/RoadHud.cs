@@ -5,7 +5,7 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Commercial, Industrial, Undo }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Undo }
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -13,13 +13,14 @@ namespace CityFoundry
         static float H => Screen.height / Scale;
         static Rect Brand => new(20, 20, 218, 59);
         static Rect Counter => new(W - 393, 20, 373, 59);
-        static Rect Tray => new((W - 640) / 2, H - 127, 640, 85);
+        static Rect Services => new(W - 393, 84, 373, 85);
+        static Rect Tray => new((W - 640) / 2, H - 166, 640, 124);
         static Rect Hint => new((W - 640) / 2, H - 42, 640, 24);
 
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return Brand.Contains(pos) || Counter.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -88,6 +89,21 @@ namespace CityFoundry
             CountAt(r.x + 209, "SHOPS", BuildTool.Commercial);
             CountAt(r.x + 294, "FACTORIES", BuildTool.Industrial);
 
+            r = Services;
+            Box(r, Paper);
+            GUI.Label(new Rect(r.x+14,r.y+3,140,17), "CITY UTILITIES", darkSmall);
+            GUI.Label(new Rect(r.x+170,r.y+3,195,17), "SERVED  /  DEMAND  /  CAPACITY", darkSmall);
+            void ServiceRow(string name, int row, CityServices.Meter meter)
+            {
+                float y = r.y+21+row*19;
+                Box(new Rect(r.x+14,y+6,7,7), Tint(meter.Served < meter.Demand ? 0xb64d36 : 0x588a72));
+                GUI.Label(new Rect(r.x+28,y,145,18),name,darkSmall);
+                GUI.Label(new Rect(r.x+170,y,185,18),$"{meter.Served}   /   {meter.Demand}   /   {meter.Capacity}",darkSmall);
+            }
+            ServiceRow("ELECTRICITY",0,zoning.Utilities.Power);
+            ServiceRow("WATER",1,zoning.Utilities.Water);
+            ServiceRow("SEWAGE TREATMENT",2,zoning.Utilities.Sewage);
+
             r = Tray;
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
@@ -96,16 +112,22 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x + 153, r.y + 11, 140, 32), "2   Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x + 298, r.y + 11, 120, 32), "3   Business", tool == BuildTool.Commercial)) action = Action.Commercial;
             if (ToolButton(new Rect(r.x + 423, r.y + 11, 115, 32), "4   Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
+            if (ToolButton(new Rect(r.x+12,r.y+49,154,32),"5   Power plant",tool==BuildTool.Power)) action=Action.Power;
+            if (ToolButton(new Rect(r.x+171,r.y+49,154,32),"6   Water works",tool==BuildTool.Water)) action=Action.Water;
+            if (ToolButton(new Rect(r.x+330,r.y+49,208,32),"7   Sewage treatment",tool==BuildTool.Sewage)) action=Action.Sewage;
             Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
             if (canUndo)
             {
                 if (ToolButton(undo, "Undo   Z", false)) action = Action.Undo;
             }
             else GUI.Label(undo, "Undo   Z", footer);
-            GUI.Label(new Rect(r.x + 15, r.y + 48, r.width - 30, 29), prompt, body);
+            GUI.Label(new Rect(r.x + 15, r.y + 87, r.width - 30, 29), prompt, body);
             r = Hint;
             Box(r, Tint(0x38524e));
-            GUI.Label(r, "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel", footer);
+            string hint = CityServices.IsFacility(tool)
+                ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
+                : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
+            GUI.Label(r, hint, footer);
             GUI.matrix = old;
             return action;
         }

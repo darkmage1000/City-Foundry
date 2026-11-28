@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum BuildTool { Road, Residential, Commercial, Industrial }
+    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -43,10 +43,14 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
             if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
+            if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) SetTool(BuildTool.Power);
+            if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) SetTool(BuildTool.Water);
+            if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) SetTool(BuildTool.Sewage);
             if (zoning.Grow(Time.time))
             {
-                zoneDrawing.Rebuild(zoning);
                 traffic.NetworkChanged(roads, zoning);
+                zoneDrawing.Rebuild(zoning);
+                zoneDrawing.ShowFrontage(zoning, tool);
             }
             traffic.Step(Time.deltaTime);
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
@@ -148,9 +152,12 @@ namespace CityFoundry
             if (tool != BuildTool.Road)
             {
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
-                if (hoverLot?.Completed == true) return hoverLot.Use switch { BuildTool.Commercial => "Open shop", BuildTool.Industrial => "Completed factory", _ => "Occupied home" };
+                if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
+                if (tool == BuildTool.Power) return "Place power plant · 16 units along connected roads";
+                if (tool == BuildTool.Water) return "Place water works · 12 units · requires electricity";
+                if (tool == BuildTool.Sewage) return "Place treatment works · 12 units · requires electricity";
                 return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
@@ -171,6 +178,9 @@ namespace CityFoundry
                 case RoadHud.Action.Residential: SetTool(BuildTool.Residential); break;
                 case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
                 case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
+                case RoadHud.Action.Power: SetTool(BuildTool.Power); break;
+                case RoadHud.Action.Water: SetTool(BuildTool.Water); break;
+                case RoadHud.Action.Sewage: SetTool(BuildTool.Sewage); break;
                 case RoadHud.Action.Undo: Undo(); break;
             }
         }

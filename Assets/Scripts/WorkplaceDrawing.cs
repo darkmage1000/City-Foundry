@@ -77,7 +77,7 @@ namespace CityFoundry
             }
         }
 
-        static void Box(MapMesh mesh, BuildingLot lot, float left, float right, float front, float back,
+        internal static void Box(MapMesh mesh, BuildingLot lot, float left, float right, float front, float back,
             float low, float high, Color color)
         {
             Vector3 a = lot.Point(left,front,high), b = lot.Point(right,front,high);

@@ -22,6 +22,17 @@ namespace CityFoundry
             outlines.Clear();
             if (tool != BuildTool.Road)
                 foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
+            if (CityServices.IsFacility(tool))
+            {
+                Supply selected = CityServices.Service(tool);
+                foreach (var lot in zoning.Marked)
+                {
+                    if (!lot.Completed) continue;
+                    if (CityServices.IsFacility(lot.Use) && lot.Use != tool) continue;
+                    bool supplied = (lot.Supply & selected) != 0;
+                    Border(outlines, lot, Tint(supplied ? 0x28775e : 0xb64d36), .34f, .19f);
+                }
+            }
             outlines.Apply();
         }
 
@@ -59,12 +70,15 @@ namespace CityFoundry
         {
             BuildTool.Commercial => Tint(0x64a9c3),
             BuildTool.Industrial => Tint(0xd6ad60),
+            BuildTool.Power => Tint(0xe2ba50), BuildTool.Water => Tint(0x67afd4),
+            BuildTool.Sewage => Tint(0xad94bf),
             _ => residential
         };
 
         void DrawLot(BuildingLot lot)
         {
             if (lot.Use == BuildTool.Residential) DrawHouse(lot);
+            else if (CityServices.IsFacility(lot.Use)) UtilityDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
             else WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
         }
 

@@ -51,6 +51,7 @@ namespace CityFoundry
                 Vector3 crossing=start[i]+diff[i]*s;
                 points[i].Add(crossing); points[j].Add(crossing);
             }
+            var frontage = new Dictionary<BuildingLot,Vector2Int>();
             foreach(var lot in zoning.Marked)
             {
                 if(!lot.Completed) continue;
@@ -60,7 +61,7 @@ namespace CityFoundry
                     float t=Mathf.Clamp01(Vector3.Dot(curb-start[i],diff[i])/diff[i].sqrMagnitude);
                     Vector3 projection=start[i]+diff[i]*t;
                     if((projection-curb).sqrMagnitude>.001f) continue;
-                    points[i].Add(projection); addresses.Add(Key(projection)); break;
+                    points[i].Add(projection); frontage[lot] = Key(projection); break;
                 }
             }
             for(int i=0;i<count;i++)
@@ -75,6 +76,30 @@ namespace CityFoundry
                     Link(a,b); Link(b,a);
                 }
             }
+            // Utilities may operate on a self-contained street network without an interstate link.
+            var components = new Dictionary<Vector2Int,int>();
+            var pending = new Queue<Vector2Int>();
+            int id = 0;
+            foreach (var seed in neighbors.Keys)
+            {
+                if (components.ContainsKey(seed)) continue;
+                components[seed] = ++id;
+                pending.Enqueue(seed);
+                while (pending.Count > 0)
+                {
+                    foreach (var next in neighbors[pending.Dequeue()])
+                    {
+                        if (components.ContainsKey(next)) continue;
+                        components[next] = id;
+                        pending.Enqueue(next);
+                    }
+                }
+            }
+            var lotComponents = new Dictionary<BuildingLot,int>();
+            foreach (var entry in frontage) lotComponents[entry.Key] = components[entry.Value];
+            zoning.Utilities.Recalculate(zoning.Marked, lotComponents);
+            foreach (var entry in frontage)
+                if (entry.Key.Supply == Supply.All) addresses.Add(entry.Value);
             if(!neighbors.ContainsKey(Root)) return;
             var queue=new Queue<Vector2Int>();
             queue.Enqueue(Root); parent[Root]=Root;
