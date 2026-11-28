@@ -10,6 +10,7 @@ namespace CityFoundry
         public readonly float HalfWidth;
         public readonly int Style;
         public readonly bool Remote;
+        public readonly Vector3 StreetAddress;
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
         public Supply Supply { get; set; }
@@ -17,9 +18,10 @@ namespace CityFoundry
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
 
-        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false)
+        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false, Vector3 streetAddress = default)
         {
             Remote = remote;
+            StreetAddress = streetAddress;
             Center = center; Along = along; Back = back; HalfWidth = halfWidth;
             int seed = Mathf.RoundToInt(center.x * 11) * 397 ^ Mathf.RoundToInt(center.z * 17);
             Style = (seed & int.MaxValue) % 12;
@@ -54,7 +56,7 @@ namespace CityFoundry
             Vector3 mid = (a + b) * .5f - Center, half = (b - a) * .5f;
             float x = Vector3.Dot(mid, Along), z = Vector3.Dot(mid, Back);
             float dx = Vector3.Dot(half, Along), dz = Vector3.Dot(half, Back);
-            float w = HalfWidth + RoadNetwork.ShoulderRadius, h = HalfDepth + RoadNetwork.ShoulderRadius;
+            float w = HalfWidth + road.Profile.Radius, h = HalfDepth + road.Profile.Radius;
             // Separating axes of the lot and the road segment in lot-local coordinates.
             return Mathf.Abs(x) <= w + Mathf.Abs(dx) && Mathf.Abs(z) <= h + Mathf.Abs(dz) &&
                 Mathf.Abs(x * dz - z * dx) <= w * Mathf.Abs(dz) + h * Mathf.Abs(dx);
@@ -91,6 +93,7 @@ namespace CityFoundry
             for (int r = 0; r < roads.Segments.Count; r++)
             {
                 Road road = roads.Segments[r];
+                if (!road.Profile.Frontage) continue;
                 Vector3 start = RoadNetwork.World(road.Start);
                 Vector3 along = (RoadNetwork.World(road.End) - start).normalized;
                 Vector3 right = Vector3.Cross(Vector3.up, along);
@@ -102,8 +105,8 @@ namespace CityFoundry
                     for (int side = -1; side <= 1; side += 2)
                     {
                         Vector3 back = right * side;
-                        Vector3 center = curb + back * (RoadNetwork.ShoulderRadius + .25f + BuildingLot.HalfDepth);
-                        var lot = new BuildingLot(center, along, back, pitch * .5f - .18f);
+                        Vector3 center = curb + back * (road.Profile.Radius + .25f + BuildingLot.HalfDepth);
+                        var lot = new BuildingLot(center, along, back, pitch * .5f - .18f, streetAddress: curb);
                         if (Fits(lot, roads, r)) available.Add(lot);
                     }
                 }

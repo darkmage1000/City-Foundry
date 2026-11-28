@@ -8,7 +8,8 @@ namespace CityFoundry
     internal sealed class StreetRoutes
     {
         readonly Dictionary<Vector2Int,List<Vector2Int>> neighbors = new();
-        readonly Dictionary<Vector2Int,Vector2Int> parent = new();
+        readonly Dictionary<(Vector2Int, Vector2Int), RoadType> directions = new();
+        readonly Dictionary<Vector2Int,Vector2Int> outbound = new(), inbound = new();
         readonly List<Vector2Int> reachable = new(), addresses = new();
         static Vector2Int Key(Vector3 p) => new(Mathf.RoundToInt(p.x*1000),Mathf.RoundToInt(p.z*1000));
         static Vector3 World(Vector2Int k) => new(k.x/1000f,.14f,k.y/1000f);
@@ -17,7 +18,7 @@ namespace CityFoundry
 
         public void Rebuild(RoadNetwork roads, LotZoning zoning)
         {
-            neighbors.Clear(); parent.Clear(); reachable.Clear(); addresses.Clear();
+            neighbors.Clear(); directions.Clear(); outbound.Clear(); inbound.Clear(); reachable.Clear(); addresses.Clear();
             int count=roads.Segments.Count;
             var points=new List<Vector3>[count];
             var start=new Vector3[count];
@@ -55,7 +56,7 @@ namespace CityFoundry
             foreach(var lot in zoning.Marked)
             {
                 if(!lot.Completed || lot.Remote) continue;
-                Vector3 curb=lot.Center-lot.Back*(BuildingLot.HalfDepth+RoadNetwork.ShoulderRadius+.25f);
+                Vector3 curb=lot.StreetAddress;
                 for(int i=0;i<count;i++)
                 {
                     float t=Mathf.Clamp01(Vector3.Dot(curb-start[i],diff[i])/diff[i].sqrMagnitude);
@@ -74,6 +75,9 @@ namespace CityFoundry
                     var a=Key(line[j-1]); var b=Key(line[j]);
                     if(a==b) continue;
                     Link(a,b); Link(b,a);
+                    Road road = roads.Segments[i];
+                    directions[(a,b)] = road.Type;
+                    if (!road.Profile.OneWay) directions[(b,a)] = road.Type;
                 }
             }
             // Utilities may operate on a self-contained street network without an interstate link.
@@ -107,18 +111,41 @@ namespace CityFoundry
             foreach (var entry in frontage)
                 if (entry.Key.Supply == Supply.All) addresses.Add(entry.Value);
             if(!neighbors.ContainsKey(Root)) return;
-            var queue=new Queue<Vector2Int>();
-            queue.Enqueue(Root); parent[Root]=Root;
-            while(queue.Count>0)
+            FindRoutes(outbound, false);
+            FindRoutes(inbound, true);
+            foreach (var node in outbound.Keys)
+                if (node != Root && inbound.ContainsKey(node)) reachable.Add(node);
+            addresses.RemoveAll(node => node == Root || !outbound.ContainsKey(node) || !inbound.ContainsKey(node));
+        }
+
+        // Relax travel times in each direction so visitors can legally return to the interchange.
+        void FindRoutes(Dictionary<Vector2Int, Vector2Int> previous, bool reverse)
+        {
+            var time = new Dictionary<Vector2Int, float> { [Root] = 0 };
+            var queue = new Queue<Vector2Int>();
+            var queued = new HashSet<Vector2Int> { Root };
+            queue.Enqueue(Root);
+            previous[Root] = Root;
+            while (queue.Count > 0)
             {
-                var node=queue.Dequeue();
-                foreach(var next in neighbors[node])
+                var node = queue.Dequeue();
+                queued.Remove(node);
+                foreach (var next in neighbors[node])
                 {
-                    if(parent.ContainsKey(next)) continue;
-                    parent[next]=node; queue.Enqueue(next); reachable.Add(next);
+                    var edge = reverse ? (next, node) : (node, next);
+                    if (!directions.TryGetValue(edge, out var type)) continue;
+                    float arrival = time[node] + Vector3.Distance(World(node), World(next)) / RoadProfile.For(type).Speed;
+                    if (time.TryGetValue(next, out float existing) && existing <= arrival + .0001f) continue;
+                    previous[next] = node;
+                    time[next] = arrival;
+                    if (queued.Add(next)) queue.Enqueue(next);
                 }
             }
-            addresses.RemoveAll(node=>node==Root || !parent.ContainsKey(node));
+        }
+
+        public RoadProfile Profile(Vector3 start, Vector3 end)
+        {
+            return RoadProfile.For(directions.TryGetValue((Key(start), Key(end)), out var type) ? type : RoadType.Street);
         }
 
         void Link(Vector2Int a,Vector2Int b)
@@ -127,14 +154,17 @@ namespace CityFoundry
             if(!links.Contains(b)) links.Add(b);
         }
 
-        public List<Vector3> Trip(int serial)
+        public bool Trip(int serial, List<Vector3> arrival, List<Vector3> departure)
         {
-            var options=addresses.Count>0 && serial%4!=0 ? addresses : reachable;
-            var path=new List<Vector3>();
-            if(options.Count==0) return path;
-            var node=options[serial%options.Count];
-            while(node!=Root) { path.Add(World(node)); node=parent[node]; }
-            path.Add(World(Root)); path.Reverse(); return path;
+            var options = addresses.Count > 0 && serial % 4 != 0 ? addresses : reachable;
+            if (options.Count == 0) return false;
+            var destination = options[serial % options.Count];
+            for (var node = destination; node != Root; node = outbound[node]) arrival.Add(World(node));
+            arrival.Add(World(Root));
+            arrival.Reverse();
+            for (var node = destination; node != Root; node = inbound[node]) departure.Add(World(node));
+            departure.Add(World(Root));
+            return true;
         }
     }
 }

@@ -73,7 +73,7 @@ namespace CityFoundry
             foreach(var road in roads.Segments)
             {
                 var span=new UtilitySpan(RoadNetwork.World(road.Start),RoadNetwork.World(road.End));
-                if(span.Touches(p)) return p+Vector3.Cross(Vector3.up,(span.B-span.A).normalized)*2.05f;
+                if(span.Touches(p)) return p+Vector3.Cross(Vector3.up,(span.B-span.A).normalized)*(road.Profile.Radius + .225f);
             }
             return p;
         }

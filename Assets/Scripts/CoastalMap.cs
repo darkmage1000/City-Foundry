@@ -119,7 +119,8 @@ namespace CityFoundry
             {
                 Vector3 start = RoadNetwork.World(segment.Start), diff = RoadNetwork.World(segment.End) - start;
                 float t = Mathf.Clamp01(Vector3.Dot(p - start, diff) / diff.sqrMagnitude);
-                if ((p - (start + diff * t)).sqrMagnitude < 9.6f) return true;
+                float clearance = segment.Profile.Radius + 1.28f;
+                if ((p - (start + diff * t)).sqrMagnitude < clearance * clearance) return true;
             }
             return false;
         }

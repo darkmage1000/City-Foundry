@@ -4,6 +4,23 @@ A Unity city-building game. Lay a street on the coastal survey grid, choose **Re
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
+## Roads
+
+Open **Roads** with **1** or **R** and choose a type. The bracket keys cycle through the choices. Click two grid points to build. The first click sets the travel direction on a one-way street. Connect one-way streets into a loop or give visitors another route back to the interchange.
+
+| Road | Lanes | Use |
+| --- | --- | --- |
+| Two-lane street | 2 | Standard neighborhood street with roadside lots |
+| Service alley | 2 narrow | Slow access in tight spaces |
+| Gravel road | 2 | Unpaved access with wheel tracks |
+| One-way street | 2 one-way | Directional circulation with painted arrows |
+| Four-lane collector | 4 | Gather traffic from neighborhood streets |
+| Divided boulevard | 4 | Wide avenue with a planted median |
+| Six-lane arterial | 6 | Fast cross-town travel |
+| Expressway | 4 divided | Fastest route, with no roadside lots |
+
+Traffic chooses routes by travel time and uses the lanes available in its direction. All eight types carry utilities. Street width determines lot setbacks, tree clearance and placement of roadside power poles.
+
 ## City utilities
 
 Place a power plant (5), water works (6), or sewage treatment works (7) on a roadside lot or on clear ground inside the survey grid. Streets distribute power, water and sewage service to their roadside lots. Separate street networks can share service through utility connections.

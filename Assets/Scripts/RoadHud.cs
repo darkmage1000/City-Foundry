@@ -5,7 +5,9 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad }
+        public bool RoadMenu;
+        public RoadType ChosenRoad;
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -15,12 +17,13 @@ namespace CityFoundry
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
         static Rect Tray => new((W - 640) / 2, H - 201, 640, 159);
+        static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
         static Rect Hint => new((W - 640) / 2, H - 42, 640, 24);
 
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -62,7 +65,38 @@ namespace CityFoundry
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        public Action Draw(BuildTool tool, string prompt, bool canUndo, float length, LotZoning zoning)
+        bool RoadButton(Rect cell, RoadType type, bool selected)
+        {
+            var profile = RoadProfile.For(type);
+            Box(cell, selected ? Mint : Tint(0x38524e));
+            float center = cell.y + 13;
+            float pavement = profile.Pavement * 1.7f;
+            Rect sample = new(cell.x + 14, center - pavement / 2, cell.width - 28, pavement);
+            Box(new Rect(sample.x, center - profile.Radius * 1.7f, sample.width, profile.Radius * 3.4f), Tint(profile.Shoulder));
+            Box(sample, Tint(profile.Surface));
+            if (type != RoadType.Alley && type != RoadType.Gravel)
+            {
+                for (int lane = 1; lane < profile.Lanes; lane++)
+                {
+                    float offset = (lane - profile.Lanes * .5f) * profile.LaneWidth;
+                    if (offset == 0 && profile.Median > 0)
+                    {
+                        float width = Mathf.Max(1, profile.Median * 1.7f);
+                        Box(new Rect(sample.x, center - width / 2, sample.width, width),
+                            Tint(type == RoadType.Boulevard ? 0x829d6a : 0xb8b89e));
+                        continue;
+                    }
+                    float y = center + (offset + Mathf.Sign(offset) * (offset == 0 ? 0 : profile.Median / 2)) * 1.7f;
+                    Color paint = Tint(offset == 0 && !profile.OneWay ? 0xf3dfa4 : 0xe7e6d9);
+                    for (float x = sample.x + 4; x < sample.xMax - 6; x += 15)
+                        Box(new Rect(x, y, 7, 1), paint);
+                }
+            }
+            GUI.Label(new Rect(cell.x, cell.y + 24, cell.width, 22), profile.Name, selected ? buttonDark : buttonLight);
+            return GUI.Button(cell, GUIContent.none, GUIStyle.none);
+        }
+
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, bool canUndo, float length, LotZoning zoning)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -108,7 +142,7 @@ namespace CityFoundry
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
             Action action = Action.None;
-            if (ToolButton(new Rect(r.x + 12, r.y + 11, 136, 32), "1   Two-lane road", tool == BuildTool.Road)) action = Action.Road;
+            if (ToolButton(new Rect(r.x + 12, r.y + 11, 136, 32), "1   Roads  ▾", tool == BuildTool.Road)) action = Action.Road;
             if (ToolButton(new Rect(r.x + 153, r.y + 11, 140, 32), "2   Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x + 298, r.y + 11, 120, 32), "3   Business", tool == BuildTool.Commercial)) action = Action.Commercial;
             if (ToolButton(new Rect(r.x + 423, r.y + 11, 115, 32), "4   Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
@@ -117,6 +151,21 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+330,r.y+49,208,32),"7   Sewage treatment",tool==BuildTool.Sewage)) action=Action.Sewage;
             if (ToolButton(new Rect(r.x+12,r.y+85,154,31),"8   Power line",tool==BuildTool.Line)) action=Action.Line;
             if (ToolButton(new Rect(r.x+171,r.y+85,154,31),"9   Pipe trench",tool==BuildTool.Trench)) action=Action.Trench;
+            if (RoadMenu)
+            {
+                Rect menu = Palette;
+                Box(menu, Ink);
+                for (int i = 0; i < RoadProfile.Count; i++)
+                {
+                    RoadType type = (RoadType)i;
+                    Rect cell = new(menu.x + 10 + (i % 4) * 156, menu.y + 7 + (i / 4) * 51, 152, 48);
+                    if (RoadButton(cell, type, roadType == type))
+                    {
+                        ChosenRoad = type;
+                        action = Action.ChooseRoad;
+                    }
+                }
+            }
             Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
             if (canUndo)
             {
@@ -129,6 +178,7 @@ namespace CityFoundry
             string hint = CityServices.IsFacility(tool)
                 ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
                 : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
+            if (tool == BuildTool.Road) hint = "1 / R   Road menu    ·    [ / ]   Change road    ·    WASD   Pan    ·    Wheel   Zoom    ·    Esc   Cancel";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
             if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";
             GUI.Label(r, hint, footer);

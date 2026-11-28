@@ -8,8 +8,12 @@ namespace CityFoundry
         public readonly Vector2Int Start;
         public readonly Vector2Int End;
 
-        public Road(Vector2Int start, Vector2Int end)
+        public readonly RoadType Type;
+        public RoadProfile Profile => RoadProfile.For(Type);
+
+        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
         {
+            Type = type;
             Start = start;
             End = end;
         }
@@ -20,7 +24,6 @@ namespace CityFoundry
     internal sealed class RoadNetwork
     {
         public const float Spacing = 4f;
-        public const float ShoulderRadius = 1.825f;
         public const int MinX = -24, MaxX = 14, MinZ = -17, MaxZ = 17;
         readonly List<Road> segments = new();
         public IReadOnlyList<Road> Segments => segments;
@@ -40,16 +43,19 @@ namespace CityFoundry
             if (start == end || !IsBuildable(start) || !IsBuildable(end)) return false;
             foreach (Road road in segments)
             {
-                if ((road.Start == start && road.End == end) ||
-                    (road.Start == end && road.End == start)) return false;
+                // Collinear segments may share a tip, but cannot occupy the same pavement.
+                Vector2Int axis = end - start, a = road.Start - start, b = road.End - start;
+                if (axis.x * a.y != axis.y * a.x || axis.x * b.y != axis.y * b.x) continue;
+                int p = axis.x * a.x + axis.y * a.y, q = axis.x * b.x + axis.y * b.y;
+                if (Mathf.Min(axis.sqrMagnitude, Mathf.Max(p, q)) > Mathf.Max(0, Mathf.Min(p, q))) return false;
             }
             return true;
         }
 
-        public bool Place(Vector2Int start, Vector2Int end)
+        public bool Place(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
         {
             if (!CanPlace(start, end)) return false;
-            var road = new Road(start, end);
+            var road = new Road(start, end, type);
             segments.Add(road);
             TotalLength += road.Length;
             return true;

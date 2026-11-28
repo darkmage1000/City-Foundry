@@ -11,6 +11,7 @@ namespace CityFoundry
             public MapMesh Model;
             public Transform Body;
             public List<Vector3> Path;
+            public readonly List<float> Limits = new();
             public int Next;
             public bool Local, North, Outer;
             public Vector3 Position, Heading;
@@ -76,36 +77,54 @@ namespace CityFoundry
         static void Through(Vehicle car)
         {
             int sign=car.North?1:-1;
+            car.Limits.Clear();
             car.Path=new(){Interstate.Lane(car.North,-sign*Interstate.Extent,car.Outer),Interstate.Lane(car.North,sign*Interstate.Extent,car.Outer)};
             car.Next=1; car.Position=car.Path[0]; car.Speed=14;
         }
 
-        // Offset the two directions onto opposite sides of the arterial and city streets.
-        static void AddLane(List<Vector3> route,List<Vector3> centers)
-        {
-            for(int i=0;i<centers.Count;i++)
-            {
-                Vector3 tangent=(centers[Mathf.Min(i+1,centers.Count-1)]-centers[Mathf.Max(0,i-1)]).normalized;
-                route.Add(centers[i]+Vector3.Cross(Vector3.up,tangent).normalized*.72f);
-            }
-        }
-
         void CityTrip(Vehicle car)
         {
-            List<Vector3> city=streets.Trip(serial++);
-            if(city.Count<2) { Through(car); return; }
-            int sign=car.North?1:-1;
-            List<Vector3> route=new(){Interstate.Lane(car.North,-sign*Interstate.Extent)};
-            route.AddRange(Interstate.Ramp(car.North,true));
-            var centers=new List<Vector3>(Interstate.Arterial(!car.North));
-            centers.AddRange(city.GetRange(1,city.Count-1));
-            AddLane(route,centers);
-            Vector3 end=centers[^1], direction=(end-centers[^2]).normalized;
-            route.Add(end+direction*.72f);
-            centers.Reverse(); AddLane(route,centers);
-            var exit=Interstate.Ramp(car.North,false); System.Array.Reverse(exit); route.AddRange(exit);
-            route.Add(Interstate.Lane(car.North,sign*Interstate.Extent));
-            car.Path=route; car.Next=1; car.Position=route[0]; car.Speed=14;
+            var arrival = new List<Vector3>();
+            var departure = new List<Vector3>();
+            int trip = serial++;
+            if (!streets.Trip(trip, arrival, departure)) { Through(car); return; }
+            var route = new List<Vector3>();
+            car.Limits.Clear();
+            void Add(Vector3 point, float speed)
+            {
+                route.Add(point);
+                car.Limits.Add(speed);
+            }
+
+            void AddLanes(List<Vector3> centers)
+            {
+                for (int i = 1; i < centers.Count; i++)
+                {
+                    Vector3 a = centers[i - 1], b = centers[i];
+                    Vector3 forward = (b - a).normalized;
+                    var profile = streets.Profile(a, b);
+                    Vector3 side = Vector3.Cross(Vector3.up, forward).normalized * profile.LaneOffset(trip);
+                    float inset = Mathf.Min(1.7f, Vector3.Distance(a, b) * .2f);
+                    Add(a + side + forward * inset, profile.Speed);
+                    Add(b + side - forward * inset, profile.Speed);
+                }
+            }
+
+            int sign = car.North ? 1 : -1;
+            Add(Interstate.Lane(car.North, -sign * Interstate.Extent), 14);
+            var approach = Interstate.Ramp(car.North, true);
+            for (int i = 0; i < approach.Length; i++) Add(approach[i], i == 0 ? 14 : 5.4f);
+            var arterial = Interstate.Arterial(!car.North);
+            var centers = new List<Vector3>(arterial);
+            centers.AddRange(arrival.GetRange(1, arrival.Count - 1));
+            AddLanes(centers);
+            System.Array.Reverse(arterial);
+            for (int i = 1; i < arterial.Length; i++) departure.Add(arterial[i]);
+            AddLanes(departure);
+            var exit = Interstate.Ramp(car.North, false);
+            for (int i = exit.Length - 1; i >= 0; i--) Add(exit[i], 5.4f);
+            Add(Interstate.Lane(car.North, sign * Interstate.Extent), 14);
+            car.Path = route; car.Next = 1; car.Position = route[0]; car.Speed = 14;
         }
 
         public void NetworkChanged(RoadNetwork roads,LotZoning zoning,bool removed=false)
@@ -132,7 +151,7 @@ namespace CityFoundry
             dt=Mathf.Min(dt,.1f);
             foreach(var car in vehicles)
             {
-                float speed=car.Local && car.Next>1 && car.Next<car.Path.Count-1 ? 5.4f : 14f;
+                float speed=car.Limits.Count > 0 ? car.Limits[car.Next] : 14f;
                 foreach(var lead in vehicles)
                 {
                     if(lead==car) continue;

@@ -23,6 +23,7 @@ namespace CityFoundry
         Vector2Int? fieldCell;
         BuildingLot fieldSite;
         BuildTool tool;
+        RoadType roadType;
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
         bool valid, blockedByLot;
@@ -44,7 +45,10 @@ namespace CityFoundry
         void Update()
         {
             mapCamera.Navigate();
-            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) SetTool(BuildTool.Road);
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
             if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
@@ -63,6 +67,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
+                hud.RoadMenu = false;
                 if (tool != BuildTool.Road && !linkStart.HasValue) SetTool(BuildTool.Road);
                 ClearPreview();
                 return;
@@ -83,12 +88,13 @@ namespace CityFoundry
             if (point == hover && !click) return;
             hover = point;
             bool onGrid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
-            blockedByLot = anchor.HasValue && onGrid && zoning.BlocksRoad(new Road(anchor.Value, point.Value));
+            blockedByLot = anchor.HasValue && onGrid && zoning.BlocksRoad(new Road(anchor.Value, point.Value, roadType));
             valid = onGrid && (!anchor.HasValue || (roads.CanPlace(anchor.Value, point.Value) && !blockedByLot));
             if (click && valid)
             {
+                hud.RoadMenu = false;
                 if (!anchor.HasValue) anchor = point;
-                else if (roads.Place(anchor.Value, point.Value))
+                else if (roads.Place(anchor.Value, point.Value, roadType))
                 {
                     history.Push(BuildTool.Road);
                     anchor = null;
@@ -99,7 +105,7 @@ namespace CityFoundry
                     map.UpdateWoodland(roads, zoning);
                 }
             }
-            roadDrawing.Preview(anchor, hover, valid || anchor == hover);
+            roadDrawing.Preview(anchor, hover, valid || anchor == hover, roadType);
         }
 
         void UpdateLink(Vector3? world, bool click)
@@ -153,10 +159,25 @@ namespace CityFoundry
             map.UpdateWoodland(roads, zoning);
         }
 
+        void ToggleRoadMenu()
+        {
+            SetTool(BuildTool.Road);
+            ClearPreview();
+            hud.RoadMenu = !hud.RoadMenu;
+        }
+
+        void SelectRoad(RoadType type)
+        {
+            roadType = type;
+            hud.RoadMenu = false;
+            ClearPreview();
+        }
+
         void SetTool(BuildTool next)
         {
             if (tool == next) return;
             tool = next;
+            hud.RoadMenu = false;
             ClearPreview();
             linkDrawing.Refresh(tool,roads,zoning);
             zoneDrawing.ShowFrontage(zoning, tool);
@@ -223,20 +244,23 @@ namespace CityFoundry
                 return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
-            if (!anchor.HasValue) return roads.Segments.Count == 1 ? "Extend the interstate access road into town" : "Click a grid point to start a road";
+            var profile = RoadProfile.For(roadType);
+            if (!anchor.HasValue) return profile.OneWay ? "One-way street   ·   Click the start, then the direction of travel" :
+                $"{profile.Name}   ·   Click a grid point to start   ·   {(profile.Frontage ? "Roadside zoning" : "Through traffic only")}";
             if (blockedByLot) return "This route crosses a zoned lot";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
-            if (!valid) return "A road already connects these points";
-            return $"Click to build  Â·  {new Road(anchor.Value, hover.Value).Length:0} m";
+            if (!valid) return "This route overlaps existing pavement";
+            return $"{profile.Name}   ·   {new Road(anchor.Value, hover.Value).Length:0} m";
         }
 
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, Prompt(), history.Count > 0, roads.TotalLength, zoning);
+            var action = hud.Draw(tool, roadType, Prompt(), history.Count > 0, roads.TotalLength, zoning);
             switch (action)
             {
-                case RoadHud.Action.Road: SetTool(BuildTool.Road); break;
+                case RoadHud.Action.Road: ToggleRoadMenu(); break;
+                case RoadHud.Action.ChooseRoad: SelectRoad(hud.ChosenRoad); break;
                 case RoadHud.Action.Residential: SetTool(BuildTool.Residential); break;
                 case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
                 case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
