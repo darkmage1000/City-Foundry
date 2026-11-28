@@ -5,15 +5,16 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
+        public enum Action { None, Road, Residential, Undo }
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
-        GUIStyle title, body, small, darkSmall, darkNumber, footer;
+        GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
         static float W => Screen.width / Scale;
         static float H => Screen.height / Scale;
         static Rect Brand => new(20, 20, 218, 59);
-        static Rect Counter => new(W - 191, 20, 171, 59);
-        static Rect Tray => new((W - 492) / 2, H - 110, 492, 68);
-        static Rect Hint => new((W - 492) / 2, H - 42, 492, 24);
+        static Rect Counter => new(W - 233, 20, 213, 59);
+        static Rect Tray => new((W - 502) / 2, H - 127, 502, 85);
+        static Rect Hint => new((W - 502) / 2, H - 42, 502, 24);
 
         public bool Covers(Vector3 screenPoint)
         {
@@ -41,6 +42,8 @@ namespace CityFoundry
             darkSmall = Text(10, Ink, true);
             darkNumber = Text(22, Ink, true);
             footer = Text(12, Paper, false, TextAnchor.MiddleCenter);
+            buttonLight = Text(14, Paper, true, TextAnchor.MiddleCenter);
+            buttonDark = Text(14, Ink, true, TextAnchor.MiddleCenter);
         }
 
         static void Box(Rect r, Color c)
@@ -51,16 +54,14 @@ namespace CityFoundry
             GUI.color = old;
         }
 
-        static void RoadIcon(float x, float y, float size, Color back, Color foreground)
+        bool ToolButton(Rect rect, string label, bool selected)
         {
-            Box(new Rect(x, y, size, size), back);
-            float edge = size * .27f;
-            Box(new Rect(x + edge, y + 6, 1.7f, size - 12), foreground);
-            Box(new Rect(x + size - edge - 2, y + 6, 1.7f, size - 12), foreground);
-            for (int i = 0; i < 3; i++) Box(new Rect(x + size * .5f - 1, y + 7 + i * (size - 12) / 3, 2, 4), foreground);
+            Box(rect, selected ? Mint : Tint(0x38524e));
+            GUI.Label(rect, label, selected ? buttonDark : buttonLight);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        public bool Draw(string prompt, int count, float length)
+        public Action Draw(BuildTool tool, string prompt, bool canUndo, float length, int homes)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -75,28 +76,30 @@ namespace CityFoundry
 
             r = Counter;
             Box(r, Paper);
-            GUI.Label(new Rect(r.x + 14, r.y + 6, 145, 16), "ROAD LENGTH", darkSmall);
-            GUI.Label(new Rect(r.x + 13, r.y + 20, 145, 32), $"{length:0} m", darkNumber);
+            GUI.Label(new Rect(r.x + 14, r.y + 6, 112, 16), "ROAD LENGTH", darkSmall);
+            GUI.Label(new Rect(r.x + 13, r.y + 20, 112, 32), $"{length:0} m", darkNumber);
+            Box(new Rect(r.x + 124, r.y + 10, 1, 39), Tint(0xd2d8ca));
+            GUI.Label(new Rect(r.x + 139, r.y + 6, 70, 16), "HOMES", darkSmall);
+            GUI.Label(new Rect(r.x + 138, r.y + 20, 70, 32), homes.ToString(), darkNumber);
 
             r = Tray;
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
-            RoadIcon(r.x + 12, r.y + 13, 42, Mint, Ink);
-            GUI.Label(new Rect(r.x + 68, r.y + 9, 300, 22), "TWO-LANE ROAD", small);
-            GUI.Label(new Rect(r.x + 68, r.y + 30, 335, 27), prompt, body);
-            Rect undo = new(r.xMax - 78, r.y + 17, 62, 33);
-            bool clicked = false;
-            Box(undo, count > 0 ? Mint : Tint(0x38524e));
-            GUI.Label(undo, "Undo", count > 0 ? UndoText : footer);
-            if (count > 0) clicked = GUI.Button(undo, GUIContent.none, GUIStyle.none);
+            Action action = Action.None;
+            if (ToolButton(new Rect(r.x + 12, r.y + 11, 136, 32), "1   Two-lane road", tool == BuildTool.Road)) action = Action.Road;
+            if (ToolButton(new Rect(r.x + 153, r.y + 11, 140, 32), "2   Residential", tool == BuildTool.Residential)) action = Action.Residential;
+            Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
+            if (canUndo)
+            {
+                if (ToolButton(undo, "Undo   Z", false)) action = Action.Undo;
+            }
+            else GUI.Label(undo, "Undo   Z", footer);
+            GUI.Label(new Rect(r.x + 15, r.y + 48, r.width - 30, 29), prompt, body);
             r = Hint;
             Box(r, Tint(0x38524e));
             GUI.Label(r, "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel", footer);
             GUI.matrix = old;
-            return clicked;
+            return action;
         }
-
-        GUIStyle undoText;
-        GUIStyle UndoText => undoText ??= Text(14, Ink, true, TextAnchor.MiddleCenter);
     }
 }

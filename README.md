@@ -1,6 +1,6 @@
 # City Foundry
 
-A Unity city-building game. The first playtest is a coastal sandbox for drawing straight, grid-snapped roads.
+A Unity city-building game. Lay a street on the coastal survey grid, switch to **Residential**, and click an outlined roadside lot. A foundation appears immediately and a house grows on it after a few seconds. The **Homes** counter tracks completed houses.
 
 ## Run in Unity
 
@@ -13,11 +13,13 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 | Pan | WASD, arrow keys, or hold and drag the middle mouse button |
 | Zoom toward the pointer | Mouse wheel |
 | Zoom at the center of the view | + or − |
-| Place a road | Left-click a start point and an end point within the survey grid |
+| Select a tool | Click its toolbar button, or press 1 for roads and 2 for residential zoning |
+| Place a road | With the road tool, left-click a start point and an end point within the survey grid |
+| Zone a home | With the residential tool, left-click an outlined lot on either side of a road |
 | Cancel the preview | Escape or right-click |
-| Undo the last road | Z or the Undo button |
+| Undo the last road or zoning action | Z or the Undo button |
 
-Each grid interval is four metres. Roads and the length counter reset when the play session ends.
+Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for housing. The map resets when the play session ends.
 
 ## Windows build
 

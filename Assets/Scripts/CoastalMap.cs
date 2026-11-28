@@ -22,7 +22,7 @@ namespace CityFoundry
         static float Coast(float z) => 74 + Mathf.Sin(z * .033f) * 7 + Mathf.Sin(z * .077f + .4f) * 2.2f;
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
-        public CoastalMap(Transform parent, Material material, RoadNetwork roads)
+        public CoastalMap(Transform parent, Material material, RoadNetwork roads, ResidentialZoning zoning)
         {
             land = new MapMesh(parent, "Coast and survey grid", material);
             woodland = new MapMesh(parent, "Woodland", material);
@@ -66,7 +66,7 @@ namespace CityFoundry
             Grove(-111, -29, 29, 48, 220);
             Grove(-44, 97, 60, 28, 220);
             Grove(-23, -98, 60, 28, 210);
-            UpdateWoodland(roads);
+            UpdateWoodland(roads, zoning);
         }
 
         void Band(float left, float nextLeft, float right, float nextRight, int z, Color color)
@@ -102,12 +102,12 @@ namespace CityFoundry
             }
         }
 
-        public void UpdateWoodland(RoadNetwork roads)
+        public void UpdateWoodland(RoadNetwork roads, ResidentialZoning zoning)
         {
             woodland.Clear();
             foreach (Tree tree in trees)
             {
-                if (RoadTouches(tree.Point, roads)) continue;
+                if (RoadTouches(tree.Point, roads) || zoning.ClearsTree(tree.Point)) continue;
                 DrawTree(tree);
             }
             woodland.Apply();

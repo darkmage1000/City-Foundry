@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CityFoundry
+{
+    internal sealed class ResidentialLot
+    {
+        public const float HalfDepth = 3.2f;
+        public readonly Vector3 Center, Along, Back;
+        public readonly float HalfWidth;
+        public readonly int Style;
+        public float ReadyAt { get; private set; }
+        public bool HasHouse { get; private set; }
+        public bool Zoned { get; private set; }
+
+        public ResidentialLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth)
+        {
+            Center = center; Along = along; Back = back; HalfWidth = halfWidth;
+            int seed = Mathf.RoundToInt(center.x * 11) * 397 ^ Mathf.RoundToInt(center.z * 17);
+            Style = (seed & int.MaxValue) % 12;
+        }
+
+        public Vector3 Point(float x, float z, float y = 0) => Center + Along * x + Back * z + Vector3.up * y;
+
+        public bool Contains(Vector3 p, float margin = 0) =>
+            Mathf.Abs(Vector3.Dot(p - Center, Along)) <= HalfWidth + margin &&
+            Mathf.Abs(Vector3.Dot(p - Center, Back)) <= HalfDepth + margin;
+
+        float RadiusOn(Vector3 axis) =>
+            Mathf.Abs(Vector3.Dot(Along, axis)) * HalfWidth + Mathf.Abs(Vector3.Dot(Back, axis)) * HalfDepth;
+
+        public bool InsideSurvey()
+        {
+            float rx = RadiusOn(Vector3.right), rz = RadiusOn(Vector3.forward);
+            return Center.x - rx >= RoadNetwork.MinX * RoadNetwork.Spacing && Center.x + rx <= RoadNetwork.MaxX * RoadNetwork.Spacing &&
+                Center.z - rz >= RoadNetwork.MinZ * RoadNetwork.Spacing && Center.z + rz <= RoadNetwork.MaxZ * RoadNetwork.Spacing;
+        }
+
+        public bool Overlaps(ResidentialLot other)
+        {
+            Vector3 delta = other.Center - Center;
+            bool Separated(Vector3 axis) => Mathf.Abs(Vector3.Dot(delta, axis)) >= RadiusOn(axis) + other.RadiusOn(axis);
+            return !(Separated(Along) || Separated(Back) || Separated(other.Along) || Separated(other.Back));
+        }
+
+        public bool Blocks(Road road)
+        {
+            Vector3 a = RoadNetwork.World(road.Start), b = RoadNetwork.World(road.End);
+            Vector3 mid = (a + b) * .5f - Center, half = (b - a) * .5f;
+            float x = Vector3.Dot(mid, Along), z = Vector3.Dot(mid, Back);
+            float dx = Vector3.Dot(half, Along), dz = Vector3.Dot(half, Back);
+            float w = HalfWidth + RoadNetwork.ShoulderRadius, h = HalfDepth + RoadNetwork.ShoulderRadius;
+            // Separating axes of the lot and the road segment in lot-local coordinates.
+            return Mathf.Abs(x) <= w + Mathf.Abs(dx) && Mathf.Abs(z) <= h + Mathf.Abs(dz) &&
+                Mathf.Abs(x * dz - z * dx) <= w * Mathf.Abs(dz) + h * Mathf.Abs(dx);
+        }
+
+        public void Mark(float now)
+        {
+            Zoned = true;
+            ReadyAt = now + 2f + Style * .14f;
+        }
+
+        public bool Grow(float now)
+        {
+            if (HasHouse || !Zoned || now < ReadyAt) return false;
+            HasHouse = true;
+            return true;
+        }
+    }
+
+    internal sealed class ResidentialZoning
+    {
+        readonly List<ResidentialLot> available = new(), marked = new();
+        public IReadOnlyList<ResidentialLot> Available => available;
+        public IReadOnlyList<ResidentialLot> Marked => marked;
+        public int Homes { get; private set; }
+
+        public void Survey(RoadNetwork roads)
+        {
+            available.Clear();
+            for (int r = 0; r < roads.Segments.Count; r++)
+            {
+                Road road = roads.Segments[r];
+                Vector3 start = RoadNetwork.World(road.Start);
+                Vector3 along = (RoadNetwork.World(road.End) - start).normalized;
+                Vector3 right = Vector3.Cross(Vector3.up, along);
+                int count = Mathf.Max(1, Mathf.RoundToInt(road.Length / 7.5f));
+                float pitch = road.Length / count;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 curb = start + along * ((i + .5f) * pitch);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 back = right * side;
+                        Vector3 center = curb + back * (RoadNetwork.ShoulderRadius + .25f + ResidentialLot.HalfDepth);
+                        var lot = new ResidentialLot(center, along, back, pitch * .5f - .18f);
+                        if (Fits(lot, roads, r)) available.Add(lot);
+                    }
+                }
+            }
+        }
+
+        bool Fits(ResidentialLot lot, RoadNetwork roads, int frontage)
+        {
+            if (!lot.InsideSurvey()) return false;
+            for (int r = 0; r < roads.Segments.Count; r++)
+                if (r != frontage && lot.Blocks(roads.Segments[r])) return false;
+            foreach (var other in marked) if (lot.Overlaps(other)) return false;
+            foreach (var other in available) if (lot.Overlaps(other)) return false;
+            return true;
+        }
+
+        public ResidentialLot At(Vector3 world)
+        {
+            foreach (var lot in marked) if (lot.Contains(world)) return lot;
+            foreach (var lot in available) if (lot.Contains(world)) return lot;
+            return null;
+        }
+
+        public bool Mark(ResidentialLot lot, float now)
+        {
+            if (lot == null || !available.Remove(lot)) return false;
+            lot.Mark(now);
+            marked.Add(lot);
+            return true;
+        }
+
+        public bool Grow(float now)
+        {
+            if (Homes == marked.Count) return false;
+            int before = Homes;
+            foreach (var lot in marked) if (lot.Grow(now)) Homes++;
+            return before != Homes;
+        }
+
+        public void UndoLastLot(RoadNetwork roads)
+        {
+            if (marked.Count == 0) return;
+            if (marked[^1].HasHouse) Homes--;
+            marked.RemoveAt(marked.Count - 1);
+            Survey(roads);
+        }
+
+        public bool BlocksRoad(Road road)
+        {
+            foreach (var lot in marked) if (lot.Blocks(road)) return true;
+            return false;
+        }
+
+        public bool ClearsTree(Vector3 point)
+        {
+            foreach (var lot in marked) if (lot.Contains(point, .9f)) return true;
+            return false;
+        }
+    }
+}

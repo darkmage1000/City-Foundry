@@ -20,7 +20,7 @@ namespace CityFoundry
             foreach (Road road in roads.Segments)
             {
                 Vector3 a = RoadNetwork.World(road.Start, .09f), b = RoadNetwork.World(road.End, .09f);
-                RoundedStrip(built, a, b, 3.65f, Tint(0xd8d2b9));
+                RoundedStrip(built, a, b, RoadNetwork.ShoulderRadius * 2, Tint(0xd8d2b9));
                 a.y = b.y = .12f;
                 RoundedStrip(built, a, b, 2.95f, Tint(0x4c5a5b));
                 Vector3 direction = (b - a).normalized;
@@ -48,7 +48,7 @@ namespace CityFoundry
             if (anchor.HasValue && hover.HasValue && anchor != hover)
             {
                 Vector3 a = RoadNetwork.World(anchor.Value, .18f), b = RoadNetwork.World(hover.Value, .18f);
-                RoundedStrip(preview, a, b, 3.65f, ink);
+                RoundedStrip(preview, a, b, RoadNetwork.ShoulderRadius * 2, ink);
                 a.y = b.y = .2f;
                 RoundedStrip(preview, a, b, 2.9f, Tint(valid ? 0x78b9a8 : 0xd69c83));
             }

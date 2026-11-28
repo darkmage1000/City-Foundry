@@ -20,6 +20,7 @@ namespace CityFoundry
     internal sealed class RoadNetwork
     {
         public const float Spacing = 4f;
+        public const float ShoulderRadius = 1.825f;
         public const int MinX = -24, MaxX = 14, MinZ = -17, MaxZ = 17;
         readonly List<Road> segments = new();
         public IReadOnlyList<Road> Segments => segments;
