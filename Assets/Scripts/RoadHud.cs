@@ -5,16 +5,16 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Undo }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Undo }
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, body, small, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
         static float W => Screen.width / Scale;
         static float H => Screen.height / Scale;
         static Rect Brand => new(20, 20, 218, 59);
-        static Rect Counter => new(W - 233, 20, 213, 59);
-        static Rect Tray => new((W - 502) / 2, H - 127, 502, 85);
-        static Rect Hint => new((W - 502) / 2, H - 42, 502, 24);
+        static Rect Counter => new(W - 393, 20, 373, 59);
+        static Rect Tray => new((W - 640) / 2, H - 127, 640, 85);
+        static Rect Hint => new((W - 640) / 2, H - 42, 640, 24);
 
         public bool Covers(Vector3 screenPoint)
         {
@@ -61,7 +61,7 @@ namespace CityFoundry
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        public Action Draw(BuildTool tool, string prompt, bool canUndo, float length, int homes)
+        public Action Draw(BuildTool tool, string prompt, bool canUndo, float length, LotZoning zoning)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -78,9 +78,15 @@ namespace CityFoundry
             Box(r, Paper);
             GUI.Label(new Rect(r.x + 14, r.y + 6, 112, 16), "ROAD LENGTH", darkSmall);
             GUI.Label(new Rect(r.x + 13, r.y + 20, 112, 32), $"{length:0} m", darkNumber);
-            Box(new Rect(r.x + 124, r.y + 10, 1, 39), Tint(0xd2d8ca));
-            GUI.Label(new Rect(r.x + 139, r.y + 6, 70, 16), "HOMES", darkSmall);
-            GUI.Label(new Rect(r.x + 138, r.y + 20, 70, 32), homes.ToString(), darkNumber);
+            void CountAt(float x, string label, BuildTool use)
+            {
+                Box(new Rect(x - 12, r.y + 10, 1, 39), Tint(0xd2d8ca));
+                GUI.Label(new Rect(x, r.y + 6, 75, 16), label, darkSmall);
+                GUI.Label(new Rect(x, r.y + 20, 75, 32), zoning.Count(use).ToString(), darkNumber);
+            }
+            CountAt(r.x + 124, "HOMES", BuildTool.Residential);
+            CountAt(r.x + 209, "SHOPS", BuildTool.Commercial);
+            CountAt(r.x + 294, "FACTORIES", BuildTool.Industrial);
 
             r = Tray;
             Box(r, Ink);
@@ -88,6 +94,8 @@ namespace CityFoundry
             Action action = Action.None;
             if (ToolButton(new Rect(r.x + 12, r.y + 11, 136, 32), "1   Two-lane road", tool == BuildTool.Road)) action = Action.Road;
             if (ToolButton(new Rect(r.x + 153, r.y + 11, 140, 32), "2   Residential", tool == BuildTool.Residential)) action = Action.Residential;
+            if (ToolButton(new Rect(r.x + 298, r.y + 11, 120, 32), "3   Business", tool == BuildTool.Commercial)) action = Action.Commercial;
+            if (ToolButton(new Rect(r.x + 423, r.y + 11, 115, 32), "4   Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
             Rect undo = new(r.xMax - 89, r.y + 11, 77, 32);
             if (canUndo)
             {

@@ -3,29 +3,29 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum BuildTool { Road, Residential }
+    internal enum BuildTool { Road, Residential, Commercial, Industrial }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
         [SerializeField] MapCamera mapCamera;
         [SerializeField] Material mapMaterial;
         readonly RoadNetwork roads = new();
-        readonly ResidentialZoning zoning = new();
+        readonly LotZoning zoning = new();
         readonly Stack<BuildTool> history = new();
         readonly RoadHud hud = new();
         CoastalMap map;
         RoadDrawing roadDrawing;
-        ResidentialDrawing residentialDrawing;
+        ZoneDrawing zoneDrawing;
         BuildTool tool;
         Vector2Int? anchor, hover;
-        ResidentialLot hoverLot;
+        BuildingLot hoverLot;
         bool valid, blockedByLot;
 
         void Start()
         {
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
-            residentialDrawing = new ResidentialDrawing(transform, mapMaterial);
+            zoneDrawing = new ZoneDrawing(transform, mapMaterial);
             Application.targetFrameRate = 60;
         }
 
@@ -34,11 +34,13 @@ namespace CityFoundry
             mapCamera.Navigate();
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) SetTool(BuildTool.Road);
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
-            if (zoning.Grow(Time.time)) residentialDrawing.Rebuild(zoning);
+            if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
+            if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
+            if (zoning.Grow(Time.time)) zoneDrawing.Rebuild(zoning);
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
-                if (tool == BuildTool.Residential) SetTool(BuildTool.Road);
+                if (tool != BuildTool.Road) SetTool(BuildTool.Road);
                 ClearPreview();
                 return;
             }
@@ -47,7 +49,7 @@ namespace CityFoundry
             bool inside = mouse.x >= 0 && mouse.x < Screen.width && mouse.y >= 0 && mouse.y < Screen.height;
             Vector3? world = inside && !hud.Covers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
             bool click = Input.GetMouseButtonDown(0);
-            if (tool == BuildTool.Residential) UpdateResidential(world, click);
+            if (tool != BuildTool.Road) UpdateZoning(world, click);
             else UpdateRoad(world, click);
         }
 
@@ -74,19 +76,19 @@ namespace CityFoundry
             roadDrawing.Preview(anchor, hover, valid || anchor == hover);
         }
 
-        void UpdateResidential(Vector3? world, bool click)
+        void UpdateZoning(Vector3? world, bool click)
         {
-            ResidentialLot lot = world.HasValue ? zoning.At(world.Value) : null;
+            BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
             if (lot != hoverLot)
             {
                 hoverLot = lot;
-                residentialDrawing.Hover(lot);
+                zoneDrawing.Hover(lot, tool);
             }
-            if (!click || !zoning.Mark(lot, Time.time)) return;
-            history.Push(BuildTool.Residential);
-            residentialDrawing.Hover(null);
-            residentialDrawing.Rebuild(zoning);
-            residentialDrawing.ShowFrontage(zoning, true);
+            if (!click || !zoning.Mark(lot, tool, Time.time)) return;
+            history.Push(tool);
+            zoneDrawing.Hover(null, tool);
+            zoneDrawing.Rebuild(zoning);
+            zoneDrawing.ShowFrontage(zoning, tool);
             map.UpdateWoodland(roads, zoning);
         }
 
@@ -95,7 +97,7 @@ namespace CityFoundry
             if (tool == next) return;
             tool = next;
             ClearPreview();
-            residentialDrawing.ShowFrontage(zoning, tool == BuildTool.Residential);
+            zoneDrawing.ShowFrontage(zoning, tool);
         }
 
         void ClearPreview()
@@ -104,17 +106,17 @@ namespace CityFoundry
             hoverLot = null;
             valid = blockedByLot = false;
             roadDrawing.Preview(null, null, false);
-            residentialDrawing.Hover(null);
+            zoneDrawing.Hover(null, tool);
         }
 
         void Undo()
         {
             ClearPreview();
             if (history.Count == 0) return;
-            if (history.Pop() == BuildTool.Residential)
+            if (history.Pop() != BuildTool.Road)
             {
                 zoning.UndoLastLot(roads);
-                residentialDrawing.Rebuild(zoning);
+                zoneDrawing.Rebuild(zoning);
             }
             else
             {
@@ -122,23 +124,23 @@ namespace CityFoundry
                 zoning.Survey(roads);
                 roadDrawing.Rebuild(roads);
             }
-            residentialDrawing.ShowFrontage(zoning, tool == BuildTool.Residential);
+            zoneDrawing.ShowFrontage(zoning, tool);
             map.UpdateWoodland(roads, zoning);
         }
 
         string Prompt()
         {
-            if (tool == BuildTool.Residential)
+            if (tool != BuildTool.Road)
             {
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
-                if (hoverLot?.HasHouse == true) return "Occupied home";
-                if (hoverLot?.Zoned == true) return "House under construction";
+                if (hoverLot?.Completed == true) return hoverLot.Use switch { BuildTool.Commercial => "Open shop", BuildTool.Industrial => "Completed factory", _ => "Occupied home" };
+                if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
-                return "Click an outlined lot to zone a home";
+                return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
             if (!anchor.HasValue) return "Click a grid point to start a road";
-            if (blockedByLot) return "This route crosses a residential lot";
+            if (blockedByLot) return "This route crosses a zoned lot";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
             if (!valid) return "A road already connects these points";
             return $"Click to build  ·  {new Road(anchor.Value, hover.Value).Length:0} m";
@@ -147,15 +149,17 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, Prompt(), history.Count > 0, roads.TotalLength, zoning.Homes);
+            var action = hud.Draw(tool, Prompt(), history.Count > 0, roads.TotalLength, zoning);
             switch (action)
             {
                 case RoadHud.Action.Road: SetTool(BuildTool.Road); break;
                 case RoadHud.Action.Residential: SetTool(BuildTool.Residential); break;
+                case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
+                case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
                 case RoadHud.Action.Undo: Undo(); break;
             }
         }
 
-        void OnDestroy() { map?.Dispose(); roadDrawing?.Dispose(); residentialDrawing?.Dispose(); }
+        void OnDestroy() { map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }
