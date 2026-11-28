@@ -16,6 +16,8 @@ namespace CityFoundry
         CoastalMap map;
         RoadDrawing roadDrawing;
         ZoneDrawing zoneDrawing;
+        Interstate interstate;
+        CityTraffic traffic;
         BuildTool tool;
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
@@ -23,9 +25,14 @@ namespace CityFoundry
 
         void Start()
         {
+            roads.Place(Interstate.Gate, Interstate.StarterEnd);
+            zoning.Survey(roads);
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
             zoneDrawing = new ZoneDrawing(transform, mapMaterial);
+            roadDrawing.Rebuild(roads);
+            interstate = new Interstate(transform, mapMaterial);
+            traffic = new CityTraffic(transform, mapMaterial, roads, zoning);
             Application.targetFrameRate = 60;
         }
 
@@ -36,7 +43,12 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
             if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
-            if (zoning.Grow(Time.time)) zoneDrawing.Rebuild(zoning);
+            if (zoning.Grow(Time.time))
+            {
+                zoneDrawing.Rebuild(zoning);
+                traffic.NetworkChanged(roads, zoning);
+            }
+            traffic.Step(Time.deltaTime);
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
@@ -69,6 +81,7 @@ namespace CityFoundry
                     history.Push(BuildTool.Road);
                     anchor = null;
                     zoning.Survey(roads);
+                    traffic.NetworkChanged(roads, zoning);
                     roadDrawing.Rebuild(roads);
                     map.UpdateWoodland(roads, zoning);
                 }
@@ -116,12 +129,14 @@ namespace CityFoundry
             if (history.Pop() != BuildTool.Road)
             {
                 zoning.UndoLastLot(roads);
+                traffic.NetworkChanged(roads, zoning);
                 zoneDrawing.Rebuild(zoning);
             }
             else
             {
                 roads.Undo();
                 zoning.Survey(roads);
+                traffic.NetworkChanged(roads, zoning, removed: true);
                 roadDrawing.Rebuild(roads);
             }
             zoneDrawing.ShowFrontage(zoning, tool);
@@ -139,11 +154,11 @@ namespace CityFoundry
                 return tool switch { BuildTool.Commercial => "Click an outlined lot to zone a shop", BuildTool.Industrial => "Click an outlined lot to zone a factory", _ => "Click an outlined lot to zone a home" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
-            if (!anchor.HasValue) return "Click a grid point to start a road";
+            if (!anchor.HasValue) return roads.Segments.Count == 1 ? "Extend the interstate access road into town" : "Click a grid point to start a road";
             if (blockedByLot) return "This route crosses a zoned lot";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
             if (!valid) return "A road already connects these points";
-            return $"Click to build  ·  {new Road(anchor.Value, hover.Value).Length:0} m";
+            return $"Click to build  Â·  {new Road(anchor.Value, hover.Value).Length:0} m";
         }
 
         void OnGUI()
@@ -160,6 +175,6 @@ namespace CityFoundry
             }
         }
 
-        void OnDestroy() { map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

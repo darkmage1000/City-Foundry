@@ -107,7 +107,7 @@ namespace CityFoundry
             woodland.Clear();
             foreach (Tree tree in trees)
             {
-                if (RoadTouches(tree.Point, roads) || zoning.ClearsTree(tree.Point)) continue;
+                if (Interstate.ClearsTree(tree.Point) || RoadTouches(tree.Point, roads) || zoning.ClearsTree(tree.Point)) continue;
                 DrawTree(tree);
             }
             woodland.Apply();

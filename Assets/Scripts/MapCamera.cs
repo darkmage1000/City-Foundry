@@ -5,7 +5,7 @@ namespace CityFoundry
     [RequireComponent(typeof(Camera))]
     public sealed class MapCamera : MonoBehaviour
     {
-        Vector3 focus = new(5f, 0, 1f);
+        Vector3 focus = new(-61f, 0, 1f);
         float zoom = 48f;
         Camera view;
         Vector3 dragAnchor;
