@@ -23,7 +23,8 @@ namespace CityFoundry
         public Incident Incident { get; internal set; }
         internal int IncidentTick, DispatchTick, NextRiskTick, StreetDistrict, Coverage;
         internal BuildingLot Responder;
-        internal BuildTool StudentLevel;
+        internal BuildTool StudentLevel, Diploma;
+        internal int Employees;
         internal BuildingLot Campus;
         internal double Attendance;
         internal int SeatsUsed;
@@ -116,7 +117,7 @@ namespace CityFoundry
         int completedCount;
         public readonly CityRail Rail = new();
         public int PeakSize { get; private set; }
-        readonly int[] completed = new int[(int)BuildTool.Incinerator + 1];
+        readonly int[] completed = new int[(int)BuildTool.OfficeTower + 1];
         public bool Unlocked(BuildTool tool) => PeakSize >= CityProjects.For(tool).Milestone;
         public int Count(BuildTool use) => completed[(int)use];
 
@@ -279,7 +280,7 @@ namespace CityFoundry
                 completedCount++;
                 changed = true;
             }
-            PeakSize = Mathf.Max(PeakSize, Count(BuildTool.Residential) + Count(BuildTool.Commercial) + Count(BuildTool.Industrial));
+            PeakSize = Mathf.Max(PeakSize, Count(BuildTool.Residential) + Count(BuildTool.Commercial) + Count(BuildTool.Industrial) + Count(BuildTool.Office) + Count(BuildTool.OfficeTower));
             return changed;
         }
 

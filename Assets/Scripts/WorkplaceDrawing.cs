@@ -13,7 +13,8 @@ namespace CityFoundry
             float x = Mathf.Min(w * .86f, 3.7f);
             Box(mesh, lot, -x, x, -1.72f, 2.3f, .10f, .19f, Tint(0xa89f8d));
             if (!lot.Completed) return;
-            if (lot.Use == BuildTool.Commercial) Shop(mesh, lot, x);
+            if (Offices.IsOffice(lot.Use)) Offices.Draw(mesh,lot,x);
+            else if (lot.Use == BuildTool.Commercial) Shop(mesh, lot, x);
             else Factory(mesh, lot, x);
         }
 

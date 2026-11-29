@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -68,6 +68,7 @@ namespace CityFoundry
             }
             if (education.Advance(cityDelta, zoning.Marked))
             {
+                residents.AssignJobs();
                 budget.Assess(zoning.Marked);
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
@@ -82,6 +83,8 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
             if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
+            if (Input.GetKeyDown(KeyCode.O)) SetTool(BuildTool.Office);
+            if (Input.GetKeyDown(KeyCode.Y)) SetTool(BuildTool.OfficeTower);
             if (Input.GetKeyDown(KeyCode.I)) TogglePeople();
             if (Input.GetKeyDown(KeyCode.J)) ToggleSanitation();
             if (Input.GetKeyDown(KeyCode.E)) SetTool(tool == BuildTool.Education ? BuildTool.Road : BuildTool.Education);
@@ -436,7 +439,7 @@ namespace CityFoundry
                 return $"{CityBudget.Money(CityBudget.UnitPrice(tool, roadType))} / metre";
             else price = CityBudget.UnitPrice(tool);
             return budget.Cash < price ? $"{CityBudget.Money(price)}   ·   Short {CityBudget.Money(price - budget.Cash)}"
-                : tool == BuildTool.Residential || tool == BuildTool.Commercial || tool == BuildTool.Industrial
+                : CityBudget.IsZone(tool)
                     ? $"{CityBudget.Money(price)} / lot" : $"Build for {CityBudget.Money(price)}";
         }
 
@@ -475,11 +478,14 @@ namespace CityFoundry
             if (tool != BuildTool.Road)
             {
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
+                if (hoverLot?.Completed == true && Offices.IsOffice(hoverLot.Use))
+                    return $"{Offices.Name(hoverLot.Use)} · {hoverLot.Employees}/{Offices.Seats(hoverLot.Use)} jobs filled · {Offices.Requirement(hoverLot.Use)}";
                 if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
                 if (tool == BuildTool.Power) return $"Place a plant on a roadside lot or clear ground · {CityServices.PlantCapacity} power units";
                 if (tool == BuildTool.Water) return "Water works · Choose a highlighted waterfront road lot";
                 if (tool == BuildTool.Sewage) return "Treatment works · Choose a highlighted waterfront road lot";
+                if (Offices.IsOffice(tool)) return $"Zone {Offices.Name(tool).ToLowerInvariant()} · {Offices.Seats(tool)} jobs · {Offices.Requirement(tool)}";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
                 return tool switch { BuildTool.Commercial => "Click or drag across cells to zone shops", BuildTool.Industrial => "Click or drag across cells to zone factories", _ => "Click or drag across cells to zone homes" };
             }
@@ -526,6 +532,8 @@ namespace CityFoundry
                 case RoadHud.Action.Road: ToggleRoadMenu(); break;
                 case RoadHud.Action.ChooseRoad: SelectRoad(hud.ChosenRoad); break;
                 case RoadHud.Action.Residential: SetTool(BuildTool.Residential); break;
+                case RoadHud.Action.Office: SetTool(BuildTool.Office); break;
+                case RoadHud.Action.OfficeTower: SetTool(BuildTool.OfficeTower); break;
                 case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
                 case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
                 case RoadHud.Action.Power: SetTool(BuildTool.Power); break;

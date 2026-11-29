@@ -99,7 +99,13 @@ namespace CityFoundry
                 {
                     if (home.Attendance >= TermSeconds / 2)
                     {
-                        if (home.StudentLevel == BuildTool.College) Graduates++;
+                        if (home.StudentLevel == BuildTool.College)
+                        {
+                            Graduates++;
+                            home.Diploma = BuildTool.College;
+                        }
+                        else if (home.StudentLevel == BuildTool.High && home.Diploma != BuildTool.College)
+                            home.Diploma = BuildTool.High;
                         home.StudentLevel = Levels[(Index(home.StudentLevel) + 1) % Levels.Length];
                     }
                     home.Attendance = 0;

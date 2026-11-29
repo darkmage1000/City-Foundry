@@ -76,7 +76,7 @@ namespace CityFoundry
                 if ((!zone && !school && !CitySafety.IsStation(lot.Use) && lot.Use != BuildTool.Incinerator) || !power.TryGetValue(lot, out int id)) continue;
                 Supply required = zone || school ? Supply.All : lot.Use == BuildTool.Incinerator ? Supply.Power : CitySafety.Required(lot.Use);
                 int demand = lot.Use switch {
-                    BuildTool.Industrial or BuildTool.College or BuildTool.Incinerator => 3, BuildTool.Commercial or BuildTool.High => 2, _ => 1
+                    BuildTool.OfficeTower => 6, BuildTool.Industrial or BuildTool.College or BuildTool.Incinerator => 3, BuildTool.Commercial or BuildTool.Office or BuildTool.High => 2, _ => 1
                 };
                 var district = districts[id];
                 if ((required & Supply.Power) != 0 && district.Power.Allocate(demand)) lot.Supply |= Supply.Power;

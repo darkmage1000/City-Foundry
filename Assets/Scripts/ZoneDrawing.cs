@@ -123,7 +123,7 @@ namespace CityFoundry
 
         static Color ZoneColor(BuildTool use, Color residential) => use switch
         {
-            BuildTool.Commercial => Tint(0x64a9c3),
+            BuildTool.Commercial => Tint(0x64a9c3), BuildTool.Office => Tint(0x76aaa3), BuildTool.OfficeTower => Tint(0x777fac),
             BuildTool.Industrial => Tint(0xd6ad60),
             BuildTool.Power => Tint(0xe2ba50), BuildTool.Water => Tint(0x67afd4),
             BuildTool.Sewage => Tint(0xad94bf),

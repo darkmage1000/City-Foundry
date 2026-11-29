@@ -32,8 +32,8 @@ namespace CityFoundry
         double elapsed, accrued;
 
         public static readonly BuildTool[] Sectors = { BuildTool.Residential, BuildTool.Commercial, BuildTool.Industrial };
-        static int Sector(BuildTool tool) => (int)tool - (int)BuildTool.Residential;
-        public static bool IsZone(BuildTool tool) => tool >= BuildTool.Residential && tool <= BuildTool.Industrial;
+        static int Sector(BuildTool tool) => (int)(Offices.IsOffice(tool) ? BuildTool.Commercial : tool) - (int)BuildTool.Residential;
+        public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || Offices.IsOffice(tool);
         public static string Money(long amount) => (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N0", CultureInfo.InvariantCulture);
 
         public static int UnitPrice(BuildTool tool, RoadType road = RoadType.Street) => tool switch
@@ -46,6 +46,7 @@ namespace CityFoundry
             },
             BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
+            BuildTool.Office => 1400, BuildTool.OfficeTower => 4800,
             BuildTool.Landfill => 3000, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
             _ when CityProjects.IsProject(tool) => CityProjects.For(tool).Cost,
@@ -95,7 +96,11 @@ namespace CityFoundry
                 if (!lot.Completed || !IsZone(lot.Use)) continue;
                 CitySize++;
                 lot.Value = PropertyValue.Calculate(lot, parks, factories);
-                if (lot.Supply == Supply.All && lot.Incident == Incident.None) taxBase[Sector(lot.Use)] += lot.Value.Assessed;
+                if (lot.Supply == Supply.All && lot.Incident == Incident.None)
+                {
+                    int taxable = Offices.IsOffice(lot.Use) ? lot.Value.Assessed * lot.Employees / Offices.Seats(lot.Use) : lot.Value.Assessed;
+                    taxBase[Sector(lot.Use)] += taxable;
+                }
             }
         }
 

@@ -8,7 +8,7 @@ The western interstate carries through traffic in both directions. Its diamond i
 
 ## Landmarks and railways
 
-Press **G** for Landmarks. Projects unlock when the city first reaches the required number of completed homes, shops and factories. Each milestone stays unlocked for the rest of the play session.
+Press **G** for Landmarks. Projects unlock when the city first reaches the required number of completed homes and workplaces. Each milestone stays unlocked for the rest of the play session.
 
 | Project | Completed lots | Construction |
 | --- | ---: | ---: |
@@ -27,9 +27,22 @@ Choose **Build station** and click two different points on connected track. Each
 
 ## Residents and local trips
 
-Each completed home has a named resident, a driveway and a household car. Residents can work at a reachable shop or factory, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
+Each completed home has a named resident, a driveway and a household car. Residents can work at a reachable shop, factory or office, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
 
 Press **I** or choose **People**, then click a resident, their car or their house. The card shows their name, house number, occupation, workplace and current task. **Home** centers the house, **Locate** finds the resident, and **Next** selects another resident. You can also pick a household directly while the road tool is idle. Hold **Shift** to start a road at the pointer instead.
+
+## Offices and high-rises
+
+Open **3 Business** to choose shops, offices (**O**) or high-rise offices (**Y**). Click or drag across roadside lots to zone them.
+
+| Workplace | Construction per lot | Jobs | Qualification |
+| --- | ---: | ---: | --- |
+| Office | $1,400 | 4 office coordinators | High school diploma or college degree |
+| High-rise office | $4,800 | 12 project engineers | College degree |
+
+Graduation requires attendance for at least half a school term. The household keeps its highest diploma when its next student starts school. Qualified residents can move from retail or factory work into offices, and college graduates can move into towers. Each commute needs a legal route in both directions. The **People** card shows qualification, occupation and workplace. Hover over an office with a zoning tool to see how many positions are filled.
+
+Offices use the business tax rate. A fully serviced office earns revenue in proportion to its filled positions. Offices use two units of each utility, and towers use six.
 
 ## Garbage collection
 
@@ -37,7 +50,7 @@ Press **J** or open **City services → Sanitation**. Each completed home produc
 
 Place a **landfill** on an empty curbside lot for **$3,000**, plus **$30 per month**. Each dump collects up to 24 bins per cycle from its connected streets and holds 360 bins. Once it fills up, another dump or an incinerator can take over collection.
 
-The **incinerator** unlocks at **24 completed homes, shops and factories**. It costs **$12,000** to build and **$120 per month**. Supply it with electricity on a connected street to burn up to 32 bins per cycle. It collects waiting garbage first, then uses spare capacity to empty connected landfills. Pausing the city pauses collection and garbage production.
+The **incinerator** unlocks at **24 completed homes and workplaces**. It costs **$12,000** to build and **$120 per month**. Supply it with electricity on a connected street to burn up to 32 bins per cycle. It collects waiting garbage first, then uses spare capacity to empty connected landfills. Pausing the city pauses collection and garbage production.
 
 ## City budget
 
@@ -53,7 +66,7 @@ One budget month lasts 30 seconds of simulation time. Taxes and upkeep accrue fo
 
 ### Municipal loans
 
-Open **B → Loans** to borrow $5,000. A new city has a $5,000 credit limit. Every five completed homes, shops or factories raise the limit by another $5,000. Each loan repays $500 at each of the next ten month-end settlements, including the first settlement after borrowing. Interest accrues at 1% of the outstanding principal per simulation month. The first full month costs $550 per loan, and the last costs $505. The projected net in the Taxes tab includes debt payments. You can pay the oldest loan off early. Interest already accrued settles at month-end.
+Open **B → Loans** to borrow $5,000. A new city has a $5,000 credit limit. Every five completed homes or workplaces raise the limit by another $5,000. Each loan repays $500 at each of the next ten month-end settlements, including the first settlement after borrowing. Interest accrues at 1% of the outstanding principal per simulation month. The first full month costs $550 per loan, and the last costs $505. The projected net in the Taxes tab includes debt payments. You can pay the oldest loan off early. Interest already accrued settles at month-end.
 
 ### Parks and property values
 

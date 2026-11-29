@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
@@ -28,7 +28,8 @@ namespace CityFoundry
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
         static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
         static Rect UtilityPalette => new(Tray.x, Tray.y - 113, Tray.width, 110);
-        bool shoreTool, peopleOpen;
+        bool shoreTool, peopleOpen, businessOpen;
+        static Rect BusinessPalette => new(Tray.x,Tray.y-43,Tray.width,39);
         Rect PeoplePanel => new(Treasury.x, BudgetOpen ? BudgetPanel.yMax+4 : shoreTool ? ShorePanel.yMax+4 : Treasury.yMax+4, Treasury.width, peopleOpen ? 171 : 31);
         static Rect ShorePanel => new(Treasury.x,Treasury.yMax+4,Treasury.width,48);
         bool safetyOpen;
@@ -41,7 +42,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return (businessOpen && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -156,7 +157,7 @@ namespace CityFoundry
             }
             GUI.Label(new Rect(r.x + 12, r.y + 6, 90, 19), "TAX RATES", darkSmall);
             GUI.Label(new Rect(r.x + 193, r.y + 6, 85, 19), "TAX / MONTH", darkSmall);
-            string[] names = { "Homes", "Shops", "Factories" };
+            string[] names = { "Homes", "Business", "Factories" };
             for (int i = 0; i < CityBudget.Sectors.Length; i++)
             {
                 BuildTool sector = CityBudget.Sectors[i];
@@ -184,7 +185,7 @@ namespace CityFoundry
             Label(24, $"Debt     {CityBudget.Money(budget.Debt)}  /  {CityBudget.Money(budget.LoanLimit)} limit");
             Label(46, $"Monthly principal    {CityBudget.Money(budget.MonthlyPrincipal)}");
             Label(68, $"Monthly interest     {CityBudget.Money(budget.MonthlyInterest)}");
-            GUI.Label(new Rect(x, r.y + 94, 260, 19), "$5,000 more credit per 5 homes, shops or factories.", darkSmall);
+            GUI.Label(new Rect(x, r.y + 94, 260, 19), "$5,000 more credit per 5 homes or workplaces.", darkSmall);
             GUI.Label(new Rect(x, r.y + 112, 260, 19), "Each loan costs $500 principal per settlement", darkSmall);
             GUI.Label(new Rect(x, r.y + 128, 260, 19), "plus 1% monthly interest on the unpaid balance.", darkSmall);
             Rect borrow = new(x, r.y + 152, 258, 30);
@@ -250,7 +251,7 @@ namespace CityFoundry
             if (ProjectMenu)
             {
                 GUI.Label(new Rect(r.x+9,r.y+4,270,19), $"MILESTONES   /   {zoning.PeakSize} completed lots at peak", darkSmall);
-                GUI.Label(new Rect(r.x+9,r.y+23,270,19), "Grow homes, shops and factories to unlock projects.", darkSmall);
+                GUI.Label(new Rect(r.x+9,r.y+23,270,19), "Develop homes and workplaces to unlock projects.", darkSmall);
                 for (int i=0; i<CityProjects.All.Length; i++)
                 {
                     var p = CityProjects.All[i];
@@ -326,7 +327,7 @@ namespace CityFoundry
             else
             {
                 GUI.Label(new Rect(r.x+10,r.y+31,262,30),person.Name,title);
-                GUI.Label(new Rect(r.x+10,r.y+64,263,19),person.Address,small);
+                GUI.Label(new Rect(r.x+10,r.y+64,263,19),person.Address + "   ·   " + Offices.Credential(person.Home),small);
                 GUI.Label(new Rect(r.x+10,r.y+84,266,20),person.Occupation + (person.Work==null ? "" : "   ·   "+residents.Workplace(person)),body);
                 GUI.Label(new Rect(r.x+10,r.y+107,266,20),person.Task,body);
                 if (ToolButton(new Rect(r.x+8,r.y+135,77,27),"Home",false)) a=Action.FindHome;
@@ -362,10 +363,10 @@ namespace CityFoundry
             {
                 Box(new Rect(x - 12, r.y + 10, 1, 39), Tint(0xd2d8ca));
                 GUI.Label(new Rect(x, r.y + 6, 75, 16), label, darkSmall);
-                GUI.Label(new Rect(x, r.y + 20, 75, 32), zoning.Count(use).ToString(), darkNumber);
+                GUI.Label(new Rect(x, r.y + 20, 75, 32), (zoning.Count(use) + (use==BuildTool.Commercial ? zoning.Count(BuildTool.Office)+zoning.Count(BuildTool.OfficeTower) : 0)).ToString(), darkNumber);
             }
             CountAt(r.x + 124, "HOMES", BuildTool.Residential);
-            CountAt(r.x + 209, "SHOPS", BuildTool.Commercial);
+            CountAt(r.x + 209, "BUSINESSES", BuildTool.Commercial);
             CountAt(r.x + 294, "FACTORIES", BuildTool.Industrial);
 
             r = Services;
@@ -423,7 +424,7 @@ namespace CityFoundry
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
             if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road)) action = Action.Road;
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
-            if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business", tool == BuildTool.Commercial)) action = Action.Commercial;
+            if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business ▴", tool == BuildTool.Commercial || Offices.IsOffice(tool))) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
             bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || educationOpen || sanitationOpen || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
@@ -435,6 +436,15 @@ namespace CityFoundry
             };
             if (ToolButton(new Rect(r.x+423, r.y+6, 132, 29), utilitiesLabel + "  ▾", utility || UtilityMenu))
                 action = Action.Utilities;
+            businessOpen=(tool==BuildTool.Commercial || Offices.IsOffice(tool)) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
+            if (businessOpen)
+            {
+                Rect b=BusinessPalette;
+                Box(b,Ink);
+                if (ToolButton(new Rect(b.x+6,b.y+5,156,29),"3   Shops",tool==BuildTool.Commercial)) action=Action.Commercial;
+                if (ToolButton(new Rect(b.x+166,b.y+5,217,29),"O   Offices",tool==BuildTool.Office)) action=Action.Office;
+                if (ToolButton(new Rect(b.x+387,b.y+5,247,29),"Y   High-rise offices",tool==BuildTool.OfficeTower)) action=Action.OfficeTower;
+            }
             if (UtilityMenu)
             {
                 Rect menu = UtilityPalette;

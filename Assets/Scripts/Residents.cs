@@ -32,7 +32,13 @@ namespace CityFoundry
         public bool OnRoad => Traveling && Mode==Motion.Driving && Steps[Next].Speed>=3;
         public Vector3 Location => Mode == Motion.Driving ? Car : Person;
         public string Address => $"House {100 + Id}";
-        public string Occupation => Work == null ? "Seeking work" : Work.Use == BuildTool.Commercial ? "Shop clerk" : "Factory technician";
+        public bool CarInGarage => (Offices.IsOffice(Site.Use) && (!Traveling || Next==0)) ||
+            (Target!=null && Offices.IsOffice(Target.Use) && Next==Steps.Count-1 && Mode==Motion.Walking);
+        public string Occupation => Work?.Use switch
+        {
+            BuildTool.Office => "Office coordinator", BuildTool.OfficeTower => "Project engineer",
+            BuildTool.Commercial => "Shop clerk", BuildTool.Industrial => "Factory technician", _ => "Seeking work"
+        };
         public string Task
         {
             get
@@ -77,9 +83,11 @@ namespace CityFoundry
         public static bool SideDrive(BuildingLot lot) => lot.Use==BuildTool.Residential && lot.HalfWidth>=1.32f;
         public static float DriveSide(BuildingLot lot) => Vector3.Dot(lot.StreetAddress-lot.Center,lot.Along)<0 ? -1 : 1;
         public static Vector3 ParkedHeading(BuildingLot lot) => SideDrive(lot) ? -lot.Back : lot.Along;
-        public static int Bays(BuildingLot lot) => lot.Use == BuildTool.Residential || lot.HalfWidth < 1.35f ? 1 : 2;
+        public static int Bays(BuildingLot lot) => Offices.IsOffice(lot.Use) ? Offices.Seats(lot.Use) :
+            lot.Use == BuildTool.Residential || lot.HalfWidth < 1.35f ? 1 : 2;
         public static Vector3 Parking(BuildingLot lot,int bay)
         {
+            if (Offices.IsOffice(lot.Use)) return lot.ModelPoint(-lot.HalfWidth*.46f,-1.82f,.18f);
             if (SideDrive(lot)) return lot.Point(DriveSide(lot)*(lot.HalfWidth-.37f),-.33f,.18f);
             float x = Bays(lot)==1 ? 0 : (bay==0 ? -.5f : .5f)*lot.HalfWidth;
             return lot.Point(x,-lot.HalfDepth+.43f,.18f);
@@ -91,7 +99,7 @@ namespace CityFoundry
             lot.StreetAddress + lot.Back*Vector3.Dot(stall-lot.StreetAddress,lot.Back) + Vector3.up*.18f;
 
         public string Workplace(Resident r) => r.Work != null && sites.TryGetValue(r.Work,out int id)
-            ? (r.Work.Use == BuildTool.Commercial ? "Market " : "Factory ") + id : "No workplace yet";
+            ? (Offices.IsOffice(r.Work.Use) ? Offices.Name(r.Work.Use)+" " : r.Work.Use == BuildTool.Commercial ? "Market " : "Factory ") + id : "No workplace yet";
 
         public void Refresh(LotZoning zoning, RoadNetwork roads, StreetRoutes graph, bool removedRoad)
         {
@@ -109,7 +117,7 @@ namespace CityFoundry
             foreach (var lot in zoning.Marked)
             {
                 if (!lot.Completed) continue;
-                if (lot.Use == BuildTool.Commercial || lot.Use == BuildTool.Industrial)
+                if (lot.Use == BuildTool.Commercial || lot.Use == BuildTool.Industrial || Offices.IsOffice(lot.Use))
                 {
                     jobs.Add(lot);
                     if (!sites.ContainsKey(lot)) sites.Add(lot,++siteSerial);
@@ -129,24 +137,37 @@ namespace CityFoundry
             var expired = new List<BuildingLot>();
             foreach (var lot in sites.Keys) if (!current.Contains(lot)) expired.Add(lot);
             foreach (var lot in expired) sites.Remove(lot);
-            var filled = new Dictionary<BuildingLot,int>();
+            AssignJobs();
+        }
+
+        public void AssignJobs()
+        {
+            foreach (var job in jobs) job.Employees=0;
             foreach (var r in people)
             {
-                if (r.Work == null || !current.Contains(r.Work) || !routes.RoundTrip(r.Home,r.Work)) r.Work=null;
-                else filled[r.Work] = filled.GetValueOrDefault(r.Work)+1;
+                if (r.Work==null) continue;
+                if (!sites.ContainsKey(r.Work) || !routes.RoundTrip(r.Home,r.Work)) r.Work=null;
+                else r.Work.Employees++;
             }
+            // Fill specialist openings first so jobs freed by promotions are available in this pass.
+            for (int tier=2; tier>=0; tier--)
             foreach (var r in people)
             {
-                if (r.Work != null) continue;
+                if ((r.Work!=null && Offices.Tier(r.Work.Use)>=tier) || Offices.Qualification(r.Home)<tier) continue;
+                BuildingLot offer=null;
                 float best=float.PositiveInfinity;
                 foreach (var job in jobs)
                 {
-                    int capacity = job.Use==BuildTool.Commercial ? 1 : Bays(job);
+                    if (Offices.Tier(job.Use)!=tier) continue;
+                    int capacity=job.Use==BuildTool.Commercial ? 1 : Bays(job);
+                    if (job.Employees>=capacity) continue;
                     float distance=(r.Home.Center-job.Center).sqrMagnitude;
-                    if (distance>=best || filled.GetValueOrDefault(job)>=capacity || !routes.RoundTrip(r.Home,job)) continue;
-                    best=distance; r.Work=job;
+                    if (distance>=best || !routes.RoundTrip(r.Home,job)) continue;
+                    best=distance; offer=job;
                 }
-                if (r.Work!=null) filled[r.Work]=filled.GetValueOrDefault(r.Work)+1;
+                if (offer==null) continue;
+                if (r.Work!=null) r.Work.Employees--;
+                r.Work=offer; offer.Employees++;
             }
         }
 
