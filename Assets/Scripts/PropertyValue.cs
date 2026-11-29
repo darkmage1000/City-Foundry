@@ -6,14 +6,15 @@ namespace CityFoundry
     internal readonly struct PropertyValue
     {
         public const float ParkRadius = 24, IndustryRadius = 20;
-        public readonly int Base, ParkBonus, IndustryPenalty, ServicePenalty;
-        public int Percent => 100 + ParkBonus - IndustryPenalty - ServicePenalty;
+        public readonly int Base, ParkBonus, SchoolBonus, IndustryPenalty, ServicePenalty;
+        public int Percent => 100 + ParkBonus + SchoolBonus - IndustryPenalty - ServicePenalty;
         public int Assessed => Mathf.RoundToInt(Base * Percent / 100f);
 
-        PropertyValue(int basis, int park, int industry, int services)
+        PropertyValue(int basis, int park, int school, int industry, int services)
         {
             Base = basis;
             ParkBonus = park;
+            SchoolBonus = school;
             IndustryPenalty = industry;
             ServicePenalty = services;
         }
@@ -37,7 +38,7 @@ namespace CityFoundry
             if ((lot.Supply & Supply.Power) == 0) services += 8;
             if ((lot.Supply & Supply.Water) == 0) services += 8;
             if ((lot.Supply & Supply.Sewage) == 0) services += 8;
-            return new PropertyValue(basis, park, industry, services);
+            return new PropertyValue(basis, park, lot.Campus != null ? 10 : 0, industry, services);
         }
     }
 }

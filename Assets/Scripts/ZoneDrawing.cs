@@ -29,8 +29,12 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.Road && tool != BuildTool.Safety && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
+            if (tool == BuildTool.Education || CityEducation.IsSchool(tool))
+                foreach (var lot in zoning.Marked)
+                    if (lot.Completed && lot.Use == BuildTool.Residential && (tool == BuildTool.Education || lot.StudentLevel == tool))
+                        Border(outlines, lot, Tint(lot.Campus != null ? 0x28775e : 0xb64d36), .27f, .21f);
             if (CitySafety.IsStation(tool))
                 foreach (var lot in zoning.Marked)
                     if (lot.Completed && CityBudget.IsZone(lot.Use))
@@ -54,15 +58,16 @@ namespace CityFoundry
             pointer.Clear();
             if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
-            else if (tool != BuildTool.Values && tool != BuildTool.Safety && lot != null && !lot.Zoned)
+            else if (tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
             {
                 if (lot.Path != null)
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
                 Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
-                if (tool == BuildTool.Park || CitySafety.IsStation(tool))
+                if (tool == BuildTool.Park || CitySafety.IsStation(tool) || CityEducation.IsSchool(tool))
                 {
-                    float reach = tool == BuildTool.Park ? PropertyValue.ParkRadius : CitySafety.Reach;
+                    float reach = CityEducation.IsSchool(tool) ? CityEducation.Reach(tool) :
+                        tool == BuildTool.Park ? PropertyValue.ParkRadius : CitySafety.Reach;
                     Vector3 center = lot.Center + Vector3.up * .22f;
                     Vector3 last = center + Vector3.right * reach;
                     for (int i = 1; i <= 64; i++)
@@ -136,8 +141,41 @@ namespace CityFoundry
             if (lot.Use == BuildTool.Residential) DrawHouse(lot);
             else if (lot.Use == BuildTool.Park) DrawPark(lot);
             else if (CitySafety.IsStation(lot.Use)) DrawStation(lot);
+            else if (CityEducation.IsSchool(lot.Use)) DrawSchool(lot);
             else if (CityServices.IsFacility(lot.Use)) UtilityDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
             else WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
+        }
+
+        void DrawSchool(BuildingLot lot)
+        {
+            Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .08f, Tint(0xa3aa89));
+            if (!lot.Completed) return;
+            float w = lot.HalfWidth * .84f;
+            void Box(float left, float right, float front, float back, float low, float high, int color) =>
+                WorkplaceDrawing.Box(buildings, lot, left*w, right*w, front, back, low, high, Tint(color));
+            int level = (int)lot.Use - (int)BuildTool.Elementary;
+            float h = 1.45f + level * .47f;
+            int trim = lot.Use switch { BuildTool.Elementary => 0xd29a4e, BuildTool.Middle => 0x678b7d,
+                BuildTool.High => 0x617c96, _ => 0x925d50 };
+            Box(-1,1,-1.5f,2.28f,.09f,h,0xdcc7aa);
+            Box(-1,1,-1.58f,2.34f,h,h+.23f,trim);
+            for (int i = -1; i <= 1; i++)
+            {
+                Box(i*.60f-.16f,i*.60f+.16f,-1.55f,-1.50f,h-.72f,h-.28f,0x59818b);
+                if (level > 1) Box(i*.60f-.16f,i*.60f+.16f,-1.55f,-1.50f,.30f,.85f,0x59818b);
+            }
+            if (level == 3)
+            {
+                Box(-.66f,.66f,-2.32f,-1.45f,1.55f,1.78f,0xe9dfc3);
+                foreach (int side in Sides) Box(side*.52f-.07f,side*.52f+.07f,-2.28f,-2.05f,.1f,1.55f,0xeadfca);
+                Box(-.30f,.30f,.35f,1.40f,h+.23f,h+1.04f,trim);
+            }
+            else if (level == 0)
+            {
+                Box(-.78f,.78f,-2.70f,-1.9f,.085f,.12f,0x7796a1);
+                Box(-.07f,.07f,-2.13f,-1.97f,.12f,.82f,0xc69263);
+            }
+            else Box(-.85f,-.4f,.20f,1.5f,h+.23f,h+.63f,trim);
         }
 
         void DrawStation(BuildingLot lot)

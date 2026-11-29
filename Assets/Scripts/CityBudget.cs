@@ -48,6 +48,7 @@ namespace CityFoundry
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
             BuildTool.Line => 12, BuildTool.Trench => 20, BuildTool.Park => 1000,
             BuildTool.Firehouse => 4500, BuildTool.Police => 3500, BuildTool.Clinic => 4000, BuildTool.Cemetery => 2000,
+            BuildTool.Elementary => 2500, BuildTool.Middle => 3500, BuildTool.High => 5000, BuildTool.College => 8000,
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
         };
 

@@ -26,7 +26,22 @@ Open **B → Loans** to borrow $5,000. A new city has a $5,000 credit limit. Eve
 
 Press **P** and click an empty zoning cell to build a pocket park for $1,000 plus $10 monthly upkeep. The dashed circle previews its 24-metre reach. An open park boosts nearby home and shop assessments by up to 30%, and industrial assessments by up to 10%. A completed factory within 20 metres lowers nearby residential assessments by up to 30% and commercial assessments by up to 15%. Each effect tapers with distance to the nearest source of that type. Each missing utility reduces assessed value by another 8%.
 
-Press **V** and hover over a completed property to see its base assessment, local modifiers, and final value. Green borders indicate above-base value, gold indicates base value, and rust indicates below-base value. The budget applies the sector tax rate to the total assessed value of its fully serviced properties.
+Press **V** and hover over a completed property to see its base assessment, local modifiers, and final value. Green borders indicate above-base value, gold indicates base value, and rust indicates below-base value. Enrolled households also show a school bonus. Each sector collects taxes on its fully serviced properties with no active incident.
+
+## Schools and college
+
+Press **E** or open **City services → Schools**. Select a level in the education panel, then click a zoning cell to build. The panel shows students seeking each level, current enrollment, and operational seats. Green home borders mean enrolled and rust means waiting. Hover over a home to inspect its student's level, or a campus to check filled seats.
+
+| Level | Construction | Seats | Reach | Monthly upkeep |
+| --- | ---: | ---: | ---: | ---: |
+| Elementary | $2,500 | 12 | 32 m | $25 |
+| Middle school | $3,500 | 12 | 40 m | $35 |
+| High school | $5,000 | 16 | 52 m | $50 |
+| College | $8,000 | 20 | 72 m | $80 |
+
+Each completed home represents one student. New households start at successive levels to represent a mix of ages. Students enroll at the nearest operating campus for their level with an available seat, within reach and on the same connected street network. Campuses need electricity, water and sewage. Elementary and middle schools use one unit of each utility, high schools two and colleges three.
+
+A term lasts three budget months. Students who attend for at least half a term advance one level. College graduates add to the city's graduation count and their household starts with a new elementary pupil. An enrolled household receives a 10% property assessment bonus, visible in the property values view. The city clock controls attendance and graduation.
 
 ## Public safety
 

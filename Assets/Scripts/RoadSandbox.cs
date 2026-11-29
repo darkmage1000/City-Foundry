@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
-        Firehouse, Police, Clinic, Cemetery, Safety }
+        Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -14,6 +14,7 @@ namespace CityFoundry
         readonly CityBudget budget = new();
         readonly CityClock clock = new();
         readonly CitySafety safety = new();
+        readonly CityEducation education = new();
         readonly RoadHud hud = new();
         CoastalMap map;
         RoadDrawing roadDrawing;
@@ -52,6 +53,11 @@ namespace CityFoundry
             float cityDelta = clock.Advance(Time.deltaTime);
             long previousCash = budget.Cash;
             budget.Advance(cityDelta);
+            if (education.Advance(cityDelta, zoning.Marked))
+            {
+                budget.Assess(zoning.Marked);
+                zoneDrawing.ShowFrontage(zoning, tool);
+            }
             if (budget.Cash != previousCash)
             {
                 hover = null;
@@ -61,6 +67,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
             if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
+            if (Input.GetKeyDown(KeyCode.E)) SetTool(tool == BuildTool.Education ? BuildTool.Road : BuildTool.Education);
             if (Input.GetKeyDown(KeyCode.F)) SetTool(BuildTool.Firehouse);
             if (Input.GetKeyDown(KeyCode.L)) SetTool(BuildTool.Police);
             if (Input.GetKeyDown(KeyCode.C)) SetTool(BuildTool.Clinic);
@@ -115,6 +122,7 @@ namespace CityFoundry
         {
             traffic.NetworkChanged(roads, zoning, removed);
             safety.Refresh(zoning.Marked);
+            education.Enroll(zoning.Marked);
             budget.Assess(zoning.Marked);
         }
 
@@ -185,7 +193,7 @@ namespace CityFoundry
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            if (tool == BuildTool.Values || tool == BuildTool.Safety) return;
+            if (tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education) return;
             bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
@@ -316,7 +324,7 @@ namespace CityFoundry
 
         string PriceLabel()
         {
-            if (tool == BuildTool.Safety) return "";
+            if (tool == BuildTool.Safety || tool == BuildTool.Education) return "";
             if (tool == BuildTool.Values)
                 return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
             int price;
@@ -334,6 +342,9 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.Education) return education.Describe(hoverLot);
+            if (CityEducation.IsSchool(tool)) return hoverLot?.Zoned == true ? education.Describe(hoverLot)
+                : $"{CityEducation.Name(tool)} · {CityEducation.Seats(tool)} seats · {CityEducation.Reach(tool)} m reach";
             if (tool == BuildTool.Safety) return hoverLot?.Zoned == true ? safety.Describe(hoverLot) : "Hover over a marked lot to inspect its incident or service.";
             if (CitySafety.IsStation(tool)) return hoverLot?.Zoned == true ? safety.Describe(hoverLot)
                 : $"{CitySafety.Name(tool)} · one crew · 36 m on connected streets";
@@ -342,7 +353,7 @@ namespace CityFoundry
                 if (hoverLot?.Value.Base > 0)
                 {
                     var value = hoverLot.Value;
-                    return $"Base {CityBudget.Money(value.Base)}   ·   Park +{value.ParkBonus}%   ·   Industry −{value.IndustryPenalty}%   ·   Services −{value.ServicePenalty}%";
+                    return $"Base {CityBudget.Money(value.Base)} · Park +{value.ParkBonus}% · School +{value.SchoolBonus}% · Industry −{value.IndustryPenalty}% · Utilities −{value.ServicePenalty}%";
                 }
                 return "Hover over a completed home, shop, or factory to see its assessment";
             }
@@ -377,7 +388,7 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education);
             switch (action)
             {
                 case RoadHud.Action.Utilities:
@@ -404,6 +415,8 @@ namespace CityFoundry
                 case RoadHud.Action.Police: SetTool(BuildTool.Police); break;
                 case RoadHud.Action.Clinic: SetTool(BuildTool.Clinic); break;
                 case RoadHud.Action.Cemetery: SetTool(BuildTool.Cemetery); break;
+                case RoadHud.Action.Education: SetTool(BuildTool.Education); break;
+                case RoadHud.Action.School: SetTool(hud.ChosenSchool); break;
             }
         }
 

@@ -20,6 +20,10 @@ namespace CityFoundry
         public Incident Incident { get; internal set; }
         internal int IncidentTick, DispatchTick, NextRiskTick, StreetDistrict, Coverage;
         internal BuildingLot Responder;
+        internal BuildTool StudentLevel;
+        internal BuildingLot Campus;
+        internal double Attendance;
+        internal int SeatsUsed;
         public bool Completed { get; private set; }
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
@@ -105,7 +109,7 @@ namespace CityFoundry
         public readonly UtilityLinks Links = new();
         public readonly CityServices Utilities = new();
         int completedCount;
-        readonly int[] completed = new int[(int)BuildTool.Cemetery + 1];
+        readonly int[] completed = new int[(int)BuildTool.College + 1];
         public int Count(BuildTool use) => completed[(int)use];
 
         public const float CellSize = 4f;

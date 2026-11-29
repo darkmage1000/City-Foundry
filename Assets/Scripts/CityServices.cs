@@ -72,9 +72,12 @@ namespace CityFoundry
             foreach (var lot in lots)
             {
                 bool zone = CityBudget.IsZone(lot.Use);
-                if ((!zone && !CitySafety.IsStation(lot.Use)) || !power.TryGetValue(lot, out int id)) continue;
-                Supply required = zone ? Supply.All : CitySafety.Required(lot.Use);
-                int demand = lot.Use == BuildTool.Industrial ? 3 : lot.Use == BuildTool.Commercial ? 2 : 1;
+                bool school = CityEducation.IsSchool(lot.Use);
+                if ((!zone && !school && !CitySafety.IsStation(lot.Use)) || !power.TryGetValue(lot, out int id)) continue;
+                Supply required = zone || school ? Supply.All : CitySafety.Required(lot.Use);
+                int demand = lot.Use switch {
+                    BuildTool.Industrial or BuildTool.College => 3, BuildTool.Commercial or BuildTool.High => 2, _ => 1
+                };
                 var district = districts[id];
                 if ((required & Supply.Power) != 0 && district.Power.Allocate(demand)) lot.Supply |= Supply.Power;
                 if ((required & Supply.Water) != 0 && districts[pipes[lot]].Water.Allocate(demand)) lot.Supply |= Supply.Water;
