@@ -34,17 +34,17 @@ namespace CityFoundry
             Check(id == 0 && roads.PickSegment(new Vector3(-20,0,12)) == -1,"Hit test");
             bool Change(RoadType type) => budget.ReplaceRoad(roads,id,type,zoning);
             void Undo() => budget.Undo(tool => { Check(tool==BuildTool.ReplaceRoad,"Correct history entry"); roads.UndoReplacement(zoning); });
-            Check(Change(RoadType.Collector) && budget.Cash==initial-2000 && budget.Upkeep==30,"Upgrade price and maintenance difference");
+            Check(Change(RoadType.Collector) && budget.Cash==initial-2640 && budget.Upkeep==30,"Upgrade price and maintenance difference");
             Check(roads.Segments.Count==1 && roads.TotalLength==40 && home.Completed && zoning.Marked.Contains(home) &&
                 (originalCurb-home.Path.Point(0,-home.Path.HalfDepth)).magnitude > 1,"Preserve lots and move curb");
-            Check(!Change(RoadType.Collector) && !Change(RoadType.Expressway) && budget.Cash==initial-2000,"No charge for unchanged or lost frontage");
-            Check(Change(RoadType.OneWay) && budget.Upkeep==18 && budget.Cash==initial-2360,"Downgrade resurfacing and lower upkeep");
+            Check(!Change(RoadType.Collector) && !Change(RoadType.Expressway) && budget.Cash==initial-2640,"No charge for unchanged or lost frontage");
+            Check(Change(RoadType.OneWay) && budget.Upkeep==18 && budget.Cash==initial-3000,"Downgrade resurfacing and lower upkeep");
             routes.Rebuild(roads,zoning);
             Check(!routes.RoundTrip(home,shop) && roads.Segments[id].Start==west,"One-way uses original direction");
             Undo(); Undo();
             routes.Rebuild(roads,zoning);
             Check(roads.Segments[id].Type==RoadType.Street && routes.RoundTrip(home,shop) &&
-                Vector3.Distance(originalCurb,home.Path.Point(0,-home.Path.HalfDepth))<.001f && budget.Upkeep==16 && budget.Cash==initial,"Exact two-step refund and access restoration");
+                Vector3.Distance(originalCurb,home.Path.Point(0,-home.Path.HalfDepth))<.001f && budget.Upkeep==10 && budget.Cash==initial,"Exact two-step refund and access restoration");
 
             var front = zoning.Available.First(l => l.Path.HalfDepth < 1.1f);
             zoning.Mark(front,BuildTool.Residential,11);

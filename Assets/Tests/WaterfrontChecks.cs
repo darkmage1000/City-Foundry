@@ -48,10 +48,10 @@ namespace CityFoundry
                 Check(budget.Purchase(tool,CityBudget.UnitPrice(tool),()=>zoning.Mark(zoning.Available.First(l=>l.Accepts(tool)),tool,0)),"Buy waterfront works");
             zoning.Grow(20);
             new StreetRoutes().Rebuild(roads,zoning);
-            Check(home.Supply==Supply.All && budget.Cash==41000,"Both shoreline services reach inland");
+            Check(home.Supply==Supply.All && budget.Cash==46000,"Both shoreline services reach inland");
             budget.Undo(_=>zoning.UndoLastLot(roads));
             new StreetRoutes().Rebuild(roads,zoning);
-            Check(home.Supply==(Supply.Power|Supply.Water) && budget.Cash==46000,"Undo and refund");
+            Check(home.Supply==(Supply.Power|Supply.Water) && budget.Cash==48250,"Undo and refund");
             Debug.Log("WATERFRONT UTILITIES VERIFIED");
         }
     }

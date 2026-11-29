@@ -330,18 +330,20 @@ namespace CityFoundry
             if (!sanitationOpen) return action;
             GUI.Label(new Rect(r.x+9,r.y+33,357,21), $"Landfills   {waste.Stored} / {waste.Capacity} bins stored",body);
             GUI.Label(new Rect(r.x+9,r.y+56,357,21), $"Last pickup   {waste.Collected} collected   ·   {waste.Burned} burned   ·   {waste.ActiveBurners} furnaces online",body);
-            if (ToolButton(new Rect(r.x+7,r.y+84,169,31),"Landfill   $3,000",tool==BuildTool.Landfill)) action = Action.Landfill;
+            int landfillPrice = CityBudget.UnitPrice(BuildTool.Landfill);
+            int incineratorPrice = CityBudget.UnitPrice(BuildTool.Incinerator);
+            if (ToolButton(new Rect(r.x+7,r.y+84,169,31),$"Landfill   {CityBudget.Money(landfillPrice)}",tool==BuildTool.Landfill)) action = Action.Landfill;
             Rect furnace = new(r.x+180,r.y+84,185,31);
             if (peakSize >= CitySanitation.UnlockSize)
             {
-                if (ToolButton(furnace,"Incinerator   $12,000",tool==BuildTool.Incinerator)) action = Action.Incinerator;
+                if (ToolButton(furnace,$"Incinerator   {CityBudget.Money(incineratorPrice)}",tool==BuildTool.Incinerator)) action = Action.Incinerator;
             }
             else
             {
                 Box(furnace,Tint(0xd9dccc));
                 GUI.Label(furnace,$"Incinerator   {peakSize}/{CitySanitation.UnlockSize} lots",buttonDark);
             }
-            GUI.Label(new Rect(r.x+9,r.y+119,358,17),"Monthly upkeep   $30 per landfill   ·   $120 per incinerator",body);
+            GUI.Label(new Rect(r.x+9,r.y+119,358,17),$"Monthly upkeep   {CityBudget.Money(CityBudget.Maintenance(landfillPrice))} per landfill   ·   {CityBudget.Money(CityBudget.Maintenance(incineratorPrice))} per incinerator",body);
             GUI.Label(new Rect(r.x+9,r.y+137,358,17),"Collection every 10 city seconds on connected streets.",small);
             return action;
         }

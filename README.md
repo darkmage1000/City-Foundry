@@ -48,7 +48,7 @@ Offices use the business tax rate. A fully serviced office earns revenue in prop
 
 Press **J** or open **City services → Sanitation**. Each completed home produces one bin every ten city seconds, each shop two, and each factory three. The sanitation view shows waiting bins, landfill space and the last collection. Rust outlines flag properties waiting for pickup. Backlogs above two bins reduce property assessments by one percent per additional bin, up to 20%.
 
-Place a **landfill** on an empty curbside lot for **$3,000**, plus **$30 per month**. Each dump collects up to 24 bins per cycle from its connected streets and holds 360 bins. Once it fills up, another dump or an incinerator can take over collection.
+Place a **landfill** on an empty curbside lot for **$1,500**, plus **$15 per month**. Each dump collects up to 24 bins per cycle from its connected streets and holds 360 bins. Once it fills up, another dump or an incinerator can take over collection.
 
 The **incinerator** unlocks at **24 completed homes and workplaces**. It costs **$12,000** to build and **$120 per month**. Supply it with electricity on a connected street to burn up to 32 bins per cycle. It collects waiting garbage first, then uses spare capacity to empty connected landfills. Pausing the city pauses collection and garbage production.
 
@@ -66,7 +66,7 @@ New cities start paused. Lay out roads, zone lots, place utilities, and adjust t
 
 Press **Space** or click **Play / Pause** beside the city name to toggle the clock. Choose **1×**, **2×**, or **4×** to start at that speed. Resuming with Space or Play restores the last speed. A 30-second budget month takes 30, 15, or 7.5 seconds respectively.
 
-Start with $50,000 and a funded interstate access road. Each roadside lot costs $300 to develop for housing, $600 for a shop, or $900 for a factory. A power plant costs $8,000, water works $4,000, and sewage treatment $5,000. Roads cost $10–$160 per metre depending on type. Power lines cost $12 per metre and pipe trenches cost $20 per metre. The toolbar shows the exact price when you aim the second endpoint. Undo refunds the original construction charge.
+Start with $50,000 and a funded interstate access road. Each roadside lot costs $180 to develop for housing, $350 for a shop, or $550 for a factory. A power plant costs $3,500, water works $1,750, and sewage treatment $2,250. Together they cost $7,500 to build and $76 per month to maintain. A standard two-lane street costs $24 per metre, including utility distribution. Gravel roads cost $10 per metre. Separate power lines cost $8 per metre and pipe trenches cost $12 per metre. The toolbar shows the exact price when you aim the second endpoint. Undo refunds the original construction charge.
 
 Open **Budget (B)** to set residential, commercial and industrial taxes from 0% to 20%. The starting rate is 10% in each sector. At that rate and base value, a finished, fully serviced home earns the city $120 per month, a shop $250 and a factory $400. Higher rates slow construction on newly designated lots in that sector. Each city-built road, utility span and facility costs 1% of its construction price per month, rounded up to the next dollar. The starter road is funded separately.
 

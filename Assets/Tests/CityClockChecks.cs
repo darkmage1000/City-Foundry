@@ -21,10 +21,10 @@ namespace CityFoundry
             }
 
             lot.Mark(BuildTool.Residential, (float)clock.Elapsed);
-            budget.Purchase(BuildTool.Power, 8000, () => true);
+            budget.Purchase(BuildTool.Power, CityBudget.UnitPrice(BuildTool.Power), () => true);
             Tick(90);
             Check(clock.Paused && clock.Elapsed == 0 && !lot.Completed, "Start in planning mode");
-            Check(budget.Cash == 42000 && budget.Month == 1 && budget.SecondsLeft == 30, "Only purchase cost while paused");
+            Check(budget.Cash == 46500 && budget.Month == 1 && budget.SecondsLeft == 30, "Only purchase cost while paused");
             clock.TogglePause();
             Tick(10);
             Check(clock.Speed == 1 && lot.Completed && budget.SecondsLeft == 20, "Start construction and billing at normal speed");
@@ -32,14 +32,14 @@ namespace CityFoundry
             Tick(9.5f);
             clock.TogglePause();
             Tick(60);
-            Check(clock.Elapsed == 29 && budget.Cash == 42000 && budget.SecondsLeft == 1, "Pause just before settlement");
+            Check(clock.Elapsed == 29 && budget.Cash == 46500 && budget.SecondsLeft == 1, "Pause just before settlement");
             clock.TogglePause();
             Tick(.5f);
-            Check(clock.Speed == 2 && budget.Month == 2 && budget.Cash == 41920, "Resume at the previous speed and settle once");
+            Check(clock.Speed == 2 && budget.Month == 2 && budget.Cash == 46465, "Resume at the previous speed and settle once");
             clock.TogglePause();
             clock.Play(4);
             Tick(7.5f);
-            Check(!clock.Paused && budget.Month == 3 && budget.Cash == 41840, "Four-speed month");
+            Check(!clock.Paused && budget.Month == 3 && budget.Cash == 46430, "Four-speed month");
             Debug.Log("CITY TIME CONTROLS VERIFIED");
         }
     }

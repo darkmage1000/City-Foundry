@@ -42,18 +42,18 @@ namespace CityFoundry
         {
             BuildTool.Road => road switch
             {
-                RoadType.Gravel => 10, RoadType.Alley => 15, RoadType.Street => 40, RoadType.OneWay => 45,
+                RoadType.Gravel => 10, RoadType.Alley => 15, RoadType.Street => 24, RoadType.OneWay => 45,
                 RoadType.Collector => 75, RoadType.Boulevard => 100, RoadType.Arterial => 135, RoadType.Expressway => 160,
                 _ => throw new ArgumentOutOfRangeException(nameof(road))
             },
-            BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
-            BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
+            BuildTool.Residential => 180, BuildTool.Commercial => 350, BuildTool.Industrial => 550,
+            BuildTool.Power => 3500, BuildTool.Water => 1750, BuildTool.Sewage => 2250,
             BuildTool.Farm => 650, BuildTool.Logging => 850, BuildTool.Mine => 1400, BuildTool.OilField => 2000,
             BuildTool.Office => 1400, BuildTool.OfficeTower => 4800,
-            BuildTool.Landfill => 3000, BuildTool.Incinerator => 12000,
+            BuildTool.Landfill => 1500, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
             _ when CityProjects.IsProject(tool) => CityProjects.For(tool).Cost,
-            BuildTool.Line => 12, BuildTool.Trench => 20, BuildTool.Park => 1000,
+            BuildTool.Line => 8, BuildTool.Trench => 12, BuildTool.Park => 1000,
             BuildTool.Firehouse => 4500, BuildTool.Police => 3500, BuildTool.Clinic => 4000, BuildTool.Cemetery => 2000,
             BuildTool.Elementary => 2500, BuildTool.Middle => 3500, BuildTool.High => 5000, BuildTool.College => 8000,
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
@@ -70,10 +70,12 @@ namespace CityFoundry
             return Math.Max(0,newCost-oldCost) + (newCost+4)/5;
         }
 
+        public static int Maintenance(int price) => (price+99)/100;
+
         static int RoadUpkeep(Road road)
         {
-            int upkeep = (QuoteSpan(BuildTool.Road,road.Length,road.Type)+99)/100;
-            int grant = road.StarterGrant ? (QuoteSpan(BuildTool.Road,road.Length,RoadType.Street)+99)/100 : 0;
+            int upkeep = Maintenance(QuoteSpan(BuildTool.Road,road.Length,road.Type));
+            int grant = road.StarterGrant ? Maintenance(QuoteSpan(BuildTool.Road,road.Length,RoadType.Street)) : 0;
             return Math.Max(0,upkeep-grant);
         }
 
@@ -86,7 +88,7 @@ namespace CityFoundry
         }
 
         public bool Purchase(BuildTool tool, int price, Func<bool> place) =>
-            Purchase(tool,price,tool == BuildTool.Land || IsZone(tool) ? 0 : (price+99)/100,place);
+            Purchase(tool,price,tool == BuildTool.Land || IsZone(tool) ? 0 : Maintenance(price),place);
 
         bool Purchase(BuildTool tool, int price, int upkeep, Func<bool> place)
         {

@@ -41,7 +41,7 @@ namespace CityFoundry
             waste.Advance(1,zoning.Marked);
             Check(home.Trash==1 && shop.Trash==2 && factory.Trash==3 && waste.Waiting==7,"Waste by sector");
             var dump = Place(BuildTool.Landfill);
-            Check(budget.Upkeep==30,"Landfill upkeep");
+            Check(budget.Upkeep==15,"Landfill upkeep");
             waste.Advance(10,zoning.Marked);
             Check(dump.Trash==0 && waste.Waiting==14,"Construction does not collect");
             zoning.Grow(20);
@@ -66,7 +66,7 @@ namespace CityFoundry
             zoning.Grow(20);
             routes.Rebuild(roads,zoning);
             waste.Advance(10,zoning.Marked);
-            Check(waste.Burned==0 && budget.Upkeep==150 && !CitySanitation.Online(furnace),"Unpowered incinerator");
+            Check(waste.Burned==0 && budget.Upkeep==135 && !CitySanitation.Online(furnace),"Unpowered incinerator");
             Place(BuildTool.Power);
             zoning.Grow(20);
             routes.Rebuild(roads,zoning);
