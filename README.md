@@ -28,6 +28,21 @@ Press **P** and click an empty zoning cell to build a pocket park for $1,000 plu
 
 Press **V** and hover over a completed property to see its base assessment, local modifiers, and final value. Green borders indicate above-base value, gold indicates base value, and rust indicates below-base value. The budget applies the sector tax rate to the total assessed value of its fully serviced properties.
 
+## Public safety
+
+Press **H** for current fires, crime, illness, pending deathcare, repairs and the historical death count. **Find next incident** centers the camera on an affected lot. Hover over a lot in this view to see its coverage, missing service, queued call, or responding crew. Incidents and responses use city time, so you can pause to plan. An affected property stops generating tax until it reopens.
+
+Choose a facility under **City services** and click a zoning cell. Each completed facility covers a 36-metre radius within its own connected street network. The green placement borders show existing operational coverage. Each facility has one crew, takes the oldest eligible waiting call, and resolves it in ten simulation seconds after dispatch. The budget charges monthly upkeep at 1% of construction cost.
+
+| Facility | Cost | Utilities needed | Effect |
+| --- | ---: | --- | --- |
+| Fire station (F) | $4,500 | Power and water | Reduces fire risk and extinguishes fires before structural damage |
+| Police station (L) | $3,500 | Power | Reduces crime risk and resolves reported crimes |
+| Clinic (C) | $4,000 | Power, water and sewage | Reduces illness risk and treats sick households |
+| Cemetery (M) | $2,000 | Street access | Provides deathcare and reopens the affected home |
+
+Factories have higher fire risk, shops have higher crime risk, and homes missing clean water or sewage service have higher illness risk. Operational fire, police and medical coverage each reduce their matching risk by 70%. An unattended fire causes damage after 35 simulation seconds and the property spends 45 seconds under repair. Unresolved crime clears after 40 seconds. After 45 seconds untreated illness can lead to recovery or death. Homes can also report a natural death. Deathcare needs a cemetery crew, and the city retains the historical death count after service.
+
 ## Roads
 
 Open **Roads** with **1** or **R** and choose a type. The bracket keys cycle through the choices. Click two grid points to build. The first click sets the travel direction on a one-way street. Connect one-way streets into a loop or give visitors another route back to the interchange.

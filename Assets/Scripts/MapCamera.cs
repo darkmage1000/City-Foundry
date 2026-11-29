@@ -28,6 +28,12 @@ namespace CityFoundry
             return ray.origin + ray.direction * (-ray.origin.y / ray.direction.y);
         }
 
+        public void FocusAt(Vector3 point)
+        {
+            focus = point;
+            ApplyPose();
+        }
+
         void ApplyPose()
         {
             focus.x = Mathf.Clamp(focus.x, -96f, 56f);

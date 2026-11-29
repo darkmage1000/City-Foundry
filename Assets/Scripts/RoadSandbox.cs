@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values }
+    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
+        Firehouse, Police, Clinic, Cemetery, Safety }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -12,6 +13,7 @@ namespace CityFoundry
         readonly LotZoning zoning = new();
         readonly CityBudget budget = new();
         readonly CityClock clock = new();
+        readonly CitySafety safety = new();
         readonly RoadHud hud = new();
         CoastalMap map;
         RoadDrawing roadDrawing;
@@ -26,6 +28,7 @@ namespace CityFoundry
         RoadType roadType;
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
+        int nextIncident;
         Vector3? strokePoint;
         bool valid, blockedByLot;
 
@@ -57,6 +60,11 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
+            if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
+            if (Input.GetKeyDown(KeyCode.F)) SetTool(BuildTool.Firehouse);
+            if (Input.GetKeyDown(KeyCode.L)) SetTool(BuildTool.Police);
+            if (Input.GetKeyDown(KeyCode.C)) SetTool(BuildTool.Clinic);
+            if (Input.GetKeyDown(KeyCode.M)) SetTool(BuildTool.Cemetery);
             mapCamera.Navigate();
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
             if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
@@ -77,6 +85,12 @@ namespace CityFoundry
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
             if (cityDelta > 0) traffic.Step(cityDelta);
+            if (safety.Advance(cityDelta, zoning.Marked))
+            {
+                budget.Assess(zoning.Marked);
+                zoneDrawing.Rebuild(zoning);
+                zoneDrawing.ShowFrontage(zoning, tool);
+            }
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
@@ -91,7 +105,7 @@ namespace CityFoundry
             bool inside = mouse.x >= 0 && mouse.x < Screen.width && mouse.y >= 0 && mouse.y < Screen.height;
             Vector3? world = inside && !hud.Covers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
             bool click = Input.GetMouseButtonDown(0);
-            if (click && world.HasValue) hud.UtilityMenu = false;
+            if (click && hud.UtilityMenu) return;
             if (UtilityLinks.IsLink(tool)) UpdateLink(world,click);
             else if (tool != BuildTool.Road) UpdateZoning(world, click);
             else UpdateRoad(world, click);
@@ -100,6 +114,7 @@ namespace CityFoundry
         void RefreshNetwork(bool removed = false)
         {
             traffic.NetworkChanged(roads, zoning, removed);
+            safety.Refresh(zoning.Marked);
             budget.Assess(zoning.Marked);
         }
 
@@ -170,7 +185,7 @@ namespace CityFoundry
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            if (tool == BuildTool.Values) return;
+            if (tool == BuildTool.Values || tool == BuildTool.Safety) return;
             bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
@@ -235,6 +250,20 @@ namespace CityFoundry
             zoneDrawing.ShowFrontage(zoning, tool);
         }
 
+        void ToggleSafety() => SetTool(tool == BuildTool.Safety ? BuildTool.Road : BuildTool.Safety);
+
+        void LocateIncident()
+        {
+            for (int i = 0; i < zoning.Marked.Count; i++)
+            {
+                nextIncident %= zoning.Marked.Count;
+                var lot = zoning.Marked[nextIncident++];
+                if (lot.Incident == Incident.None) continue;
+                mapCamera.FocusAt(lot.Center);
+                return;
+            }
+        }
+
         void ClearPreview()
         {
             strokePoint = null;
@@ -287,6 +316,7 @@ namespace CityFoundry
 
         string PriceLabel()
         {
+            if (tool == BuildTool.Safety) return "";
             if (tool == BuildTool.Values)
                 return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
             int price;
@@ -304,6 +334,9 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.Safety) return hoverLot?.Zoned == true ? safety.Describe(hoverLot) : "Hover over a marked lot to inspect its incident or service.";
+            if (CitySafety.IsStation(tool)) return hoverLot?.Zoned == true ? safety.Describe(hoverLot)
+                : $"{CitySafety.Name(tool)} · one crew · 36 m on connected streets";
             if (tool == BuildTool.Values)
             {
                 if (hoverLot?.Value.Base > 0)
@@ -344,7 +377,7 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety);
             switch (action)
             {
                 case RoadHud.Action.Utilities:
@@ -365,6 +398,12 @@ namespace CityFoundry
                 case RoadHud.Action.Undo: Undo(); break;
                 case RoadHud.Action.Park: SetTool(BuildTool.Park); break;
                 case RoadHud.Action.Values: SetTool(BuildTool.Values); break;
+                case RoadHud.Action.Safety: ToggleSafety(); break;
+                case RoadHud.Action.Locate: LocateIncident(); break;
+                case RoadHud.Action.Firehouse: SetTool(BuildTool.Firehouse); break;
+                case RoadHud.Action.Police: SetTool(BuildTool.Police); break;
+                case RoadHud.Action.Clinic: SetTool(BuildTool.Clinic); break;
+                case RoadHud.Action.Cemetery: SetTool(BuildTool.Cemetery); break;
             }
         }
 

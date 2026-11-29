@@ -29,8 +29,12 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.Road && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.Road && tool != BuildTool.Safety && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
+            if (CitySafety.IsStation(tool))
+                foreach (var lot in zoning.Marked)
+                    if (lot.Completed && CityBudget.IsZone(lot.Use))
+                        Border(outlines, lot, Tint(CitySafety.HasCover(lot, tool) ? 0x28775e : 0xb64d36), .24f, .20f);
             if (CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool))
             {
                 Supply selected = tool == BuildTool.Line ? Supply.Power : tool == BuildTool.Trench ? Supply.Water | Supply.Sewage : CityServices.Service(tool);
@@ -50,20 +54,21 @@ namespace CityFoundry
             pointer.Clear();
             if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
-            else if (tool != BuildTool.Values && lot != null && !lot.Zoned)
+            else if (tool != BuildTool.Values && tool != BuildTool.Safety && lot != null && !lot.Zoned)
             {
                 if (lot.Path != null)
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
                 Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
-                if (tool == BuildTool.Park)
+                if (tool == BuildTool.Park || CitySafety.IsStation(tool))
                 {
+                    float reach = tool == BuildTool.Park ? PropertyValue.ParkRadius : CitySafety.Reach;
                     Vector3 center = lot.Center + Vector3.up * .22f;
-                    Vector3 last = center + Vector3.right * PropertyValue.ParkRadius;
+                    Vector3 last = center + Vector3.right * reach;
                     for (int i = 1; i <= 64; i++)
                     {
                         float angle = i * Mathf.PI / 32;
-                        var next = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * PropertyValue.ParkRadius;
+                        var next = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * reach;
                         if (i % 2 == 1) pointer.Strip(last, next, .15f, Highlight);
                         last = next;
                     }
@@ -79,6 +84,7 @@ namespace CityFoundry
             {
                 if (lot.Path != null) DrawAccess(lot);
                 DrawLot(lot);
+                if (lot.Incident != Incident.None) DrawIncident(lot);
             }
             buildings.Apply();
         }
@@ -115,10 +121,88 @@ namespace CityFoundry
 
         void DrawLot(BuildingLot lot)
         {
+            if (lot.Incident == Incident.Repairs)
+            {
+                Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .08f, Tint(0x88877b));
+                float w = lot.HalfWidth * .82f;
+                WorkplaceDrawing.Box(buildings, lot,-w,w,-1.8f,1.9f,.1f,.72f,Tint(0x5f625d));
+                WorkplaceDrawing.Box(buildings, lot,-w,-w+.18f,-1.8f,1.9f,.72f,1.9f,Tint(0x68665f));
+                WorkplaceDrawing.Box(buildings, lot,-w,w,1.7f,1.9f,.72f,1.56f,Tint(0x736e64));
+                foreach (int side in Sides)
+                    WorkplaceDrawing.Box(buildings, lot,w*side-.09f,w*side+.09f,-2.0f,-1.84f,.1f,1.45f,Tint(0xc6ab7f));
+                WorkplaceDrawing.Box(buildings, lot,-w,w,-2.0f,-1.84f,1.2f,1.38f,Tint(0xbba168));
+                return;
+            }
             if (lot.Use == BuildTool.Residential) DrawHouse(lot);
             else if (lot.Use == BuildTool.Park) DrawPark(lot);
+            else if (CitySafety.IsStation(lot.Use)) DrawStation(lot);
             else if (CityServices.IsFacility(lot.Use)) UtilityDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
             else WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
+        }
+
+        void DrawStation(BuildingLot lot)
+        {
+            float w = lot.HalfWidth * .84f;
+            Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .08f, Tint(lot.Use == BuildTool.Cemetery ? 0x869d72 : 0xc3c4af));
+            if (!lot.Completed) return;
+            void Box(float left, float right, float front, float back, float low, float high, int color) =>
+                WorkplaceDrawing.Box(buildings, lot, left*w, right*w, front, back, low, high, Tint(color));
+            if (lot.Use == BuildTool.Cemetery)
+            {
+                buildings.Strip(lot.Point(0,-lot.HalfDepth,.10f),lot.Point(0,lot.HalfDepth,.10f),.35f,Tint(0xe2d7c0));
+                foreach (int side in Sides)
+                    for (int i = 0; i < 3; i++)
+                        Box(side*.60f-.14f,side*.60f+.14f,-1.8f+i*1.6f,-1.52f+i*1.6f,.1f,.64f,0xc5c7bf);
+                return;
+            }
+            int trim = lot.Use == BuildTool.Firehouse ? 0xae513c : lot.Use == BuildTool.Police ? 0x465d83 : 0x438c82;
+            Box(-1,1,-2.3f,2.35f,.1f,2.15f,0xe0d7be);
+            Box(-1,1,-2.35f,2.38f,2.15f,2.43f,trim);
+            if (lot.Use == BuildTool.Clinic)
+            {
+                Box(-.48f,.48f,-.28f,.28f,2.44f,2.55f,0xfff4df);
+                Box(-.13f,.13f,-1.07f,1.07f,2.44f,2.56f,0xfff4df);
+            }
+            else if (lot.Use == BuildTool.Police) Box(-.72f,-.31f,.7f,1.53f,2.43f,3.35f,0x637d98);
+            foreach (int side in Sides) Box(side*.47f-.32f,side*.47f+.32f,-2.37f,-2.30f,.17f,1.72f,trim);
+        }
+
+        void DrawIncident(BuildingLot lot)
+        {
+            int color = lot.Incident switch {
+                Incident.Fire => 0xe97932, Incident.Crime => 0x438bc2, Incident.Illness => 0xc95853,
+                Incident.Death => 0x88699e, _ => 0x777e80
+            };
+            Border(buildings, lot, Tint(color), .26f, .22f);
+            if (lot.Incident == Incident.Fire)
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    Vector3 p = lot.Point(lot.HalfWidth * i * .48f, -lot.HalfDepth * .65f, 1.35f);
+                    Vector3 peak = p + lot.Along * .13f + Vector3.up * (i == 0 ? 3.1f : 2.2f);
+                    Vector3 a = p - lot.Along * .45f, b = p + lot.Along * .45f;
+                    Vector3 frontEdge = p - lot.Back * .48f;
+                    buildings.Triangle(a,frontEdge,peak,Tint(0xf29a35));
+                    buildings.Triangle(frontEdge,b,peak,Tint(0xffcd62));
+                    buildings.Triangle(b,a,peak,Tint(0xd76837));
+                }
+            }
+            // Face the badge toward the fixed map camera and lift it above factory chimneys.
+            Vector3 center = lot.Center + Vector3.up * (lot.Use == BuildTool.Industrial ? 7.3f : 5.0f);
+            Quaternion camera = Quaternion.Euler(57, 14, 0);
+            Vector3 x = camera * Vector3.right, y = camera * Vector3.up, front = camera * Vector3.back * .025f;
+            buildings.Quad(center-x*.78f,center+y*.78f,center+x*.78f,center-y*.78f,Tint(color));
+            center += front;
+            void Bar(float left,float right,float bottom,float top) => buildings.Quad(center+x*left+y*bottom,
+                center+x*left+y*top,center+x*right+y*top,center+x*right+y*bottom,Tint(0xfff8dc));
+            if (lot.Incident == Incident.Fire)
+                buildings.Triangle(center-x*.30f-y*.21f, center+y*.43f, center+x*.27f-y*.21f, Tint(0xffe99b));
+            else if (lot.Incident == Incident.Illness || lot.Incident == Incident.Death)
+            {
+                Bar(-.08f,.08f,-.37f,.38f);
+                Bar(-.29f,.29f,lot.Incident == Incident.Death ? .10f : -.08f,.20f);
+            }
+            else { Bar(-.08f,.08f,-.06f,.35f); Bar(-.08f,.08f,-.30f,-.14f); }
         }
 
         void DrawPark(BuildingLot lot)

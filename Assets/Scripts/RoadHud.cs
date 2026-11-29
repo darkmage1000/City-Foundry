@@ -5,7 +5,8 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
@@ -22,13 +23,15 @@ namespace CityFoundry
         static Rect BudgetPanel => new(20, 156, 282, 264);
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
         static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
-        static Rect UtilityPalette => new(Tray.x, Tray.y - 79, Tray.width, 76);
+        static Rect UtilityPalette => new(Tray.x, Tray.y - 113, Tray.width, 110);
+        bool safetyOpen;
+        Rect SafetyPanel => new(Services.x, Services.yMax + 4, Services.width, safetyOpen ? 88 : 31);
         static Rect Hint => new((W - 640) / 2, H - 36, 640, 18);
 
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -194,11 +197,14 @@ namespace CityFoundry
             if (BudgetOpen) RoadMenu = UtilityMenu = false;
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning)
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+            if (UtilityMenu && Event.current.type == EventType.MouseDown &&
+                !UtilityPalette.Contains(Event.current.mousePosition) && !Tray.Contains(Event.current.mousePosition))
+                UtilityMenu = false;
             Rect r = Brand;
             Box(r, Ink);
             Box(new Rect(r.x + 12, r.y + 13, 6, 31), Mint);
@@ -238,19 +244,30 @@ namespace CityFoundry
             ServiceRow("WATER",1,zoning.Utilities.Water);
             ServiceRow("SEWAGE TREATMENT",2,zoning.Utilities.Sewage);
 
+            safetyOpen = tool == BuildTool.Safety;
+            r = SafetyPanel;
+            Box(r, Ink);
+            Action action = Action.None;
+            if (ToolButton(new Rect(r.x+4,r.y+3,134,25), "H   Public safety", safetyOpen)) action = Action.Safety;
+            GUI.Label(new Rect(r.x+149,r.y+4,215,22), $"{safety.Active} active   ·   {safety.Deaths} total deaths", body);
+            if (safetyOpen)
+            {
+                GUI.Label(new Rect(r.x+10,r.y+30,355,22), $"Fires {safety.Count(Incident.Fire)}    Crime {safety.Count(Incident.Crime)}    Ill {safety.Count(Incident.Illness)}    Deathcare {safety.Count(Incident.Death)}", body);
+                GUI.Label(new Rect(r.x+10,r.y+55,165,24), $"Under repair   {safety.Count(Incident.Repairs)}", body);
+                if (safety.Active > 0 && ToolButton(new Rect(r.x+191,r.y+55,171,25), "Find next incident", false)) action = Action.Locate;
+            }
             r = Tray;
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
-            Action action = Action.None;
             if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road)) action = Action.Road;
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business", tool == BuildTool.Commercial)) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
-            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || tool == BuildTool.Park || tool == BuildTool.Values;
+            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
                 BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
                 BuildTool.Line => "Power line", BuildTool.Trench => "Pipe trench", BuildTool.Park => "Pocket park",
-                BuildTool.Values => "Property values", _ => "City services"
+                BuildTool.Values => "Property values", _ => CitySafety.IsStation(tool) ? CitySafety.Name(tool) : "City services"
             };
             if (ToolButton(new Rect(r.x+423, r.y+6, 132, 29), utilitiesLabel + "  ▾", utility || UtilityMenu))
                 action = Action.Utilities;
@@ -258,6 +275,10 @@ namespace CityFoundry
             {
                 Rect menu = UtilityPalette;
                 Box(menu, Ink);
+                if (ToolButton(new Rect(menu.x+6, menu.y+75, 152, 29), "F   Fire station", tool==BuildTool.Firehouse)) action=Action.Firehouse;
+                if (ToolButton(new Rect(menu.x+162, menu.y+75, 152, 29), "L   Police station", tool==BuildTool.Police)) action=Action.Police;
+                if (ToolButton(new Rect(menu.x+318, menu.y+75, 152, 29), "C   Clinic", tool==BuildTool.Clinic)) action=Action.Clinic;
+                if (ToolButton(new Rect(menu.x+474, menu.y+75, 159, 29), "M   Cemetery", tool==BuildTool.Cemetery)) action=Action.Cemetery;
                 if (ToolButton(new Rect(menu.x+6, menu.y+40, 160, 30), "P   Pocket park", tool==BuildTool.Park)) action=Action.Park;
                 if (ToolButton(new Rect(menu.x+170, menu.y+40, 160, 30), "V   Property values", tool==BuildTool.Values)) action=Action.Values;
                 if (ToolButton(new Rect(menu.x+6, menu.y+5, 120, 30), "5  Power plant", tool==BuildTool.Power)) action=Action.Power;
@@ -297,6 +318,10 @@ namespace CityFoundry
             if (tool == BuildTool.Road) hint = "1 / R   Road menu    ·    [ / ]   Change road    ·    WASD   Pan    ·    Wheel   Zoom    ·    Esc   Cancel";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
             if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";
+            if (CitySafety.IsStation(tool))
+                hint = tool == BuildTool.Cemetery ? "Deathcare reopens bereaved homes   ·   Connected street required" :
+                    $"Needs {CitySafety.Required(tool)}   ·   Green border: covered   ·   Rust border: outside service";
+            if (tool == BuildTool.Safety) hint = "Orange: fire   ·   Blue: crime   ·   Red: illness   ·   Purple: deathcare   ·   Gray: repairs";
             if (tool == BuildTool.Park) hint = "Park benefits taper with distance   ·   Nearest open park sets the bonus   ·   $10 monthly upkeep";
             if (tool == BuildTool.Values) hint = "Value versus base    ·    Green: above    ·    Gold: at base    ·    Rust: below";
             GUI.Label(r, hint, footer);

@@ -47,6 +47,7 @@ namespace CityFoundry
             BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
             BuildTool.Line => 12, BuildTool.Trench => 20, BuildTool.Park => 1000,
+            BuildTool.Firehouse => 4500, BuildTool.Police => 3500, BuildTool.Clinic => 4000, BuildTool.Cemetery => 2000,
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
         };
 
@@ -90,7 +91,7 @@ namespace CityFoundry
                 if (!lot.Completed || !IsZone(lot.Use)) continue;
                 CitySize++;
                 lot.Value = PropertyValue.Calculate(lot, parks, factories);
-                if (lot.Supply == Supply.All) taxBase[Sector(lot.Use)] += lot.Value.Assessed;
+                if (lot.Supply == Supply.All && lot.Incident == Incident.None) taxBase[Sector(lot.Use)] += lot.Value.Assessed;
             }
         }
 

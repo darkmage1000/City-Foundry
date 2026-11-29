@@ -100,6 +100,8 @@ namespace CityFoundry
                 }
             }
             var lotComponents = new Dictionary<BuildingLot,int>();
+            foreach (var lot in zoning.Marked)
+                lot.StreetDistrict = frontage.TryGetValue(lot, out var address) ? components[address] : 0;
             foreach (var entry in frontage) lotComponents[entry.Key] = components[entry.Value];
             foreach (var lot in zoning.Marked)
                 if (lot.Completed && !lotComponents.ContainsKey(lot)) lotComponents[lot] = ++id;
