@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land, ReplaceRoad }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -33,6 +33,8 @@ namespace CityFoundry
         BuildingLot fieldSite;
         BuildTool tool;
         RoadType roadType;
+        int replacementIndex = -1;
+        string replacementIssue;
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
         int nextIncident;
@@ -41,7 +43,7 @@ namespace CityFoundry
 
         void Start()
         {
-            roads.Place(Interstate.Gate, Interstate.StarterEnd);
+            roads.Place(Interstate.Gate, Interstate.StarterEnd, starterGrant: true);
             zoning.Survey(roads);
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
@@ -81,6 +83,7 @@ namespace CityFoundry
             }
             if (budget.Cash != previousCash)
             {
+                if (tool == BuildTool.ReplaceRoad) ClearPreview();
                 hover = null;
                 linkHover = null;
             }
@@ -135,7 +138,7 @@ namespace CityFoundry
             bool inside = mouse.x >= 0 && mouse.x < Screen.width && mouse.y >= 0 && mouse.y < Screen.height;
             Vector3? world = inside && !hud.Covers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
             bool click = Input.GetMouseButtonDown(0);
-            if (click && (hud.UtilityMenu || hud.ProjectMenu || hud.RailMenu)) return;
+            if (click && (hud.RoadMenu || hud.UtilityMenu || hud.ProjectMenu || hud.RailMenu)) return;
             if (click && world.HasValue && (tool==BuildTool.People || (tool==BuildTool.Road && !anchor.HasValue && !hud.RoadMenu && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))))
             {
                 var picked = ResidentDrawing.Pick(residents,mapCamera,mouse,zoning);
@@ -148,6 +151,7 @@ namespace CityFoundry
             if (tool==BuildTool.People) return;
             if (CityRail.IsTool(tool)) { UpdateRail(world, click); return; }
             if (UtilityLinks.IsLink(tool)) UpdateLink(world,click);
+            else if (tool == BuildTool.ReplaceRoad) UpdateReplacement(world,click);
             else if (tool != BuildTool.Road) UpdateZoning(world, click);
             else UpdateRoad(world, click);
         }
@@ -171,10 +175,11 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.C)) SetTool(BuildTool.Clinic);
             if (Input.GetKeyDown(KeyCode.M)) SetTool(BuildTool.Cemetery);
             mapCamera.Navigate();
+            if (Input.GetKeyDown(KeyCode.X)) SetTool(tool == BuildTool.ReplaceRoad ? BuildTool.Road : BuildTool.ReplaceRoad);
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
             if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
@@ -222,6 +227,38 @@ namespace CityFoundry
             }
             bool affordable = !anchor.HasValue || !point.HasValue || RoadCost(anchor.Value, point.Value) <= budget.Cash;
             roadDrawing.Preview(anchor, hover, (valid && affordable) || anchor == hover, roadType);
+        }
+
+        void UpdateReplacement(Vector3? world, bool click)
+        {
+            int index = world.HasValue ? roads.PickSegment(world.Value) : -1;
+            if (index == replacementIndex && !click) return;
+            replacementIndex = index;
+            replacementIssue = roads.ReplacementIssue(index,roadType,zoning);
+            if (index < 0 || roads.Segments[index].Type == roadType)
+            {
+                roadDrawing.Preview(null,null,false);
+                return;
+            }
+            Road segment = roads.Segments[index];
+            bool affordable = CityBudget.ReplacementCost(segment,roadType) <= budget.Cash;
+            roadDrawing.Preview(segment.Start,segment.End,replacementIssue == null && affordable,roadType);
+            if (click && replacementIssue == null && budget.ReplaceRoad(roads,index,roadType,zoning))
+            {
+                hud.RoadMenu = false;
+                RefreshReplacement();
+            }
+        }
+
+        void RefreshReplacement()
+        {
+            ClearPreview();
+            RefreshNetwork(removed: true);
+            roadDrawing.Rebuild(roads);
+            zoneDrawing.Rebuild(zoning);
+            zoneDrawing.ShowFrontage(zoning,tool);
+            linkDrawing.Refresh(tool,roads,zoning);
+            map.UpdateWoodland(roads,zoning);
         }
 
         void UpdateRail(Vector3? world, bool click)
@@ -354,7 +391,7 @@ namespace CityFoundry
 
         void ToggleRoadMenu()
         {
-            SetTool(BuildTool.Road);
+            if (tool != BuildTool.ReplaceRoad) SetTool(BuildTool.Road);
             ClearPreview();
             hud.BudgetOpen = hud.UtilityMenu = false;
             hud.RoadMenu = !hud.RoadMenu;
@@ -416,6 +453,8 @@ namespace CityFoundry
 
         void ClearPreview()
         {
+            replacementIndex = -1;
+            replacementIssue = null;
             strokePoint = inspectionPoint = null;
             linkStart = linkHover = null;
             fieldCell = null;
@@ -437,6 +476,12 @@ namespace CityFoundry
 
         void RemoveLast(BuildTool last)
         {
+            if (last == BuildTool.ReplaceRoad)
+            {
+                roads.UndoReplacement(zoning);
+                RefreshReplacement();
+                return;
+            }
             if (last == BuildTool.Land)
             {
                 roads.Land.UndoLast();
@@ -479,6 +524,12 @@ namespace CityFoundry
 
         string PriceLabel()
         {
+            if (tool == BuildTool.ReplaceRoad)
+            {
+                if (replacementIndex < 0 || replacementIssue != null) return "";
+                int cost = CityBudget.ReplacementCost(roads.Segments[replacementIndex],roadType);
+                return cost <= budget.Cash ? $"Replace for {CityBudget.Money(cost)}" : $"Short {CityBudget.Money(cost-budget.Cash)}";
+            }
             if (tool == BuildTool.Pollution || tool == BuildTool.People || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return "";
             if (tool == BuildTool.Values)
                 return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
@@ -499,6 +550,12 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.ReplaceRoad)
+            {
+                if (replacementIndex < 0) return $"Replace with {RoadProfile.For(roadType).Name.ToLowerInvariant()} · Point at a city road";
+                if (replacementIssue != null) return replacementIssue;
+                return $"{roads.Segments[replacementIndex].Profile.Name} → {RoadProfile.For(roadType).Name}";
+            }
             if (tool == BuildTool.Pollution)
             {
                 if (!inspectionPoint.HasValue || !RoadNetwork.IsBuildable(RoadNetwork.Snap(inspectionPoint.Value)))
@@ -620,6 +677,8 @@ namespace CityFoundry
                     hud.UtilityMenu = !hud.UtilityMenu;
                     break;
                 case RoadHud.Action.Road: ToggleRoadMenu(); break;
+                case RoadHud.Action.NewRoad: SetTool(BuildTool.Road); hud.RoadMenu = true; break;
+                case RoadHud.Action.ReplaceRoad: SetTool(BuildTool.ReplaceRoad); hud.RoadMenu = true; break;
                 case RoadHud.Action.ChooseRoad: SelectRoad(hud.ChosenRoad); break;
                 case RoadHud.Action.Residential: SetTool(BuildTool.Residential); break;
                 case RoadHud.Action.Office: SetTool(BuildTool.Office); break;

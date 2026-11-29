@@ -114,7 +114,7 @@ Factories have higher fire risk, shops have higher crime risk, and homes missing
 
 ## Roads
 
-Open **Roads** with **1** or **R** and choose a type. The bracket keys cycle through the choices. Click two grid points to build. The first click sets the travel direction on a one-way street. Connect one-way streets into a loop or give visitors another route back to the interchange.
+Open **Roads** with **1** or **R** and choose a type. To change a street in place, choose **Replace existing road**, choose the target type, then click the original segment. **X** switches between building and replacing. Hover to preview the footprint and price. One-way replacements follow the original drawing direction. A change that would cover a building, sever frontage or exceed the available land is blocked. Upgrades charge the increase in road value plus 20% of the target construction cost for resurfacing. A cheaper replacement costs only the resurfacing charge. Monthly road upkeep changes with the new type, and **Z** restores the previous road and refunds the change. The bracket keys cycle through the choices. Click two grid points to build. The first click sets the travel direction on a one-way street. Connect one-way streets into a loop or give visitors another route back to the interchange.
 
 | Road | Lanes | Use |
 | --- | --- | --- |

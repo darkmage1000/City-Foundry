@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad }
         enum BudgetPage { Taxes, Loans, Trade }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
@@ -28,7 +28,7 @@ namespace CityFoundry
         static Rect Treasury => new(20, 85, 282, 67);
         Rect BudgetPanel => new(20, 156, budgetPage == BudgetPage.Trade ? 512 : 282, 264);
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
-        static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
+        static Rect Palette => new(Tray.x, Tray.y - 151, Tray.width, 147);
         static Rect UtilityPalette => new(Tray.x, Tray.y - 113, Tray.width, 110);
         bool shoreTool, peopleOpen, businessOpen, industryOpen;
         static Rect BusinessPalette => new(Tray.x,Tray.y-43,Tray.width,39);
@@ -389,6 +389,9 @@ namespace CityFoundry
                 GUI.matrix=old;
                 return demandAction;
             }
+            if (RoadMenu && Event.current.type == EventType.MouseDown &&
+                !Palette.Contains(Event.current.mousePosition) && !Tray.Contains(Event.current.mousePosition))
+                RoadMenu = false;
             if (UtilityMenu && Event.current.type == EventType.MouseDown &&
                 !UtilityPalette.Contains(Event.current.mousePosition) && !Tray.Contains(Event.current.mousePosition))
                 UtilityMenu = false;
@@ -469,7 +472,7 @@ namespace CityFoundry
             r = Tray;
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
-            if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road)) action = Action.Road;
+            if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road || tool == BuildTool.ReplaceRoad)) action = Action.Road;
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business ▴", tool == BuildTool.Commercial || Offices.IsOffice(tool))) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", CityTrade.IsIndustry(tool) || tool == BuildTool.Pollution)) action = Action.Industrial;
@@ -529,10 +532,12 @@ namespace CityFoundry
             {
                 Rect menu = Palette;
                 Box(menu, Ink);
+                if (ToolButton(new Rect(menu.x+10,menu.y+6,306,26),"Build new road",tool==BuildTool.Road)) action=Action.NewRoad;
+                if (ToolButton(new Rect(menu.x+320,menu.y+6,310,26),"X   Replace existing road",tool==BuildTool.ReplaceRoad)) action=Action.ReplaceRoad;
                 for (int i = 0; i < RoadProfile.Count; i++)
                 {
                     RoadType type = (RoadType)i;
-                    Rect cell = new(menu.x + 10 + (i % 4) * 156, menu.y + 7 + (i / 4) * 51, 152, 48);
+                    Rect cell = new(menu.x + 10 + (i % 4) * 156, menu.y + 41 + (i / 4) * 51, 152, 48);
                     if (RoadButton(cell, type, roadType == type))
                     {
                         ChosenRoad = type;
@@ -552,7 +557,8 @@ namespace CityFoundry
             string hint = CityServices.IsFacility(tool)
                 ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
                 : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
-            if (tool == BuildTool.Road) hint = "1 / R   Road menu    ·    [ / ]   Change road    ·    WASD   Pan    ·    Wheel   Zoom    ·    Esc   Cancel";
+            if (tool == BuildTool.Road) hint = "1 / R   Roads    ·    X   Replace    ·    [ / ]   Road type    ·    WASD   Pan    ·    Wheel   Zoom";
+            if (tool == BuildTool.ReplaceRoad) hint = "Click a segment to replace it    ·    [ / ]   Change type    ·    X   Build new roads    ·    Z   Undo";
             if (shoreTool) hint = "Lay a zoning road within 8 m of the eastern shore   ·   Both works need electricity";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
             if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";

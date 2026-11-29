@@ -42,7 +42,7 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.ReplaceRoad && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available)
                     if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
             if (CitySanitation.IsView(tool))

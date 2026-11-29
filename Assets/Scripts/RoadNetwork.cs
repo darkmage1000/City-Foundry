@@ -9,19 +9,22 @@ namespace CityFoundry
         public readonly Vector2Int End;
 
         public readonly RoadType Type;
+        public readonly bool StarterGrant;
         public RoadProfile Profile => RoadProfile.For(Type);
 
-        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
+        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false)
         {
+            StarterGrant = starterGrant;
             Type = type;
             Start = start;
             End = end;
         }
 
+        public Road WithType(RoadType type) => new(Start, End, type, StarterGrant);
         public float Length => Vector2Int.Distance(Start, End) * RoadNetwork.Spacing;
     }
 
-    internal sealed class RoadNetwork
+    internal sealed partial class RoadNetwork
     {
         public const float Spacing = 4f;
         public const int MinX = -24, MaxX = 22, MinZ = -3 * CityLand.Band, MaxZ = 3 * CityLand.Band;
@@ -39,7 +42,7 @@ namespace CityFoundry
         public static bool IsBuildable(Vector2Int p) =>
             p.x >= MinX && p.x <= MaxX && p.y >= MinZ && p.y <= MaxZ && p.x * Spacing <= Waterfront.BankX(p.y * Spacing);
 
-        public bool CanPlace(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
+        bool FitsSurvey(Vector2Int start, Vector2Int end, RoadType type)
         {
             if (start == end || !IsBuildable(start) || !IsBuildable(end) ||
                 !Waterfront.DryRoad(World(start),World(end),RoadProfile.For(type).Radius)) return false;
@@ -48,7 +51,12 @@ namespace CityFoundry
             Vector3 along = (bWorld-aWorld).normalized;
             var strip = new BuildingLot((aWorld+bWorld)/2, along, Vector3.Cross(Vector3.up,along),
                 Vector3.Distance(aWorld,bWorld)/2, halfDepth: radius);
-            if (!Land.CoversSpan(aWorld,bWorld) || !Land.AllowsFootprint(strip)) return false;
+            return Land.CoversSpan(aWorld,bWorld) && Land.AllowsFootprint(strip);
+        }
+
+        public bool CanPlace(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
+        {
+            if (!FitsSurvey(start,end,type)) return false;
             foreach (Road road in segments)
             {
                 // Collinear segments may share a tip, but cannot occupy the same pavement.
@@ -60,10 +68,10 @@ namespace CityFoundry
             return true;
         }
 
-        public bool Place(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
+        public bool Place(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false)
         {
             if (!CanPlace(start, end, type)) return false;
-            var road = new Road(start, end, type);
+            var road = new Road(start, end, type, starterGrant);
             segments.Add(road);
             TotalLength += road.Length;
             return true;

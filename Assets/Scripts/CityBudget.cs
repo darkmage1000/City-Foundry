@@ -62,10 +62,35 @@ namespace CityFoundry
         public static int QuoteSpan(BuildTool tool, float metres, RoadType road = RoadType.Street) =>
             Mathf.CeilToInt(metres * UnitPrice(tool, road));
 
-        public bool Purchase(BuildTool tool, int price, Func<bool> place)
+        public static int ReplacementCost(Road before, RoadType target)
+        {
+            if (before.Type == target) return 0;
+            int oldCost = QuoteSpan(BuildTool.Road,before.Length,before.Type);
+            int newCost = QuoteSpan(BuildTool.Road,before.Length,target);
+            return Math.Max(0,newCost-oldCost) + (newCost+4)/5;
+        }
+
+        static int RoadUpkeep(Road road)
+        {
+            int upkeep = (QuoteSpan(BuildTool.Road,road.Length,road.Type)+99)/100;
+            int grant = road.StarterGrant ? (QuoteSpan(BuildTool.Road,road.Length,RoadType.Street)+99)/100 : 0;
+            return Math.Max(0,upkeep-grant);
+        }
+
+        public bool ReplaceRoad(RoadNetwork roads, int index, RoadType type, LotZoning zoning)
+        {
+            if (index < 0 || index >= roads.Segments.Count) return false;
+            Road before = roads.Segments[index];
+            return Purchase(BuildTool.ReplaceRoad,ReplacementCost(before,type),
+                RoadUpkeep(before.WithType(type))-RoadUpkeep(before),() => roads.Replace(index,type,zoning));
+        }
+
+        public bool Purchase(BuildTool tool, int price, Func<bool> place) =>
+            Purchase(tool,price,tool == BuildTool.Land || IsZone(tool) ? 0 : (price+99)/100,place);
+
+        bool Purchase(BuildTool tool, int price, int upkeep, Func<bool> place)
         {
             if (price <= 0 || price > Cash || !place()) return false;
-            int upkeep = tool == BuildTool.Land || IsZone(tool) ? 0 : (price + 99) / 100;
             Cash -= price;
             Upkeep += upkeep;
             purchases.Push((tool, price, upkeep));
