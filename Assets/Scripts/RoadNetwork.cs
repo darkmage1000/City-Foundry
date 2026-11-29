@@ -24,7 +24,7 @@ namespace CityFoundry
     internal sealed class RoadNetwork
     {
         public const float Spacing = 4f;
-        public const int MinX = -24, MaxX = 14, MinZ = -17, MaxZ = 17;
+        public const int MinX = -24, MaxX = 22, MinZ = -17, MaxZ = 17;
         readonly List<Road> segments = new();
         public IReadOnlyList<Road> Segments => segments;
         public float TotalLength { get; private set; }
@@ -36,11 +36,12 @@ namespace CityFoundry
             new(point.x * Spacing, height, point.y * Spacing);
 
         public static bool IsBuildable(Vector2Int p) =>
-            p.x >= MinX && p.x <= MaxX && p.y >= MinZ && p.y <= MaxZ;
+            p.x >= MinX && p.x <= MaxX && p.y >= MinZ && p.y <= MaxZ && p.x * Spacing <= Waterfront.BankX(p.y * Spacing);
 
-        public bool CanPlace(Vector2Int start, Vector2Int end)
+        public bool CanPlace(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
         {
-            if (start == end || !IsBuildable(start) || !IsBuildable(end)) return false;
+            if (start == end || !IsBuildable(start) || !IsBuildable(end) ||
+                !Waterfront.DryRoad(World(start),World(end),RoadProfile.For(type).Radius)) return false;
             foreach (Road road in segments)
             {
                 // Collinear segments may share a tip, but cannot occupy the same pavement.
@@ -54,7 +55,7 @@ namespace CityFoundry
 
         public bool Place(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
         {
-            if (!CanPlace(start, end)) return false;
+            if (!CanPlace(start, end, type)) return false;
             var road = new Road(start, end, type);
             segments.Add(road);
             TotalLength += road.Length;

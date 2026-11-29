@@ -30,7 +30,8 @@ namespace CityFoundry
                 }
             }
             else if (!CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
-                foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
+                foreach (var lot in zoning.Available)
+                    if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
             if (tool == BuildTool.Education || CityEducation.IsSchool(tool))
                 foreach (var lot in zoning.Marked)
                     if (lot.Completed && lot.Use == BuildTool.Residential && (tool == BuildTool.Education || lot.StudentLevel == tool))

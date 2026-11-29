@@ -27,8 +27,16 @@ namespace CityFoundry
                 return site;
             }
             var plant=Field(-8,7,BuildTool.Power);
-            var well=Field(-12,7,BuildTool.Water);
-            var treatment=Field(-4,7,BuildTool.Sewage);
+            BuildingLot OnBank(int z, BuildTool use)
+            {
+                Check(roads.Place(new(19,z),new(19,z+2)),"Lay a separate bank road");
+                zoning.Survey(roads);
+                var site = zoning.Available.First(l => l.WaterfrontFrontage && l.StreetAddress.z >= z*4 && l.StreetAddress.z <= (z+2)*4);
+                Check(zoning.Mark(site,use,0),"Waterfront facility");
+                return site;
+            }
+            var well=OnBank(4,BuildTool.Water);
+            var treatment=OnBank(9,BuildTool.Sewage);
             zoning.Grow(20); graph.Rebuild(roads,zoning);
             Check(home.Supply==Supply.None && zoning.Utilities.Power.Capacity==CityServices.PlantCapacity,"remote plant isolated");
             Vector3 street=RoadNetwork.World(new(-8,0));
@@ -44,7 +52,7 @@ namespace CityFoundry
             var tap=(street+plant.Socket)*.5f;
             Link(BuildTool.Line,well.Socket,tap);
             Link(BuildTool.Line,treatment.Socket,tap);
-            Check(zoning.Utilities.Water.Capacity==CityServices.WaterCapacity && zoning.Utilities.Sewage.Capacity==CityServices.TreatmentCapacity,"powered field facilities");
+            Check(zoning.Utilities.Water.Capacity==CityServices.WaterCapacity && zoning.Utilities.Sewage.Capacity==CityServices.TreatmentCapacity,"powered waterfront facilities");
             Check(home.Supply==Supply.Power,"power poles never transmit water");
             Link(BuildTool.Trench,well.Socket,street);
             Check(home.Supply==(Supply.Power|Supply.Water),"water available without treatment");
@@ -57,7 +65,7 @@ namespace CityFoundry
             Check(!links.Place(BuildTool.Line,tap,tap),"zero-length span");
             Check(zoning.FieldSite(new(-8,7),roads)==null && zoning.FieldSite(new(-9,0),roads)==null,"field placement collisions");
             // Cross a live line in its interior without tapping it.
-            var isolated = Field(-16,3,BuildTool.Water);
+            var isolated = OnBank(13,BuildTool.Water);
             zoning.Grow(30);
             Link(BuildTool.Line,isolated.Socket,new Vector3(-8,0,12));
             Check(isolated.Supply==Supply.None,"crossing without endpoint is isolated");

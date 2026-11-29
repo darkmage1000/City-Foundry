@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -103,11 +104,12 @@ namespace CityFoundry
             }
             var roads = new RoadNetwork();
             roads.Place(Interstate.Gate, Interstate.StarterEnd);
+            WaterfrontChecks.ConnectCoast(roads);
             var zoning = new LotZoning();
             zoning.Survey(roads);
             foreach (var use in new[] { BuildTool.Residential, BuildTool.Power, BuildTool.Water, BuildTool.Sewage,
                 BuildTool.Firehouse, BuildTool.Police, BuildTool.Clinic, BuildTool.Cemetery })
-                Check(zoning.Mark(zoning.Available[0], use, 0), "Place public service");
+                Check(zoning.Mark(zoning.Available.First(l=>l.Accepts(use)), use, 0), "Place public service");
             zoning.Grow(20);
             new StreetRoutes().Rebuild(roads,zoning);
             safety.Refresh(zoning.Marked);

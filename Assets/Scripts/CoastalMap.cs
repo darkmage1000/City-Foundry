@@ -79,9 +79,25 @@ namespace CityFoundry
         {
             const float s = RoadNetwork.Spacing;
             for (int x = RoadNetwork.MinX; x <= RoadNetwork.MaxX; x++)
-                GridLine(new(x * s, .025f, RoadNetwork.MinZ * s), new(x * s, .025f, RoadNetwork.MaxZ * s), x);
+            {
+                float worldX = x*s;
+                if (worldX < 64)
+                {
+                    GridLine(new(worldX,.025f,RoadNetwork.MinZ*s),new(worldX,.025f,RoadNetwork.MaxZ*s),x);
+                    continue;
+                }
+                for (float z = RoadNetwork.MinZ*s; z < RoadNetwork.MaxZ*s; z += 2)
+                {
+                    float a = Waterfront.BankX(z) - worldX, b = Waterfront.BankX(z+2) - worldX;
+                    if (a < 0 && b < 0) continue;
+                    float from = z, to = z+2;
+                    if (a < 0) from = z+2*a/(a-b);
+                    if (b < 0) to = z+2*a/(a-b);
+                    GridLine(new(worldX,.025f,from),new(worldX,.025f,to),x);
+                }
+            }
             for (int z = RoadNetwork.MinZ; z <= RoadNetwork.MaxZ; z++)
-                GridLine(new(RoadNetwork.MinX * s, .025f, z * s), new(RoadNetwork.MaxX * s, .025f, z * s), z);
+                GridLine(new(RoadNetwork.MinX * s, .025f, z * s), new(Waterfront.BankX(z*s), .025f, z * s), z);
         }
 
         void GridLine(Vector3 start, Vector3 end, int index)

@@ -147,7 +147,7 @@ namespace CityFoundry
             hover = point;
             bool onGrid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
             blockedByLot = anchor.HasValue && onGrid && (zoning.BlocksRoad(new Road(anchor.Value, point.Value, roadType)) || zoning.Rail.BlocksRoad(new Road(anchor.Value, point.Value, roadType)));
-            valid = onGrid && (!anchor.HasValue || (roads.CanPlace(anchor.Value, point.Value) && !blockedByLot));
+            valid = onGrid && (!anchor.HasValue || (roads.CanPlace(anchor.Value, point.Value, roadType) && !blockedByLot));
             if (click && valid)
             {
                 hud.RoadMenu = false;
@@ -227,8 +227,9 @@ namespace CityFoundry
         void UpdateZoning(Vector3? world, bool click)
         {
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
+            if (lot != null && !lot.Accepts(tool)) lot = null;
             bool project = CityProjects.IsProject(tool);
-            if (world.HasValue && (project || (lot == null && CityServices.IsFacility(tool))))
+            if (world.HasValue && (project || (lot == null && tool == BuildTool.Power)))
             {
                 Vector2Int cell = RoadNetwork.Snap(world.Value);
                 if (fieldCell != cell)
@@ -443,8 +444,8 @@ namespace CityFoundry
                 if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
                 if (tool == BuildTool.Power) return $"Place a plant on a roadside lot or clear ground · {CityServices.PlantCapacity} power units";
-                if (tool == BuildTool.Water) return $"Place water works · {CityServices.WaterCapacity} units · requires electricity";
-                if (tool == BuildTool.Sewage) return $"Place treatment works · {CityServices.TreatmentCapacity} units · requires electricity";
+                if (tool == BuildTool.Water) return "Water works · Choose a highlighted waterfront road lot";
+                if (tool == BuildTool.Sewage) return "Treatment works · Choose a highlighted waterfront road lot";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
                 return tool switch { BuildTool.Commercial => "Click or drag across cells to zone shops", BuildTool.Industrial => "Click or drag across cells to zone factories", _ => "Click or drag across cells to zone homes" };
             }
@@ -454,7 +455,7 @@ namespace CityFoundry
                 $"{profile.Name}   ·   Click a grid point to start   ·   {(profile.Frontage ? "Roadside zoning" : "Through traffic only")}";
             if (blockedByLot) return "This route conflicts with a lot, access path, or railway";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
-            if (!valid) return "This route overlaps existing pavement";
+            if (!valid) return "Keep the road on dry land and clear of existing pavement";
             return $"{profile.Name}   ·   {new Road(anchor.Value, hover.Value).Length:0} m";
         }
 
@@ -464,6 +465,7 @@ namespace CityFoundry
             var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education);
             switch (action)
             {
+                case RoadHud.Action.Coast: mapCamera.FocusAt(new Vector3(Waterfront.BankX(32) - 8,0,32)); break;
                 case RoadHud.Action.Projects: ToggleProjects(false); break;
                 case RoadHud.Action.Rail: ToggleProjects(true); break;
                 case RoadHud.Action.ProjectTool: SetTool(hud.ChosenProject); break;

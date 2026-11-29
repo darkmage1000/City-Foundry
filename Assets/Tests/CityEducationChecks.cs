@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -15,11 +16,12 @@ namespace CityFoundry
             var schools = new CityEducation();
             var roads = new RoadNetwork();
             roads.Place(Interstate.Gate, Interstate.StarterEnd);
+            WaterfrontChecks.ConnectCoast(roads);
             var zoning = new LotZoning();
             zoning.Survey(roads);
             foreach (var type in new[]{BuildTool.Residential, BuildTool.Residential, BuildTool.Residential, BuildTool.Residential,
                 BuildTool.Power,BuildTool.Water,BuildTool.Sewage,BuildTool.Elementary,BuildTool.Middle,BuildTool.High,BuildTool.College})
-                Check(zoning.Mark(zoning.Available[0],type,0), "Place " + type);
+                Check(zoning.Mark(zoning.Available.First(l=>l.Accepts(type)),type,0), "Place " + type);
             zoning.Grow(10);
             new StreetRoutes().Rebuild(roads,zoning);
             schools.Enroll(zoning.Marked);

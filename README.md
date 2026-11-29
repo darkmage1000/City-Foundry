@@ -96,11 +96,11 @@ Traffic chooses routes by travel time and uses the lanes available in its direct
 
 ## City utilities
 
-Place a power plant (5), water works (6), or sewage treatment works (7) on a roadside lot or on clear ground inside the survey grid. Streets distribute power, water and sewage service to their roadside lots. Separate street networks can share service through utility connections.
+Place a power plant (5) on a roadside lot or clear ground. Water works (6) and sewage treatment works (7) require a front-row lot on a zoning road beside the eastern shore. Select **View coast**, lay a road on dry land with its curb within eight metres of the water, then click a highlighted lot on either side of that road. Streets distribute power, water and sewage service to their roadside lots. Separate street networks can share service through utility connections.
 
 Choose **Power line (8)** to string overhead wires, or **Pipe trench (9)** to see underground and lay a blue water main and a purple sewer together. Click a facility socket, street, existing span, or grid point, then click the other end. Click the same endpoint again to start another segment. A branch connects where an endpoint touches a span of the same kind. Mid-span crossings stay separate. Escape cancels an unfinished span and Undo removes the last placement.
 
-To supply a neighborhood from across a field, run a power line from the plant to the street. Connect remote water and sewage works to electricity, then lay a trench from each works to the street or to an existing connected trench. Each facility has a gold socket while a connection tool is selected. The water main and sewer share an excavation and have independent capacity and destinations.
+To supply a neighborhood from across a field, run a power line from the plant to the street. Water and sewage works share utilities along connected roads. For a separate waterfront road, bring electricity to the works and run a pipe trench to the neighborhood. Each facility has a gold socket while a connection tool is selected. The water main and sewer share an excavation and have independent capacity and destinations.
 
 A plant produces 160 power units. A well and a treatment works each need one power unit to operate and each provides 120 units of its service. Facilities receive power first. Homes need one unit of each service, shops two, and factories three. Completed lots receive their full requirement for each service in zoning order while capacity is available.
 

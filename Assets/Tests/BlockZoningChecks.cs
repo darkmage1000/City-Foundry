@@ -23,8 +23,10 @@ namespace CityFoundry
             Check(zoning.Mark(inner, BuildTool.Residential, 0), "Zone an interior home first");
             Check(zoning.BlocksRoad(new Road(RoadNetwork.Snap(inner.Center + inner.Back * -8) - Vector2Int.right * 2,
                 RoadNetwork.Snap(inner.Center + inner.Back * -8) + Vector2Int.right * 2)), "Protect access across empty front lots");
+            WaterfrontChecks.ConnectCoast(roads);
+            zoning.Survey(roads);
             foreach (BuildTool use in new[] { BuildTool.Power, BuildTool.Water, BuildTool.Sewage })
-                zoning.Mark(zoning.Available[0], use, 0);
+                zoning.Mark(zoning.Available.First(l=>l.Accepts(use)), use, 0);
             zoning.Grow(10);
             new StreetRoutes().Rebuild(roads, zoning);
             var budget = new CityBudget();
@@ -33,6 +35,8 @@ namespace CityFoundry
             zoning.Survey(roads);
             Check(zoning.At(inner.Center) == inner && zoning.Available.All(lot => !lot.Conflicts(inner)), "Preserve developed sites and paths");
             for (int i = 0; i < 4; i++) zoning.UndoLastLot(roads);
+            for (int i = 0; i < 3; i++) roads.Undo();
+            zoning.Survey(roads);
             Check(zoning.Available.Count == starterCount, "Undo restores original layout");
 
             var corners = new[] { new Vector2Int(-8,-3), new Vector2Int(0,-3), new Vector2Int(0,3), new Vector2Int(-8,3) };

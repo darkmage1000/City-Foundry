@@ -68,6 +68,7 @@ namespace CityFoundry
             if (a == b || Align(a,b) != b || !RoadNetwork.IsBuildable(a) || !RoadNetwork.IsBuildable(b)) return false;
             var span = new Road(a, b);
             var footprint = Corridor(span);
+            if (!Waterfront.DryStrip(RoadNetwork.World(a),RoadNetwork.World(b),footprint.HalfDepth)) return false;
             foreach (var lot in lots) if (footprint.Conflicts(lot)) return false;
             foreach (var road in roads.Segments) if (RoadConflict(span, road)) return false;
             Vector2Int step = Step(a, b);

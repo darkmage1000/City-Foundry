@@ -11,7 +11,8 @@ namespace CityFoundry
         public readonly Vector3 Center, Along, Back;
         public readonly float HalfWidth;
         public readonly int Style;
-        public readonly bool Remote;
+        public readonly bool Remote, WaterfrontFrontage;
+        public bool Accepts(BuildTool use) => !Waterfront.Required(use) || WaterfrontFrontage;
         public readonly Vector3 StreetAddress;
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
@@ -29,9 +30,10 @@ namespace CityFoundry
         public bool Zoned => Use != BuildTool.Road;
 
         public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false, Vector3 streetAddress = default,
-            float halfDepth = 3.2f, BuildingLot path = null)
+            float halfDepth = 3.2f, BuildingLot path = null, bool waterfrontFrontage = false)
         {
             Remote = remote;
+            WaterfrontFrontage = waterfrontFrontage;
             StreetAddress = streetAddress;
             Center = center; Along = along; Back = back; HalfWidth = halfWidth;
             HalfDepth = halfDepth;
@@ -58,7 +60,8 @@ namespace CityFoundry
         {
             float rx = RadiusOn(Vector3.right), rz = RadiusOn(Vector3.forward);
             return Center.x - rx >= RoadNetwork.MinX * RoadNetwork.Spacing && Center.x + rx <= RoadNetwork.MaxX * RoadNetwork.Spacing &&
-                Center.z - rz >= RoadNetwork.MinZ * RoadNetwork.Spacing && Center.z + rz <= RoadNetwork.MaxZ * RoadNetwork.Spacing;
+                Center.z - rz >= RoadNetwork.MinZ * RoadNetwork.Spacing && Center.z + rz <= RoadNetwork.MaxZ * RoadNetwork.Spacing &&
+                (Center.x + rx < 64 || Waterfront.DryStrip(Point(-HalfWidth,0), Point(HalfWidth,0), HalfDepth));
         }
 
         public bool Overlaps(BuildingLot other)
@@ -191,7 +194,8 @@ namespace CityFoundry
                             halfDepth: depth / 2);
                         Vector3 center = start + along * ((left + end) / 2) + back * (curb + depth);
                         var lot = new BuildingLot(center, along, back, (end - left) / 2,
-                            streetAddress: address, halfDepth: CellSize / 2 - .06f, path: path);
+                            streetAddress: address, halfDepth: CellSize / 2 - .06f, path: path,
+                            waterfrontFrontage: row == 0 && Waterfront.BesideWater(start + along * ((left + end) / 2), road.Profile.Radius));
                         if (!Fits(lot, roads, index)) return false;
                         available.Add(lot);
                         return true;
@@ -246,7 +250,7 @@ namespace CityFoundry
                 if (site == null || site.Center != lot.Center || site.HalfWidth != lot.HalfWidth || site.HalfDepth != lot.HalfDepth) return false;
                 lot = site;
             }
-            else if (!CityServices.IsFacility(use) || !Fits(lot,roads,-1,false)) return false;
+            else if (use != BuildTool.Power || !Fits(lot,roads,-1,false)) return false;
             lot.Mark(use,now);
             marked.Add(lot);
             Survey(roads);
@@ -255,7 +259,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
-            if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !available.Remove(lot)) return false;
+            if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);
             return true;

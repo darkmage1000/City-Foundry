@@ -36,7 +36,7 @@ namespace CityFoundry
 
         void ApplyPose()
         {
-            focus.x = Mathf.Clamp(focus.x, -96f, 56f);
+            focus.x = Mathf.Clamp(focus.x, RoadNetwork.MinX * RoadNetwork.Spacing, RoadNetwork.MaxX * RoadNetwork.Spacing);
             focus.z = Mathf.Clamp(focus.z, -68f, 68f);
             transform.rotation = Quaternion.Euler(57, 14, 0);
             transform.position = focus - transform.forward * 180;

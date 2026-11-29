@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
@@ -28,6 +28,8 @@ namespace CityFoundry
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
         static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
         static Rect UtilityPalette => new(Tray.x, Tray.y - 113, Tray.width, 110);
+        bool shoreTool;
+        static Rect ShorePanel => new(Treasury.x,Treasury.yMax+4,Treasury.width,48);
         bool safetyOpen;
         Rect SafetyPanel => new(Services.x, Services.yMax + 4, Services.width, safetyOpen ? 88 : 31);
         bool educationOpen;
@@ -37,7 +39,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -345,6 +347,15 @@ namespace CityFoundry
                 var choice = DrawEducation(tool, education);
                 if (choice != Action.None) action = choice;
             }
+            shoreTool = Waterfront.Required(tool);
+            if (shoreTool && !BudgetOpen)
+            {
+                Rect shore = ShorePanel;
+                Box(shore,Ink);
+                GUI.Label(new Rect(shore.x+8,shore.y+3,167,20),"WATERFRONT SITE",small);
+                GUI.Label(new Rect(shore.x+8,shore.y+21,178,22),"Place on a highlighted curb lot.",body);
+                if (ToolButton(new Rect(shore.xMax-98,shore.y+9,90,29),"View coast",false)) action = Action.Coast;
+            }
             var projectAction = DrawProjects(tool,zoning);
             if (projectAction != Action.None) action = projectAction;
             r = Tray;
@@ -409,6 +420,7 @@ namespace CityFoundry
                 ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
                 : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
             if (tool == BuildTool.Road) hint = "1 / R   Road menu    ·    [ / ]   Change road    ·    WASD   Pan    ·    Wheel   Zoom    ·    Esc   Cancel";
+            if (shoreTool) hint = "Lay a zoning road within 8 m of the eastern shore   ·   Both works need electricity";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
             if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";
             if (CitySafety.IsStation(tool))
