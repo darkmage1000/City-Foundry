@@ -13,9 +13,47 @@ namespace CityFoundry
             float x = Mathf.Min(w * .86f, 3.7f);
             Box(mesh, lot, -x, x, -1.72f, 2.3f, .10f, .19f, Tint(0xa89f8d));
             if (!lot.Completed) return;
-            if (Offices.IsOffice(lot.Use)) Offices.Draw(mesh,lot,x);
+            if (CityTrade.IsSource(lot.Use)) ResourceSite(mesh, lot, x);
+            else if (Offices.IsOffice(lot.Use)) Offices.Draw(mesh,lot,x);
             else if (lot.Use == BuildTool.Commercial) Shop(mesh, lot, x);
             else Factory(mesh, lot, x);
+        }
+
+        static void ResourceSite(MapMesh mesh, BuildingLot lot, float x)
+        {
+            void Part(float left, float right, float front, float back, float bottom, float top, int color) =>
+                Box(mesh, lot, x*left, x*right, front, back, bottom, top, Tint(color));
+            switch (lot.Use)
+            {
+                case BuildTool.Farm:
+                    Part(-1, 1, -1.75f, 1, .18f, .26f, 0x865e3c);
+                    for (int i=0; i<5; i++)
+                        Part(-.94f+i*.39f, -.73f+i*.39f, -1.6f, .94f, .26f, .55f, 0xb1ba50);
+                    Part(-.86f, .15f, 1.15f, 2.55f, .12f, 1.55f, 0xa4523e);
+                    Part(-.94f, .23f, 1.04f, 2.64f, 1.55f, 1.81f, 0xe7cba0);
+                    break;
+                case BuildTool.Logging:
+                    Part(-.93f, .97f, .7f, 2.61f, .16f, 1.44f, 0x906e4d);
+                    Part(-1, 1, .58f, 2.68f, 1.44f, 1.68f, 0x476252);
+                    for (int i=0; i<4; i++)
+                        Part(-.87f+i*.43f, -.52f+i*.43f, -1.9f, .38f, .19f, .66f, 0xb7824b);
+                    Part(-.45f, .37f, -1.64f, .39f, .66f, 1.04f, 0xc89555);
+                    break;
+                case BuildTool.Mine:
+                    Part(-1, 1, -1.78f, 1.06f, .19f, .79f, 0x85858a);
+                    Part(-.68f, .61f, -1.42f, .84f, .79f, 1.26f, 0x99959a);
+                    Part(-.68f, -.44f, 1.2f, 1.65f, .15f, 2.98f, 0x69594a);
+                    Part(.44f, .68f, 1.2f, 1.65f, .15f, 2.98f, 0x69594a);
+                    Part(-.8f, .8f, 1.05f, 1.8f, 2.98f, 3.32f, 0xab8656);
+                    break;
+                case BuildTool.OilField:
+                    Part(-.96f, -.12f, 1.04f, 2.48f, .16f, 1.84f, 0xc3c7b5);
+                    Part(-.52f, -.16f, -.48f, .26f, .19f, 2.36f, 0x48585a);
+                    Part(-.72f, -.04f, -1.67f, 1.08f, 2.36f, 2.68f, 0xc48549);
+                    Part(-.66f, -.1f, -1.81f, -1.45f, 1.86f, 2.7f, 0xa56a3d);
+                    Part(-.45f, -.31f, -1.7f, -1.56f, .18f, 1.86f, 0x4a4c46);
+                    break;
+            }
         }
 
         static void Shop(MapMesh mesh, BuildingLot lot, float x)

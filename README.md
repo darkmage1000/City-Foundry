@@ -160,6 +160,14 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 
 Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for its building. The map resets when the play session ends.
 
+## Production and trade
+
+Press **4** or select **Industrial** to zone a factory, farm, logging camp, mine, or oil field. Each serviced resource site produces up to three units of crops, timber, ore, or crude per month. A factory converts one unit of any raw material into two units of finished goods. Each shop needs one finished unit per month.
+
+Freight settles when the budget month closes. Producers fill orders reachable by a two-way street route first. A two-way connection to the interstate lets the city buy missing raw materials for $90 per unit or finished goods for $70. Surplus raw materials sell for $38 and finished goods for $42. Imports use available treasury funds after taxes, upkeep and debt service. Disconnected producers can store up to 12 units per site.
+
+Open **B → Trade** for the last settled month. **Used locally** counts city-made units delivered to a factory or shop. **Imported** counts outside purchases consumed by those businesses. **Stored** is inventory at month end. The treasury includes the trade balance in its last net figure. Factories and shops that are idle at settlement stop generating tax until they reopen.
+
 ## Windows build
 
 Choose **City Foundry → Build Windows playtest** in the Unity Editor. Launch `Builds/Windows/City Foundry.exe`, keeping the files in the build folder together.

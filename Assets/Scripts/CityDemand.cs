@@ -60,6 +60,7 @@ namespace CityFoundry
                 {
                     case BuildTool.Residential: homes++; d.Homes++; break;
                     case BuildTool.Commercial: shops++; d.Shops++; d.Vacancies+=1-lot.Employees; break;
+                    case BuildTool.Farm: case BuildTool.Logging: case BuildTool.Mine: case BuildTool.OilField:
                     case BuildTool.Industrial: d.Vacancies+=Residents.Bays(lot)-lot.Employees; break;
                     case BuildTool.Office: officeVacancies+=Offices.Seats(lot.Use)-lot.Employees; break;
                     case BuildTool.OfficeTower: towerVacancies+=Offices.Seats(lot.Use)-lot.Employees; break;

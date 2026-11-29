@@ -15,6 +15,7 @@ namespace CityFoundry
         public int SecondsLeft => (int)Math.Ceiling(MonthSeconds - elapsed);
         public bool CanUndo => purchases.Count > 0;
 
+        public readonly CityTrade Trade = new();
         readonly Stack<(BuildTool tool, int cost, int upkeep)> purchases = new();
         readonly int[] rates = { 10, 10, 10 };
         readonly long[] taxBase = new long[3];
@@ -32,8 +33,8 @@ namespace CityFoundry
         double elapsed, accrued;
 
         public static readonly BuildTool[] Sectors = { BuildTool.Residential, BuildTool.Commercial, BuildTool.Industrial };
-        static int Sector(BuildTool tool) => (int)(Offices.IsOffice(tool) ? BuildTool.Commercial : tool) - (int)BuildTool.Residential;
-        public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || Offices.IsOffice(tool);
+        static int Sector(BuildTool tool) => (int)(Offices.IsOffice(tool) ? BuildTool.Commercial : CityTrade.IsSource(tool) ? BuildTool.Industrial : tool) - (int)BuildTool.Residential;
+        public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || Offices.IsOffice(tool) || CityTrade.IsSource(tool);
         public static string Money(long amount) => (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N0", CultureInfo.InvariantCulture);
 
         public static int UnitPrice(BuildTool tool, RoadType road = RoadType.Street) => tool switch
@@ -46,6 +47,7 @@ namespace CityFoundry
             },
             BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
+            BuildTool.Farm => 650, BuildTool.Logging => 850, BuildTool.Mine => 1400, BuildTool.OilField => 2000,
             BuildTool.Office => 1400, BuildTool.OfficeTower => 4800,
             BuildTool.Landfill => 3000, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
@@ -89,14 +91,14 @@ namespace CityFoundry
             {
                 if (!lot.Completed) continue;
                 if (lot.Use == BuildTool.Park) parks.Add(lot.Center);
-                if (lot.Use == BuildTool.Industrial) factories.Add(lot.Center);
+                if (CityTrade.IsIndustry(lot.Use) && lot.Use != BuildTool.Farm) factories.Add(lot.Center);
             }
             foreach (var lot in lots)
             {
                 if (!lot.Completed || !IsZone(lot.Use)) continue;
                 CitySize++;
                 lot.Value = PropertyValue.Calculate(lot, parks, factories);
-                if (lot.Supply == Supply.All && lot.Incident == Incident.None)
+                if (lot.Supply == Supply.All && lot.Incident == Incident.None && !lot.FreightIdle)
                 {
                     int taxable = Offices.IsOffice(lot.Use) ? lot.Value.Assessed * lot.Employees / Offices.Seats(lot.Use) : lot.Value.Assessed;
                     taxBase[Sector(lot.Use)] += taxable;
@@ -135,7 +137,7 @@ namespace CityFoundry
         public int MonthlyTax => Revenue(BuildTool.Residential) + Revenue(BuildTool.Commercial) + Revenue(BuildTool.Industrial);
 
         // Accrue at the active rate during each interval. Carry sub-dollar rounding into the next month.
-        public void Advance(double seconds)
+        public void Advance(double seconds, IReadOnlyList<BuildingLot> lots = null, StreetRoutes streets = null)
         {
             while (seconds > 0)
             {
@@ -154,6 +156,11 @@ namespace CityFoundry
                 }
                 Debt -= principal;
                 LastNet -= principal;
+                if (lots != null)
+                {
+                    LastNet += Trade.Settle(Month, Cash + LastNet, lots, streets);
+                    Assess(lots);
+                }
                 Cash += LastNet;
                 elapsed = 0;
                 Month++;

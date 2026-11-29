@@ -37,6 +37,7 @@ namespace CityFoundry
         public string Occupation => Work?.Use switch
         {
             BuildTool.Office => "Office coordinator", BuildTool.OfficeTower => "Project engineer",
+            BuildTool.Farm => "Farmer", BuildTool.Logging => "Logger", BuildTool.Mine => "Miner", BuildTool.OilField => "Pump operator",
             BuildTool.Commercial => "Shop clerk", BuildTool.Industrial => "Factory technician", _ => "Seeking work"
         };
         public string Task
@@ -99,7 +100,7 @@ namespace CityFoundry
             lot.StreetAddress + lot.Back*Vector3.Dot(stall-lot.StreetAddress,lot.Back) + Vector3.up*.18f;
 
         public string Workplace(Resident r) => r.Work != null && sites.TryGetValue(r.Work,out int id)
-            ? (Offices.IsOffice(r.Work.Use) ? Offices.Name(r.Work.Use)+" " : r.Work.Use == BuildTool.Commercial ? "Market " : "Factory ") + id : "No workplace yet";
+            ? (Offices.IsOffice(r.Work.Use) ? Offices.Name(r.Work.Use)+" " : r.Work.Use == BuildTool.Commercial ? "Market " : CityTrade.SiteName(r.Work.Use)+" ") + id : "No workplace yet";
 
         public void Refresh(LotZoning zoning, RoadNetwork roads, StreetRoutes graph, bool removedRoad)
         {
@@ -117,7 +118,7 @@ namespace CityFoundry
             foreach (var lot in zoning.Marked)
             {
                 if (!lot.Completed) continue;
-                if (lot.Use == BuildTool.Commercial || lot.Use == BuildTool.Industrial || Offices.IsOffice(lot.Use))
+                if (lot.Use == BuildTool.Commercial || CityTrade.IsIndustry(lot.Use) || Offices.IsOffice(lot.Use))
                 {
                     jobs.Add(lot);
                     if (!sites.ContainsKey(lot)) sites.Add(lot,++siteSerial);
@@ -237,7 +238,7 @@ namespace CityFoundry
                 for (int i=0; i<jobs.Count; i++)
                 {
                     var shop=jobs[(i+r.Id)%jobs.Count];
-                    if (shop.Use==BuildTool.Commercial && Drive(r,shop,Errand.Shop)) return;
+                    if (shop.Use==BuildTool.Commercial && !shop.FreightIdle && Drive(r,shop,Errand.Shop)) return;
                 }
             Walk(r);
         }

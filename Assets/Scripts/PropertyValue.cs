@@ -30,10 +30,10 @@ namespace CityFoundry
 
         public static PropertyValue Calculate(BuildingLot lot, List<Vector3> parks, List<Vector3> factories)
         {
-            bool industrial = lot.Use == BuildTool.Industrial;
+            bool industrial = CityTrade.IsIndustry(lot.Use);
             int basis = lot.Use switch {
                 BuildTool.OfficeTower => 14400, BuildTool.Office => 4800, BuildTool.Industrial => 4000,
-                BuildTool.Commercial => 2500, _ => 1200
+                _ when CityTrade.IsSource(lot.Use) => 1800 + CityBudget.UnitPrice(lot.Use), BuildTool.Commercial => 2500, _ => 1200
             };
             int park = Mathf.RoundToInt(Influence(lot.Center, parks, ParkRadius) * (industrial ? 10 : 30));
             int industry = industrial ? 0 : Mathf.RoundToInt(Influence(lot.Center, factories, IndustryRadius)

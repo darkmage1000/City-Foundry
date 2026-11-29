@@ -18,7 +18,7 @@ namespace CityFoundry
         public static bool IsFacility(BuildTool use) => use == BuildTool.Landfill || use == BuildTool.Incinerator;
         public static bool IsView(BuildTool tool) => tool == BuildTool.Sanitation || IsFacility(tool);
         static int Output(BuildTool use) => use switch {
-            BuildTool.Residential => 1, BuildTool.Commercial or BuildTool.Office => 2, BuildTool.OfficeTower => 5, BuildTool.Industrial => 3, _ => 0
+            BuildTool.Residential => 1, BuildTool.Commercial or BuildTool.Office => 2, BuildTool.OfficeTower => 5, BuildTool.Industrial or BuildTool.Mine or BuildTool.OilField => 3, BuildTool.Farm or BuildTool.Logging => 1, _ => 0
         };
         public static bool Online(BuildingLot lot) => lot.Completed && lot.StreetDistrict != 0 &&
             (lot.Use == BuildTool.Landfill || (lot.Use == BuildTool.Incinerator && (lot.Supply & Supply.Power) != 0));

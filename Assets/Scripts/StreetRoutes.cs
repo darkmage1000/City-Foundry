@@ -56,6 +56,7 @@ namespace CityFoundry
             var frontage = new Dictionary<BuildingLot,Vector2Int>();
             foreach(var lot in zoning.Marked)
             {
+                lot.InterstateFreight = false;
                 if(!lot.Completed || lot.Remote) continue;
                 Vector3 curb=lot.StreetAddress;
                 for(int i=0;i<count;i++)
@@ -116,6 +117,8 @@ namespace CityFoundry
             if(!neighbors.ContainsKey(Root)) return;
             FindRoutes(Root, outbound, false);
             FindRoutes(Root, inbound, true);
+            foreach (var entry in frontage)
+                entry.Key.InterstateFreight = outbound.ContainsKey(entry.Value) && inbound.ContainsKey(entry.Value);
             foreach (var node in outbound.Keys)
                 if (node != Root && inbound.ContainsKey(node)) reachable.Add(node);
             addresses.RemoveAll(node => node == Root || !outbound.ContainsKey(node) || !inbound.ContainsKey(node));

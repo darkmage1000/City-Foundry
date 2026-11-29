@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -62,7 +62,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Space)) clock.TogglePause();
             float cityDelta = clock.Advance(Time.deltaTime);
             long previousCash = budget.Cash;
-            budget.Advance(cityDelta);
+            budget.Advance(cityDelta, zoning.Marked, traffic.Streets);
             if (sanitation.Advance(cityDelta, zoning.Marked))
             {
                 budget.Assess(zoning.Marked);
@@ -498,11 +498,19 @@ namespace CityFoundry
                 if (roads.Segments.Count == 0) return "Build a road first to open roadside lots";
                 if (hoverLot?.Completed == true && Offices.IsOffice(hoverLot.Use))
                     return $"{Offices.Name(hoverLot.Use)} · {hoverLot.Employees}/{Offices.Seats(hoverLot.Use)} jobs filled · {Offices.Requirement(hoverLot.Use)}";
+                if (hoverLot?.Completed == true && (CityTrade.IsIndustry(hoverLot.Use) || hoverLot.Use == BuildTool.Commercial))
+                {
+                    string name = hoverLot.Use == BuildTool.Commercial ? "Shop" : CityTrade.SiteName(hoverLot.Use);
+                    if (hoverLot.Supply != Supply.All) return $"{name} · {CityServices.Status(hoverLot)}";
+                    if (hoverLot.FreightIdle) return $"{name} · Idle last month · See Budget / Trade";
+                    return $"{name} · {(hoverLot.InterstateFreight ? "Interstate freight access" : "Local roads only")}";
+                }
                 if (hoverLot?.Completed == true) return $"{hoverLot.Use} · {CityServices.Status(hoverLot)}";
                 if (hoverLot?.Zoned == true) return $"{hoverLot.Use} building under construction";
                 if (tool == BuildTool.Power) return $"Place a plant on a roadside lot or clear ground · {CityServices.PlantCapacity} power units";
                 if (tool == BuildTool.Water) return "Water works · Choose a highlighted waterfront road lot";
                 if (tool == BuildTool.Sewage) return "Treatment works · Choose a highlighted waterfront road lot";
+                if (CityTrade.IsSource(tool)) return $"Zone a {CityTrade.SiteName(tool).ToLowerInvariant()} · Produces {CityTrade.CargoNames[(int)CityTrade.Output(tool)].ToLowerInvariant()}";
                 if (Offices.IsOffice(tool)) return $"Zone {Offices.Name(tool).ToLowerInvariant()} · {Offices.Seats(tool)} jobs · {Offices.Requirement(tool)}";
                 if (zoning.Available.Count == 0) return "Extend a road to open more lots";
                 return tool switch { BuildTool.Commercial => "Click or drag across cells to zone shops", BuildTool.Industrial => "Click or drag across cells to zone factories", _ => "Click or drag across cells to zone homes" };
@@ -554,6 +562,7 @@ namespace CityFoundry
                 case RoadHud.Action.Office: SetTool(BuildTool.Office); break;
                 case RoadHud.Action.OfficeTower: SetTool(BuildTool.OfficeTower); break;
                 case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
+                case RoadHud.Action.Source: SetTool(hud.ChosenIndustry); break;
                 case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
                 case RoadHud.Action.Power: SetTool(BuildTool.Power); break;
                 case RoadHud.Action.Water: SetTool(BuildTool.Water); break;

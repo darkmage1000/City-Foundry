@@ -110,7 +110,7 @@ namespace CityFoundry
         Incident NewIncident(BuildingLot lot)
         {
             bool home = lot.Use == BuildTool.Residential;
-            double fire = lot.Use == BuildTool.Industrial ? .018 : .005;
+            double fire = CityTrade.IsIndustry(lot.Use) && lot.Use != BuildTool.Farm ? .018 : .005;
             if ((lot.Supply & Supply.Water) == 0) fire *= 2;
             double crime = lot.Use == BuildTool.Commercial ? .018 : .008;
             double illness = home ? ((lot.Supply & (Supply.Water | Supply.Sewage)) == (Supply.Water | Supply.Sewage) ? .009 : .035) : 0;
