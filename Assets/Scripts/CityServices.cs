@@ -71,7 +71,7 @@ namespace CityFoundry
             }
             foreach (var lot in lots)
             {
-                if (IsFacility(lot.Use) || !power.TryGetValue(lot, out int id)) continue;
+                if (!CityBudget.IsZone(lot.Use) || !power.TryGetValue(lot, out int id)) continue;
                 int demand = lot.Use == BuildTool.Industrial ? 3 : lot.Use == BuildTool.Commercial ? 2 : 1;
                 var district = districts[id];
                 if (district.Power.Allocate(demand)) lot.Supply |= Supply.Power;
@@ -86,6 +86,7 @@ namespace CityFoundry
 
         public static string Status(BuildingLot lot)
         {
+            if (lot.Use == BuildTool.Park) return "Public park open";
             if (IsFacility(lot.Use))
                 return (lot.Supply & Supply.Power) == 0 ? "Offline · needs electricity" : "Online";
             if (lot.Supply == Supply.All) return "Fully serviced";

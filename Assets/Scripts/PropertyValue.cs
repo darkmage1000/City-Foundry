@@ -1,0 +1,43 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CityFoundry
+{
+    internal readonly struct PropertyValue
+    {
+        public const float ParkRadius = 24, IndustryRadius = 20;
+        public readonly int Base, ParkBonus, IndustryPenalty, ServicePenalty;
+        public int Percent => 100 + ParkBonus - IndustryPenalty - ServicePenalty;
+        public int Assessed => Mathf.RoundToInt(Base * Percent / 100f);
+
+        PropertyValue(int basis, int park, int industry, int services)
+        {
+            Base = basis;
+            ParkBonus = park;
+            IndustryPenalty = industry;
+            ServicePenalty = services;
+        }
+
+        static float Influence(Vector3 point, List<Vector3> sources, float radius)
+        {
+            float nearestSquared = radius * radius;
+            foreach (var source in sources)
+                nearestSquared = Mathf.Min(nearestSquared, (source - point).sqrMagnitude);
+            return 1 - Mathf.Sqrt(nearestSquared) / radius;
+        }
+
+        public static PropertyValue Calculate(BuildingLot lot, List<Vector3> parks, List<Vector3> factories)
+        {
+            bool industrial = lot.Use == BuildTool.Industrial;
+            int basis = industrial ? 4000 : lot.Use == BuildTool.Commercial ? 2500 : 1200;
+            int park = Mathf.RoundToInt(Influence(lot.Center, parks, ParkRadius) * (industrial ? 10 : 30));
+            int industry = industrial ? 0 : Mathf.RoundToInt(Influence(lot.Center, factories, IndustryRadius)
+                * (lot.Use == BuildTool.Residential ? 30 : 15));
+            int services = 0;
+            if ((lot.Supply & Supply.Power) == 0) services += 8;
+            if ((lot.Supply & Supply.Water) == 0) services += 8;
+            if ((lot.Supply & Supply.Sewage) == 0) services += 8;
+            return new PropertyValue(basis, park, industry, services);
+        }
+    }
+}

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench }
+    internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -55,6 +55,8 @@ namespace CityFoundry
                 linkHover = null;
             }
             if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
+            if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
+            if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
             mapCamera.Navigate();
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
             if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
@@ -168,7 +170,8 @@ namespace CityFoundry
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            bool paint = tool == BuildTool.Residential || tool == BuildTool.Commercial || tool == BuildTool.Industrial;
+            if (tool == BuildTool.Values) return;
+            bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
             {
@@ -284,6 +287,8 @@ namespace CityFoundry
 
         string PriceLabel()
         {
+            if (tool == BuildTool.Values)
+                return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
             int price;
             if (tool == BuildTool.Road && anchor.HasValue && hover.HasValue && valid && anchor != hover)
                 price = RoadCost(anchor.Value, hover.Value);
@@ -299,6 +304,16 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.Values)
+            {
+                if (hoverLot?.Value.Base > 0)
+                {
+                    var value = hoverLot.Value;
+                    return $"Base {CityBudget.Money(value.Base)}   ·   Park +{value.ParkBonus}%   ·   Industry −{value.IndustryPenalty}%   ·   Services −{value.ServicePenalty}%";
+                }
+                return "Hover over a completed home, shop, or factory to see its assessment";
+            }
+            if (tool == BuildTool.Park) return "Click an empty lot to plant a pocket park   ·   24 m reach";
             if (UtilityLinks.IsLink(tool))
             {
                 if (!linkStart.HasValue) return "Click a facility socket, street, existing span, or grid point to start";
@@ -348,6 +363,8 @@ namespace CityFoundry
                 case RoadHud.Action.Line: SetTool(BuildTool.Line); break;
                 case RoadHud.Action.Trench: SetTool(BuildTool.Trench); break;
                 case RoadHud.Action.Undo: Undo(); break;
+                case RoadHud.Action.Park: SetTool(BuildTool.Park); break;
+                case RoadHud.Action.Values: SetTool(BuildTool.Values); break;
             }
         }
 

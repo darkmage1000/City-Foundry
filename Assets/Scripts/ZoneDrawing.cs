@@ -20,14 +20,23 @@ namespace CityFoundry
         public void ShowFrontage(LotZoning zoning, BuildTool tool)
         {
             outlines.Clear();
-            if (tool != BuildTool.Road && !UtilityLinks.IsLink(tool))
+            if (tool == BuildTool.Values)
+            {
+                foreach (var lot in zoning.Marked)
+                {
+                    if (lot.Value.Base == 0) continue;
+                    int percent = lot.Value.Percent;
+                    Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
+                }
+            }
+            else if (tool != BuildTool.Road && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available) Border(outlines, lot, ZoneColor(tool, Outline), .105f, .065f);
             if (CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool))
             {
                 Supply selected = tool == BuildTool.Line ? Supply.Power : tool == BuildTool.Trench ? Supply.Water | Supply.Sewage : CityServices.Service(tool);
                 foreach (var lot in zoning.Marked)
                 {
-                    if (!lot.Completed) continue;
+                    if (!lot.Completed || lot.Use == BuildTool.Park) continue;
                     if (CityServices.IsFacility(lot.Use) && lot.Use != tool) continue;
                     bool supplied = (lot.Supply & selected) == selected;
                     Border(outlines, lot, Tint(supplied ? 0x28775e : 0xb64d36), .34f, .19f);
@@ -39,12 +48,26 @@ namespace CityFoundry
         public void Hover(BuildingLot lot, BuildTool tool)
         {
             pointer.Clear();
-            if (lot != null && !lot.Zoned)
+            if (tool == BuildTool.Values && lot?.Value.Base > 0)
+                Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
+            else if (tool != BuildTool.Values && lot != null && !lot.Zoned)
             {
                 if (lot.Path != null)
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
                 Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
+                if (tool == BuildTool.Park)
+                {
+                    Vector3 center = lot.Center + Vector3.up * .22f;
+                    Vector3 last = center + Vector3.right * PropertyValue.ParkRadius;
+                    for (int i = 1; i <= 64; i++)
+                    {
+                        float angle = i * Mathf.PI / 32;
+                        var next = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * PropertyValue.ParkRadius;
+                        if (i % 2 == 1) pointer.Strip(last, next, .15f, Highlight);
+                        last = next;
+                    }
+                }
             }
             pointer.Apply();
         }
@@ -86,14 +109,38 @@ namespace CityFoundry
             BuildTool.Industrial => Tint(0xd6ad60),
             BuildTool.Power => Tint(0xe2ba50), BuildTool.Water => Tint(0x67afd4),
             BuildTool.Sewage => Tint(0xad94bf),
+            BuildTool.Park => Tint(0x739c61),
             _ => residential
         };
 
         void DrawLot(BuildingLot lot)
         {
             if (lot.Use == BuildTool.Residential) DrawHouse(lot);
+            else if (lot.Use == BuildTool.Park) DrawPark(lot);
             else if (CityServices.IsFacility(lot.Use)) UtilityDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
             else WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
+        }
+
+        void DrawPark(BuildingLot lot)
+        {
+            Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .07f, Tint(lot.Completed ? 0x83aa67 : 0xb29f7d));
+            if (!lot.Completed) return;
+            buildings.Strip(lot.Point(0, -lot.HalfDepth, .08f), lot.Point(0, lot.HalfDepth, .08f), .38f, Tint(0xe2d5af));
+            WorkplaceDrawing.Box(buildings, lot, -.38f, .38f, -.65f, -.42f, .12f, .31f, Tint(0x896347));
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Vector3 foot = lot.Point(i * lot.HalfWidth * .52f, i * lot.HalfDepth * .48f);
+                float radius = Mathf.Min(lot.HalfWidth * .42f, .75f);
+                Vector3 trunk = foot + Vector3.up * .85f;
+                Vector3 top = trunk + Vector3.up * (radius + .42f);
+                for (int j = 0; j < 8; j++)
+                {
+                    Vector3 a = Quaternion.Euler(0, 45 * j, 0) * Vector3.right;
+                    Vector3 b = Quaternion.Euler(0, 45 * (j + 1), 0) * Vector3.right;
+                    buildings.Quad(foot + a * .09f, foot + b * .09f, trunk + b * .09f, trunk + a * .09f, Tint(0x775f49));
+                    buildings.Triangle(trunk + a * radius, trunk + b * radius, top, Tint(j < 4 ? 0x528055 : 0x629263));
+                }
+            }
         }
 
         void DrawHouse(BuildingLot lot)

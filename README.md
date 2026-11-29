@@ -2,7 +2,7 @@
 
 A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Each lot has its own construction charge and undo step. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
 
-Zoning extends up to four cells deep on each side of a street. Interior lots share narrow access paths to the curb, where they receive utilities and attract traffic. Hover over an empty lot to see its path. Cells fit around corners, road widths, and existing buildings. Expressways carry through traffic and offer no zoning. Open **Utilities** on the build bar to choose a facility, line, or trench, or use the **5–9** shortcuts.
+Zoning extends up to four cells deep on each side of a street. Interior lots share narrow access paths to the curb, where they receive utilities and attract traffic. Hover over an empty lot to see its path. Cells fit around corners, road widths, and existing buildings. Expressways carry through traffic and offer no zoning. Open **City services** on the build bar for utilities, pocket parks, and property values.
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
@@ -14,9 +14,19 @@ Press **Space** or click **Play / Pause** beside the city name to toggle the clo
 
 Start with $50,000 and a funded interstate access road. Each roadside lot costs $300 to develop for housing, $600 for a shop, or $900 for a factory. A power plant costs $8,000, water works $4,000, and sewage treatment $5,000. Roads cost $10–$160 per metre depending on type. Power lines cost $12 per metre and pipe trenches cost $20 per metre. The toolbar shows the exact price when you aim the second endpoint. Undo refunds the original construction charge.
 
-Open **Budget (B)** to set residential, commercial and industrial taxes from 0% to 20%. The starting rate is 10% in each sector. At that rate, a finished, fully serviced home earns the city $120 per month, a shop $250 and a factory $400. Higher rates slow construction on newly designated lots in that sector. Each city-built road, utility span and facility costs 1% of its construction price per month, rounded up to the next dollar. The starter road is funded separately.
+Open **Budget (B)** to set residential, commercial and industrial taxes from 0% to 20%. The starting rate is 10% in each sector. At that rate and base value, a finished, fully serviced home earns the city $120 per month, a shop $250 and a factory $400. Higher rates slow construction on newly designated lots in that sector. Each city-built road, utility span and facility costs 1% of its construction price per month, rounded up to the next dollar. The starter road is funded separately.
 
 One budget month lasts 30 seconds of simulation time. Taxes and upkeep accrue for the portion of the month each rate or asset is active. The month-end settlement credits the difference to the treasury. A deficit can take the treasury below zero. Construction requires enough cash to cover the whole purchase.
+
+### Municipal loans
+
+Open **B → Loans** to borrow $5,000. A new city has a $5,000 credit limit. Every five completed homes, shops or factories raise the limit by another $5,000. Each loan repays $500 at each of the next ten month-end settlements, including the first settlement after borrowing. Interest accrues at 1% of the outstanding principal per simulation month. The first full month costs $550 per loan, and the last costs $505. The projected net in the Taxes tab includes debt payments. You can pay the oldest loan off early. Interest already accrued settles at month-end.
+
+### Parks and property values
+
+Press **P** and click an empty zoning cell to build a pocket park for $1,000 plus $10 monthly upkeep. The dashed circle previews its 24-metre reach. An open park boosts nearby home and shop assessments by up to 30%, and industrial assessments by up to 10%. A completed factory within 20 metres lowers nearby residential assessments by up to 30% and commercial assessments by up to 15%. Each effect tapers with distance to the nearest source of that type. Each missing utility reduces assessed value by another 8%.
+
+Press **V** and hover over a completed property to see its base assessment, local modifiers, and final value. Green borders indicate above-base value, gold indicates base value, and rust indicates below-base value. The budget applies the sector tax rate to the total assessed value of its fully serviced properties.
 
 ## Roads
 

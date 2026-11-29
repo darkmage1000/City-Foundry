@@ -16,6 +16,7 @@ namespace CityFoundry
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
         public Supply Supply { get; set; }
+        public PropertyValue Value { get; set; }
         public bool Completed { get; private set; }
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
@@ -101,7 +102,7 @@ namespace CityFoundry
         public readonly UtilityLinks Links = new();
         public readonly CityServices Utilities = new();
         int completedCount;
-        readonly int[] completed = new int[(int)BuildTool.Sewage + 1];
+        readonly int[] completed = new int[(int)BuildTool.Park + 1];
         public int Count(BuildTool use) => completed[(int)use];
 
         public const float CellSize = 4f;

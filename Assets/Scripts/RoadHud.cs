@@ -5,7 +5,8 @@ namespace CityFoundry
 {
     internal sealed class RoadHud
     {
-        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities }
+        public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values }
+        bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
@@ -18,10 +19,10 @@ namespace CityFoundry
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
         static Rect Treasury => new(20, 85, 282, 67);
-        static Rect BudgetPanel => new(20, 156, 282, 234);
+        static Rect BudgetPanel => new(20, 156, 282, 264);
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
         static Rect Palette => new(Tray.x, Tray.y - 117, Tray.width, 113);
-        static Rect UtilityPalette => new(Tray.x, Tray.y - 43, Tray.width, 40);
+        static Rect UtilityPalette => new(Tray.x, Tray.y - 79, Tray.width, 76);
         static Rect Hint => new((W - 640) / 2, H - 36, 640, 18);
 
         public bool Covers(Vector3 screenPoint)
@@ -132,6 +133,14 @@ namespace CityFoundry
 
             r = BudgetPanel;
             Box(r, Paper);
+            if (ToolButton(new Rect(r.x+8, r.y+5, 131, 24), "Taxes", !loanTab)) loanTab = false;
+            if (ToolButton(new Rect(r.x+143, r.y+5, 131, 24), "Loans", loanTab)) loanTab = true;
+            r.y += 32;
+            if (loanTab)
+            {
+                DrawLoans(r, budget);
+                return;
+            }
             GUI.Label(new Rect(r.x + 12, r.y + 6, 90, 19), "TAX RATES", darkSmall);
             GUI.Label(new Rect(r.x + 193, r.y + 6, 85, 19), "TAX / MONTH", darkSmall);
             string[] names = { "Homes", "Shops", "Factories" };
@@ -147,11 +156,36 @@ namespace CityFoundry
             }
             Box(new Rect(r.x + 12, r.y + 117, r.width - 24, 1), Tint(0xc9ccb9));
             GUI.Label(new Rect(r.x + 12, r.y + 122, 260, 20), $"Monthly upkeep    {CityBudget.Money(budget.Upkeep)}", darkText);
-            GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Projected net    {CityBudget.Money(budget.MonthlyTax - budget.Upkeep)} / month", darkText);
+            GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Net after debt    {CityBudget.Money(budget.ProjectedNet)} / month", darkText);
             GUI.Label(new Rect(r.x + 12, r.y + 169, 264, 18),
                 $"{(clock.Paused ? "Paused" : "Next settlement")} · {budget.SecondsLeft}s left   ·   Last net {CityBudget.Money(budget.LastNet)}", darkSmall);
             GUI.Label(new Rect(r.x + 12, r.y + 190, 264, 18), "Only completed, fully serviced lots pay tax.", darkSmall);
             GUI.Label(new Rect(r.x + 12, r.y + 207, 264, 18), "Higher rates slow new development.", darkSmall);
+        }
+
+        void DrawLoans(Rect r, CityBudget budget)
+        {
+            float x = r.x + 12;
+            void Label(int y, string text) => GUI.Label(new Rect(x, r.y + y, 264, 20), text, darkText);
+            Label(2, $"City size     {budget.CitySize} completed lots");
+            Label(24, $"Debt     {CityBudget.Money(budget.Debt)}  /  {CityBudget.Money(budget.LoanLimit)} limit");
+            Label(46, $"Monthly principal    {CityBudget.Money(budget.MonthlyPrincipal)}");
+            Label(68, $"Monthly interest     {CityBudget.Money(budget.MonthlyInterest)}");
+            GUI.Label(new Rect(x, r.y + 94, 260, 19), "$5,000 more credit per 5 homes, shops or factories.", darkSmall);
+            GUI.Label(new Rect(x, r.y + 112, 260, 19), "Each loan costs $500 principal per settlement", darkSmall);
+            GUI.Label(new Rect(x, r.y + 128, 260, 19), "plus 1% monthly interest on the unpaid balance.", darkSmall);
+            Rect borrow = new(x, r.y + 152, 258, 30);
+            if (budget.CanBorrow)
+            {
+                if (ToolButton(borrow, "Borrow $5,000", false)) budget.Borrow();
+            }
+            else GUI.Label(borrow, "Credit limit reached", darkText);
+            Rect pay = new(x, r.y + 187, 258, 30);
+            if (budget.Payoff > 0 && budget.Cash >= budget.Payoff)
+            {
+                if (ToolButton(pay, $"Pay off oldest   {CityBudget.Money(budget.Payoff)}", false)) budget.PayOffOldest();
+            }
+            else if (budget.Payoff > 0) GUI.Label(pay, $"Early payoff needs {CityBudget.Money(budget.Payoff)}", darkText);
         }
 
         public void ToggleBudget()
@@ -212,10 +246,11 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business", tool == BuildTool.Commercial)) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
-            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool);
+            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
                 BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
-                BuildTool.Line => "Power line", BuildTool.Trench => "Pipe trench", _ => "Utilities"
+                BuildTool.Line => "Power line", BuildTool.Trench => "Pipe trench", BuildTool.Park => "Pocket park",
+                BuildTool.Values => "Property values", _ => "City services"
             };
             if (ToolButton(new Rect(r.x+423, r.y+6, 132, 29), utilitiesLabel + "  ▾", utility || UtilityMenu))
                 action = Action.Utilities;
@@ -223,6 +258,8 @@ namespace CityFoundry
             {
                 Rect menu = UtilityPalette;
                 Box(menu, Ink);
+                if (ToolButton(new Rect(menu.x+6, menu.y+40, 160, 30), "P   Pocket park", tool==BuildTool.Park)) action=Action.Park;
+                if (ToolButton(new Rect(menu.x+170, menu.y+40, 160, 30), "V   Property values", tool==BuildTool.Values)) action=Action.Values;
                 if (ToolButton(new Rect(menu.x+6, menu.y+5, 120, 30), "5  Power plant", tool==BuildTool.Power)) action=Action.Power;
                 if (ToolButton(new Rect(menu.x+129, menu.y+5, 122, 30), "6  Water works", tool==BuildTool.Water)) action=Action.Water;
                 if (ToolButton(new Rect(menu.x+254, menu.y+5, 140, 30), "7  Treatment", tool==BuildTool.Sewage)) action=Action.Sewage;
@@ -260,6 +297,8 @@ namespace CityFoundry
             if (tool == BuildTool.Road) hint = "1 / R   Road menu    ·    [ / ]   Change road    ·    WASD   Pan    ·    Wheel   Zoom    ·    Esc   Cancel";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
             if (tool == BuildTool.Line) hint = "Overhead lines carry electricity    ·    Gold dots mark facility sockets";
+            if (tool == BuildTool.Park) hint = "Park benefits taper with distance   ·   Nearest open park sets the bonus   ·   $10 monthly upkeep";
+            if (tool == BuildTool.Values) hint = "Value versus base    ·    Green: above    ·    Gold: at base    ·    Rust: below";
             GUI.Label(r, hint, footer);
             GUI.matrix = old;
             return action;

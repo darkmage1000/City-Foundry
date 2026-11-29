@@ -28,7 +28,7 @@ namespace CityFoundry
             var lots = new List<BuildingLot>();
             foreach (var sector in CityBudget.Sectors)
             {
-                var lot = new BuildingLot(Vector3.zero, Vector3.right, Vector3.forward, 3);
+                var lot = new BuildingLot(Vector3.right * lots.Count * 36, Vector3.right, Vector3.forward, 3);
                 Check(budget.Purchase(sector, CityBudget.UnitPrice(sector), () => {
                     lot.Mark(sector, 0);
                     lots.Add(lot);

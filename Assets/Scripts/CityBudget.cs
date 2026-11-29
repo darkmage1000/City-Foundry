@@ -17,13 +17,23 @@ namespace CityFoundry
 
         readonly Stack<(BuildTool tool, int cost, int upkeep)> purchases = new();
         readonly int[] rates = { 10, 10, 10 };
-        readonly int[] taxable = new int[3];
-        readonly int[] assessment = { 1200, 2500, 4000 };
+        readonly long[] taxBase = new long[3];
+        readonly List<Vector3> parks = new(), factories = new();
+        readonly List<int> loanBalances = new();
+        public const int LoanAmount = 5000, Installment = 500, InterestPercent = 1;
+        public int CitySize { get; private set; }
+        public int LoanLimit => LoanAmount * (1 + CitySize / 5);
+        public int Debt { get; private set; }
+        public bool CanBorrow => Debt + LoanAmount <= LoanLimit;
+        public int Payoff => loanBalances.Count == 0 ? 0 : loanBalances[0];
+        public int MonthlyInterest => Debt * InterestPercent / 100;
+        public int MonthlyPrincipal => loanBalances.Count * Installment;
+        public int ProjectedNet => MonthlyTax - Upkeep - MonthlyInterest - MonthlyPrincipal;
         double elapsed, accrued;
 
         public static readonly BuildTool[] Sectors = { BuildTool.Residential, BuildTool.Commercial, BuildTool.Industrial };
         static int Sector(BuildTool tool) => (int)tool - (int)BuildTool.Residential;
-        static bool IsZone(BuildTool tool) => tool >= BuildTool.Residential && tool <= BuildTool.Industrial;
+        public static bool IsZone(BuildTool tool) => tool >= BuildTool.Residential && tool <= BuildTool.Industrial;
         public static string Money(long amount) => (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N0", CultureInfo.InvariantCulture);
 
         public static int UnitPrice(BuildTool tool, RoadType road = RoadType.Street) => tool switch
@@ -36,7 +46,7 @@ namespace CityFoundry
             },
             BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
-            BuildTool.Line => 12, BuildTool.Trench => 20,
+            BuildTool.Line => 12, BuildTool.Trench => 20, BuildTool.Park => 1000,
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
         };
 
@@ -65,9 +75,42 @@ namespace CityFoundry
 
         public void Assess(IReadOnlyList<BuildingLot> lots)
         {
-            Array.Clear(taxable, 0, taxable.Length);
+            Array.Clear(taxBase, 0, taxBase.Length);
+            CitySize = 0;
+            parks.Clear();
+            factories.Clear();
             foreach (var lot in lots)
-                if (IsZone(lot.Use) && lot.Completed && lot.Supply == Supply.All) taxable[Sector(lot.Use)]++;
+            {
+                if (!lot.Completed) continue;
+                if (lot.Use == BuildTool.Park) parks.Add(lot.Center);
+                if (lot.Use == BuildTool.Industrial) factories.Add(lot.Center);
+            }
+            foreach (var lot in lots)
+            {
+                if (!lot.Completed || !IsZone(lot.Use)) continue;
+                CitySize++;
+                lot.Value = PropertyValue.Calculate(lot, parks, factories);
+                if (lot.Supply == Supply.All) taxBase[Sector(lot.Use)] += lot.Value.Assessed;
+            }
+        }
+
+        public bool Borrow()
+        {
+            if (!CanBorrow) return false;
+            loanBalances.Add(LoanAmount);
+            Cash += LoanAmount;
+            Debt += LoanAmount;
+            return true;
+        }
+
+        public bool PayOffOldest()
+        {
+            int balance = Payoff;
+            if (balance == 0 || Cash < balance) return false;
+            Cash -= balance;
+            Debt -= balance;
+            loanBalances.RemoveAt(0);
+            return true;
         }
 
         public int Rate(BuildTool tool) => rates[Sector(tool)];
@@ -77,7 +120,7 @@ namespace CityFoundry
         public int Revenue(BuildTool tool)
         {
             int i = Sector(tool);
-            return taxable[i] * assessment[i] * rates[i] / 100;
+            return (int)((taxBase[i] * rates[i] + 50) / 100);
         }
         public int MonthlyTax => Revenue(BuildTool.Residential) + Revenue(BuildTool.Commercial) + Revenue(BuildTool.Industrial);
 
@@ -87,13 +130,21 @@ namespace CityFoundry
             while (seconds > 0)
             {
                 double step = Math.Min(seconds, MonthSeconds - elapsed);
-                accrued += (MonthlyTax - Upkeep) * step / MonthSeconds;
+                accrued += (MonthlyTax - Upkeep - MonthlyInterest) * step / MonthSeconds;
                 elapsed += step;
                 seconds -= step;
                 if (elapsed < MonthSeconds) break;
                 LastNet = (long)Math.Round(accrued, MidpointRounding.AwayFromZero);
-                Cash += LastNet;
                 accrued -= LastNet;
+                int principal = MonthlyPrincipal;
+                for (int i = loanBalances.Count - 1; i >= 0; i--)
+                {
+                    loanBalances[i] -= Installment;
+                    if (loanBalances[i] == 0) loanBalances.RemoveAt(i);
+                }
+                Debt -= principal;
+                LastNet -= principal;
+                Cash += LastNet;
                 elapsed = 0;
                 Month++;
             }
