@@ -68,6 +68,7 @@ namespace CityFoundry
             if (a == b || Align(a,b) != b || !RoadNetwork.IsBuildable(a) || !RoadNetwork.IsBuildable(b)) return false;
             var span = new Road(a, b);
             var footprint = Corridor(span);
+            if (!roads.Land.CoversSpan(RoadNetwork.World(a),RoadNetwork.World(b)) || !roads.Land.AllowsFootprint(footprint)) return false;
             if (!Waterfront.DryStrip(RoadNetwork.World(a),RoadNetwork.World(b),footprint.HalfDepth)) return false;
             foreach (var lot in lots) if (footprint.Conflicts(lot)) return false;
             foreach (var road in roads.Segments) if (RoadConflict(span, road)) return false;
@@ -92,7 +93,7 @@ namespace CityFoundry
         {
             if (!graph.ContainsKey(cell) || stations.Contains(cell)) return false;
             var site = Platform(cell);
-            if (!site.InsideSurvey()) return false;
+            if (!site.InsideSurvey() || !roads.Land.AllowsFootprint(site)) return false;
             foreach (var road in roads.Segments) if (site.Blocks(road)) return false;
             foreach (var lot in lots) if (site.Conflicts(lot)) return false;
             return true;

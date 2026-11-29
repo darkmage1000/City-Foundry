@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand }
         enum BudgetPage { Taxes, Loans, Trade }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
@@ -44,7 +44,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return DemandOpen || DemandCard.Contains(pos) || (noticeVisible && NoticeCard.Contains(pos)) || ((businessOpen || industryOpen) && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return LandOpen || LandButton.Contains(pos) || DemandOpen || DemandCard.Contains(pos) || (noticeVisible && NoticeCard.Contains(pos)) || ((businessOpen || industryOpen) && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -372,11 +372,17 @@ namespace CityFoundry
             return a;
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety, CityEducation education, CitySanitation sanitation, Residents residents, CityDemand demand)
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, RoadNetwork roads, LotZoning zoning, CitySafety safety, CityEducation education, CitySanitation sanitation, Residents residents, CityDemand demand)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+            if (LandOpen)
+            {
+                var choice = DrawLand(roads.Land, budget);
+                GUI.matrix = old;
+                return choice;
+            }
             if (DemandOpen)
             {
                 var demandAction=DrawDemand(demand);
@@ -399,7 +405,7 @@ namespace CityFoundry
             r = Counter;
             Box(r, Paper);
             GUI.Label(new Rect(r.x + 14, r.y + 6, 112, 16), "ROAD LENGTH", darkSmall);
-            GUI.Label(new Rect(r.x + 13, r.y + 20, 112, 32), $"{length:0} m", darkNumber);
+            GUI.Label(new Rect(r.x + 13, r.y + 20, 112, 32), $"{roads.TotalLength:0} m", darkNumber);
             void CountAt(float x, string label, BuildTool use)
             {
                 Box(new Rect(x - 12, r.y + 10, 1, 39), Tint(0xd2d8ca));
@@ -563,6 +569,7 @@ namespace CityFoundry
             if (tool == BuildTool.Pollution) hint = "Gold  1–24 low    ·    Orange  25–59 moderate    ·    Red  60–100 high    ·    K   Return to industry";
             GUI.Label(r, hint, footer);
             DemandButton(demand);
+            if (ToolButton(LandButton, $"U   Land   {roads.Land.OwnedCount}/{CityLand.Count}", false)) action = Action.Land;
             GUI.matrix = old;
             return action;
         }

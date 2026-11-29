@@ -26,7 +26,7 @@ namespace CityFoundry
         public Vector3? Snap(BuildTool tool, Vector3 world, RoadNetwork roads, LotZoning zoning)
         {
             world.y = 0;
-            if (!RoadNetwork.IsBuildable(RoadNetwork.Snap(world))) return null;
+            if (!roads.Land.Owns(world) || !RoadNetwork.IsBuildable(RoadNetwork.Snap(world))) return null;
             foreach (var lot in zoning.Marked)
                 if (CityServices.IsFacility(lot.Use) && lot.Contains(world, .5f)) return lot.Socket;
             Vector3 result = RoadNetwork.World(RoadNetwork.Snap(world));
@@ -48,9 +48,9 @@ namespace CityFoundry
             return result;
         }
 
-        public bool CanPlace(BuildTool tool, Vector3 a, Vector3 b)
+        public bool CanPlace(BuildTool tool, Vector3 a, Vector3 b, CityLand land)
         {
-            if (!IsLink(tool) || !RoadNetwork.IsBuildable(RoadNetwork.Snap(a)) || !RoadNetwork.IsBuildable(RoadNetwork.Snap(b)) ||
+            if (!land.CoversSpan(a,b) || !IsLink(tool) || !RoadNetwork.IsBuildable(RoadNetwork.Snap(a)) || !RoadNetwork.IsBuildable(RoadNetwork.Snap(b)) ||
                 (a-b).sqrMagnitude < 1) return false;
             foreach (var span in Spans(tool))
             {
@@ -63,9 +63,9 @@ namespace CityFoundry
             return true;
         }
 
-        public bool Place(BuildTool tool, Vector3 a, Vector3 b)
+        public bool Place(BuildTool tool, Vector3 a, Vector3 b, CityLand land)
         {
-            if (!CanPlace(tool,a,b)) return false;
+            if (!CanPlace(tool,a,b,land)) return false;
             (tool == BuildTool.Line ? lines : trenches).Add(new UtilitySpan(a,b));
             return true;
         }

@@ -43,12 +43,12 @@ namespace CityFoundry
             var links=zoning.Links;
             void Link(BuildTool kind,Vector3 a,Vector3 b)
             {
-                Check(links.Place(kind,a,b),"place utility span");
+                Check(links.Place(kind,a,b,roads.Land),"place utility span");
                 graph.Rebuild(roads,zoning);
             }
             Link(BuildTool.Line,plant.Socket,street);
             Check(home.Supply==Supply.Power,"power-only connection");
-            Check(!links.Place(BuildTool.Line,street,plant.Socket),"reverse duplicate");
+            Check(!links.Place(BuildTool.Line,street,plant.Socket,roads.Land),"reverse duplicate");
             var tap=(street+plant.Socket)*.5f;
             Link(BuildTool.Line,well.Socket,tap);
             Link(BuildTool.Line,treatment.Socket,tap);
@@ -62,7 +62,7 @@ namespace CityFoundry
             Check(home.Supply==(Supply.Power|Supply.Water),"undo sewage trench retains other services");
             links.Undo(BuildTool.Line); links.Undo(BuildTool.Line); graph.Rebuild(roads,zoning);
             Check(home.Supply==Supply.Power && zoning.Utilities.Water.Capacity==0,"unpowered water works stop supplying");
-            Check(!links.Place(BuildTool.Line,tap,tap),"zero-length span");
+            Check(!links.Place(BuildTool.Line,tap,tap,roads.Land),"zero-length span");
             Check(zoning.FieldSite(new(-8,7),roads)==null && zoning.FieldSite(new(-9,0),roads)==null,"field placement collisions");
             // Cross a live line in its interior without tapping it.
             var isolated = OnBank(13,BuildTool.Water);

@@ -65,7 +65,7 @@ namespace CityFoundry
         public bool Purchase(BuildTool tool, int price, Func<bool> place)
         {
             if (price <= 0 || price > Cash || !place()) return false;
-            int upkeep = IsZone(tool) ? 0 : (price + 99) / 100;
+            int upkeep = tool == BuildTool.Land || IsZone(tool) ? 0 : (price + 99) / 100;
             Cash -= price;
             Upkeep += upkeep;
             purchases.Push((tool, price, upkeep));

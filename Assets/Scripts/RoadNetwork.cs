@@ -24,7 +24,8 @@ namespace CityFoundry
     internal sealed class RoadNetwork
     {
         public const float Spacing = 4f;
-        public const int MinX = -24, MaxX = 22, MinZ = -17, MaxZ = 17;
+        public const int MinX = -24, MaxX = 22, MinZ = -3 * CityLand.Band, MaxZ = 3 * CityLand.Band;
+        public readonly CityLand Land = new();
         readonly List<Road> segments = new();
         public IReadOnlyList<Road> Segments => segments;
         public float TotalLength { get; private set; }
@@ -42,6 +43,12 @@ namespace CityFoundry
         {
             if (start == end || !IsBuildable(start) || !IsBuildable(end) ||
                 !Waterfront.DryRoad(World(start),World(end),RoadProfile.For(type).Radius)) return false;
+            Vector3 aWorld = World(start), bWorld = World(end);
+            float radius = RoadProfile.For(type).Radius;
+            Vector3 along = (bWorld-aWorld).normalized;
+            var strip = new BuildingLot((aWorld+bWorld)/2, along, Vector3.Cross(Vector3.up,along),
+                Vector3.Distance(aWorld,bWorld)/2, halfDepth: radius);
+            if (!Land.CoversSpan(aWorld,bWorld) || !Land.AllowsFootprint(strip)) return false;
             foreach (Road road in segments)
             {
                 // Collinear segments may share a tip, but cannot occupy the same pavement.

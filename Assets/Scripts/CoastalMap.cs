@@ -15,7 +15,7 @@ namespace CityFoundry
         }
 
         readonly MapMesh land;
-        readonly MapMesh woodland;
+        readonly MapMesh woodland, survey;
         readonly List<Tree> trees = new();
         readonly System.Random random = new(1870);
         const int Extent = 450;
@@ -25,6 +25,7 @@ namespace CityFoundry
         public CoastalMap(Transform parent, Material material, RoadNetwork roads, LotZoning zoning)
         {
             land = new MapMesh(parent, "Coast and survey grid", material);
+            survey = new MapMesh(parent, "Owned survey grid", material);
             woodland = new MapMesh(parent, "Woodland", material);
             Color grass = Tint(0xb1c79d);
             for (int z = -Extent; z < Extent; z += 2)
@@ -54,7 +55,7 @@ namespace CityFoundry
                 land.Strip(p, p + new Vector3(.4f, 0, .2f), .13f, Tint(0x9dbb91));
                 if (i % 3 == 0) land.Strip(p + Vector3.right * .6f, p + new Vector3(.95f, 0, .12f), .1f, Tint(0xa1bd92));
             }
-            DrawGrid();
+            UpdateSurvey(roads.Land);
             land.Apply();
             Grove(-70, 23, 24, 18, 130);
             Grove(-43, -49, 25, 12, 115);
@@ -75,18 +76,26 @@ namespace CityFoundry
                 new(nextRight, 0, z + 2), new(right, 0, z), color);
         }
 
-        void DrawGrid()
+        public void UpdateSurvey(CityLand holdings)
+        {
+            survey.Clear();
+            for (int i = 0; i < CityLand.Count; i++)
+                if (holdings[i].Owned) DrawGrid(holdings[i].Grid);
+            survey.Apply();
+        }
+
+        void DrawGrid(RectInt grid)
         {
             const float s = RoadNetwork.Spacing;
-            for (int x = RoadNetwork.MinX; x <= RoadNetwork.MaxX; x++)
+            for (int x = grid.xMin; x <= grid.xMax; x++)
             {
                 float worldX = x*s;
                 if (worldX < 64)
                 {
-                    GridLine(new(worldX,.025f,RoadNetwork.MinZ*s),new(worldX,.025f,RoadNetwork.MaxZ*s),x);
+                    GridLine(new(worldX,.025f,grid.yMin*s),new(worldX,.025f,grid.yMax*s),x);
                     continue;
                 }
-                for (float z = RoadNetwork.MinZ*s; z < RoadNetwork.MaxZ*s; z += 2)
+                for (float z = grid.yMin*s; z < grid.yMax*s; z += 2)
                 {
                     float a = Waterfront.BankX(z) - worldX, b = Waterfront.BankX(z+2) - worldX;
                     if (a < 0 && b < 0) continue;
@@ -96,14 +105,17 @@ namespace CityFoundry
                     GridLine(new(worldX,.025f,from),new(worldX,.025f,to),x);
                 }
             }
-            for (int z = RoadNetwork.MinZ; z <= RoadNetwork.MaxZ; z++)
-                GridLine(new(RoadNetwork.MinX * s, .025f, z * s), new(Waterfront.BankX(z*s), .025f, z * s), z);
+            for (int z = grid.yMin; z <= grid.yMax; z++)
+            {
+                float end = Mathf.Min(grid.xMax*s, Waterfront.BankX(z*s));
+                if (end > grid.xMin*s) GridLine(new(grid.xMin*s, .025f, z*s), new(end, .025f, z*s), z);
+            }
         }
 
         void GridLine(Vector3 start, Vector3 end, int index)
         {
             bool major = index % 4 == 0;
-            land.Strip(start, end, major ? .085f : .055f, Tint(major ? 0x97b391 : 0xa2bc96));
+            survey.Strip(start, end, major ? .085f : .055f, Tint(major ? 0x97b391 : 0xa2bc96));
         }
 
         void Grove(float cx, float cz, float rx, float rz, int count)
@@ -177,6 +189,6 @@ namespace CityFoundry
             }
         }
 
-        public void Dispose() { land.Dispose(); woodland.Dispose(); }
+        public void Dispose() { land.Dispose(); woodland.Dispose(); survey.Dispose(); }
     }
 }

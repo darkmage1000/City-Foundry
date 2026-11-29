@@ -215,6 +215,7 @@ namespace CityFoundry
 
         bool Fits(BuildingLot lot, RoadNetwork roads, int frontage, bool checkAvailable = true, bool coastal = false)
         {
+            if (!roads.Land.AllowsFootprint(lot) || (lot.Path != null && !roads.Land.AllowsFootprint(lot.Path))) return false;
             if ((!coastal && !lot.InsideSurvey()) || (lot.Path != null && !lot.Path.InsideSurvey()) || Rail.Blocks(lot)) return false;
             for (int r = 0; r < roads.Segments.Count; r++)
                 if (r != frontage && lot.BlocksAccessOrSite(roads.Segments[r])) return false;
@@ -263,7 +264,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
-            if (use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
+            if (use == BuildTool.Land || use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
             if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);

@@ -160,6 +160,12 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 
 Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for its building. The map resets when the play session ends.
 
+## Land expansion
+
+Press **U** or select **Land** next to the treasury. The original district includes the interstate and the eastern shoreline. Twelve additional parcels extend north and south along the coast. Select a parcel to see its dimensions, ownership, and current price. Use **Locate on map** to visit it or **Buy parcel** to extend the city boundary. The survey grid appears on land you own.
+
+Each new parcel must share an edge with city land. Prices start at $5,000 and rise by $1,000 for each parcel already purchased. Shore parcels cost an additional $500. Land has no monthly upkeep. The purchase works while paused. New roads, rail, utilities, buildings, and access paths must stay on owned land. Undo later construction first, then use **Z** to return the most recent parcel for its purchase price. Owning all 13 parcels triples the original surveyed area. Ownership follows the lifetime of the current sandbox session.
+
 ## Industrial pollution
 
 Press **K** or choose **Industrial → Pollution** to inspect current exposure. Hover over land or a lot to compare current pollution with the forecast when all zoned industry reaches full production. Gold marks low exposure, orange moderate, and red high. Homes in polluted areas face a higher chance of illness.

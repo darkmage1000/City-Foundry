@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -84,8 +84,10 @@ namespace CityFoundry
                 hover = null;
                 linkHover = null;
             }
-            if (Input.GetKeyDown(KeyCode.N)) hud.ToggleDemand(demand);
-            if (!hud.DemandOpen) HandleToolInput();
+            bool atlasKey = Input.GetKeyDown(KeyCode.U) && !hud.DemandOpen;
+            if (atlasKey) ToggleLand();
+            if (!hud.LandOpen && !atlasKey && Input.GetKeyDown(KeyCode.N)) hud.ToggleDemand(demand);
+            if (!hud.DemandOpen && !hud.LandOpen && !atlasKey) HandleToolInput();
             if (cityDelta > 0 && zoning.Grow((float)clock.Elapsed))
             {
                 RefreshNetwork();
@@ -109,6 +111,11 @@ namespace CityFoundry
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
             demand.Sample(clock.Elapsed);
+            if (hud.LandOpen || atlasKey)
+            {
+                if (hud.LandOpen && (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))) ToggleLand();
+                return;
+            }
             if (hud.DemandOpen)
             {
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) hud.ToggleDemand(demand);
@@ -195,7 +202,7 @@ namespace CityFoundry
             Vector2Int? point = world.HasValue ? RoadNetwork.Snap(world.Value) : null;
             if (point == hover && !click) return;
             hover = point;
-            bool onGrid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
+            bool onGrid = point.HasValue && RoadNetwork.IsBuildable(point.Value) && roads.Land.Owns(RoadNetwork.World(point.Value));
             blockedByLot = anchor.HasValue && onGrid && (zoning.BlocksRoad(new Road(anchor.Value, point.Value, roadType)) || zoning.Rail.BlocksRoad(new Road(anchor.Value, point.Value, roadType)));
             valid = onGrid && (!anchor.HasValue || (roads.CanPlace(anchor.Value, point.Value, roadType) && !blockedByLot));
             if (click && valid)
@@ -225,7 +232,7 @@ namespace CityFoundry
             hover = point;
             var rail = zoning.Rail;
             bool station = tool == BuildTool.RailStation;
-            valid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
+            valid = point.HasValue && RoadNetwork.IsBuildable(point.Value) && roads.Land.Owns(RoadNetwork.World(point.Value));
             if (valid && station) valid = rail.CanStation(point.Value, roads, zoning.Marked);
             if (valid && anchor.HasValue) valid = rail.CanTrack(anchor.Value, point.Value, roads, zoning.Marked);
             if (click && valid && !station && !anchor.HasValue)
@@ -257,12 +264,12 @@ namespace CityFoundry
             Vector3? point = world.HasValue ? zoning.Links.Snap(tool,world.Value,roads,zoning) : null;
             if (linkHover == point && !click) return;
             linkHover = point;
-            valid = point.HasValue && (!linkStart.HasValue || zoning.Links.CanPlace(tool,linkStart.Value,point.Value));
+            valid = point.HasValue && (!linkStart.HasValue || zoning.Links.CanPlace(tool,linkStart.Value,point.Value,roads.Land));
             if (click && valid)
             {
                 if (!linkStart.HasValue) linkStart = point;
                 else if (budget.Purchase(tool, LinkCost(linkStart.Value, point.Value),
-                    () => zoning.Links.Place(tool, linkStart.Value, point.Value)))
+                    () => zoning.Links.Place(tool, linkStart.Value, point.Value, roads.Land)))
                 {
                     linkStart = null;
                     RefreshNetwork();
@@ -372,6 +379,21 @@ namespace CityFoundry
             zoneDrawing.ShowFrontage(zoning, tool);
         }
 
+        void ToggleLand()
+        {
+            ClearPreview();
+            hud.LandOpen = !hud.LandOpen;
+            hud.RoadMenu = hud.UtilityMenu = hud.ProjectMenu = hud.RailMenu = false;
+        }
+
+        void RefreshLand()
+        {
+            ClearPreview();
+            zoning.Survey(roads);
+            zoneDrawing.ShowFrontage(zoning,tool);
+            map.UpdateSurvey(roads.Land);
+        }
+
         void TogglePeople() => SetTool(tool==BuildTool.People ? BuildTool.Road : BuildTool.People);
 
         void ToggleSanitation() => SetTool(CitySanitation.IsView(tool) ? BuildTool.Road : BuildTool.Sanitation);
@@ -415,6 +437,12 @@ namespace CityFoundry
 
         void RemoveLast(BuildTool last)
         {
+            if (last == BuildTool.Land)
+            {
+                roads.Land.UndoLast();
+                RefreshLand();
+                return;
+            }
             if (CityRail.IsTool(last))
             {
                 zoning.Rail.Undo(last);
@@ -486,6 +514,9 @@ namespace CityFoundry
             }
             if (CityTrade.IsIndustry(tool) && hoverLot != null && !hoverLot.Zoned)
                 return $"{CityTrade.SiteName(tool)} · {CityPollution.Profile(tool).Radius} m reach · Homes in range  {zoneDrawing.HomesInRange}";
+            if (tool != BuildTool.Road && inspectionPoint.HasValue && !roads.Land.Owns(inspectionPoint.Value) &&
+                RoadNetwork.IsBuildable(RoadNetwork.Snap(inspectionPoint.Value)))
+                return "Outside city land · U opens the parcel map";
             if (tool == BuildTool.People) return "Click a resident, a household car, or a home";
             if (tool == BuildTool.Track) return !anchor.HasValue ? "Track · Click to start a straight run" :
                 valid ? "Click to lay track · Esc cancels" : "Choose a clear run along either grid axis";
@@ -539,21 +570,30 @@ namespace CityFoundry
                 return tool switch { BuildTool.Commercial => "Click or drag across cells to zone shops", BuildTool.Industrial => "Click or drag across cells to zone factories", _ => "Click or drag across cells to zone homes" };
             }
             if (hover.HasValue && !RoadNetwork.IsBuildable(hover.Value)) return "Choose a point inside the survey grid";
+            if (hover.HasValue && !roads.Land.Owns(RoadNetwork.World(hover.Value))) return "Unowned parcel · Press U to view land for sale";
             var profile = RoadProfile.For(roadType);
             if (!anchor.HasValue) return profile.OneWay ? "One-way street   ·   Click the start, then the direction of travel" :
                 $"{profile.Name}   ·   Click a grid point to start   ·   {(profile.Frontage ? "Roadside zoning" : "Through traffic only")}";
             if (blockedByLot) return "This route conflicts with a lot, access path, or railway";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
-            if (!valid) return "Keep the road on dry land and clear of existing pavement";
+            if (!valid) return "Keep the road on owned, dry land and clear of pavement";
             return $"{profile.Name}   ·   {new Road(anchor.Value, hover.Value).Length:0} m";
         }
 
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education, sanitation, residents, demand);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads, zoning, safety, education, sanitation, residents, demand);
             switch (action)
             {
+                case RoadHud.Action.Land: ToggleLand(); break;
+                case RoadHud.Action.BuyLand:
+                    if (roads.Land.Buy(hud.SelectedParcel,budget)) RefreshLand();
+                    break;
+                case RoadHud.Action.ViewLand:
+                    ToggleLand();
+                    mapCamera.FocusAt(roads.Land[hud.SelectedParcel].Area.Center);
+                    break;
                 case RoadHud.Action.DemandBuild: ClearPreview(); SetTool(hud.DemandTool); break;
                 case RoadHud.Action.People: TogglePeople(); break;
                 case RoadHud.Action.NextResident:
