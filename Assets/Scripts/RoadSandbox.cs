@@ -11,6 +11,7 @@ namespace CityFoundry
         readonly RoadNetwork roads = new();
         readonly LotZoning zoning = new();
         readonly CityBudget budget = new();
+        readonly CityClock clock = new();
         readonly RoadHud hud = new();
         CoastalMap map;
         RoadDrawing roadDrawing;
@@ -44,8 +45,10 @@ namespace CityFoundry
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.Space)) clock.TogglePause();
+            float cityDelta = clock.Advance(Time.deltaTime);
             long previousCash = budget.Cash;
-            budget.Advance(Time.deltaTime);
+            budget.Advance(cityDelta);
             if (budget.Cash != previousCash)
             {
                 hover = null;
@@ -65,13 +68,13 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) SetTool(BuildTool.Sewage);
             if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) SetTool(BuildTool.Line);
             if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9)) SetTool(BuildTool.Trench);
-            if (zoning.Grow(Time.time))
+            if (cityDelta > 0 && zoning.Grow((float)clock.Elapsed))
             {
                 RefreshNetwork();
                 zoneDrawing.Rebuild(zoning);
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
-            traffic.Step(Time.deltaTime);
+            if (cityDelta > 0) traffic.Step(cityDelta);
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
@@ -199,8 +202,8 @@ namespace CityFoundry
         bool TryBuyLot(BuildingLot lot)
         {
             return budget.Purchase(tool, CityBudget.UnitPrice(tool), () => lot.Remote
-                ? zoning.MarkField(lot, tool, Time.time, roads)
-                : zoning.Mark(lot, tool, Time.time, budget.BuildTimeFactor(tool)));
+                ? zoning.MarkField(lot, tool, (float)clock.Elapsed, roads)
+                : zoning.Mark(lot, tool, (float)clock.Elapsed, budget.BuildTimeFactor(tool)));
         }
 
         void ToggleRoadMenu()
@@ -326,7 +329,7 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, roads.TotalLength, zoning);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning);
             switch (action)
             {
                 case RoadHud.Action.Utilities:

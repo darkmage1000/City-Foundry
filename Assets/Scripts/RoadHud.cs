@@ -14,6 +14,7 @@ namespace CityFoundry
         static float W => Screen.width / Scale;
         static float H => Screen.height / Scale;
         static Rect Brand => new(20, 20, 218, 59);
+        static Rect TimePanel => new(244, 20, 232, 59);
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
         static Rect Treasury => new(20, 85, 282, 67);
@@ -26,7 +27,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -101,7 +102,25 @@ namespace CityFoundry
             return GUI.Button(cell, GUIContent.none, GUIStyle.none);
         }
 
-        void DrawBudget(CityBudget budget)
+        void DrawClock(CityClock clock)
+        {
+            Rect r = TimePanel;
+            Box(r, Ink);
+            GUI.Label(new Rect(r.x + 8, r.y + 3, 215, 17),
+                clock.Paused ? "CITY PAUSED    ·    Space to play" : $"CITY TIME   /   {clock.Speed}×    ·    Space to pause", small);
+            if (ToolButton(new Rect(r.x + 7, r.y + 23, 95, 28), clock.Paused ? "Play" : "Pause", false))
+                clock.TogglePause();
+            void SpeedButton(float x, int speed)
+            {
+                if (ToolButton(new Rect(r.x + x, r.y + 23, 38, 28), $"{speed}×", !clock.Paused && clock.Speed == speed))
+                    clock.Play(speed);
+            }
+            SpeedButton(106, 1);
+            SpeedButton(147, 2);
+            SpeedButton(188, 4);
+        }
+
+        void DrawBudget(CityBudget budget, CityClock clock)
         {
             Rect r = Treasury;
             Box(r, Ink);
@@ -130,7 +149,7 @@ namespace CityFoundry
             GUI.Label(new Rect(r.x + 12, r.y + 122, 260, 20), $"Monthly upkeep    {CityBudget.Money(budget.Upkeep)}", darkText);
             GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Projected net    {CityBudget.Money(budget.MonthlyTax - budget.Upkeep)} / month", darkText);
             GUI.Label(new Rect(r.x + 12, r.y + 169, 264, 18),
-                $"Next settlement in {budget.SecondsLeft}s   ·   Last net {CityBudget.Money(budget.LastNet)}", darkSmall);
+                $"{(clock.Paused ? "Paused" : "Next settlement")} · {budget.SecondsLeft}s left   ·   Last net {CityBudget.Money(budget.LastNet)}", darkSmall);
             GUI.Label(new Rect(r.x + 12, r.y + 190, 264, 18), "Only completed, fully serviced lots pay tax.", darkSmall);
             GUI.Label(new Rect(r.x + 12, r.y + 207, 264, 18), "Higher rates slow new development.", darkSmall);
         }
@@ -141,7 +160,7 @@ namespace CityFoundry
             if (BudgetOpen) RoadMenu = UtilityMenu = false;
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, float length, LotZoning zoning)
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -154,7 +173,8 @@ namespace CityFoundry
             GUI.Label(new Rect(r.x + 53, r.y + 6, 160, 29), "City Foundry", title);
             GUI.Label(new Rect(r.x + 54, r.y + 34, 155, 15), "COASTAL SANDBOX", small);
 
-            DrawBudget(budget);
+            DrawClock(clock);
+            DrawBudget(budget, clock);
             r = Counter;
             Box(r, Paper);
             GUI.Label(new Rect(r.x + 14, r.y + 6, 112, 16), "ROAD LENGTH", darkSmall);

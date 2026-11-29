@@ -148,7 +148,12 @@ namespace CityFoundry
 
         public void Step(float dt)
         {
-            dt=Mathf.Min(dt,.1f);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / .1f));
+            for (int i = 0; i < steps; i++) MoveVehicles(dt / steps);
+        }
+
+        void MoveVehicles(float dt)
+        {
             foreach(var car in vehicles)
             {
                 float speed=car.Limits.Count > 0 ? car.Limits[car.Next] : 14f;
