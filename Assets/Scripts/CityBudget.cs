@@ -19,7 +19,8 @@ namespace CityFoundry
         readonly Stack<(BuildTool tool, int cost, int upkeep)> purchases = new();
         readonly int[] rates = { 10, 10, 10 };
         readonly long[] taxBase = new long[3];
-        readonly List<Vector3> parks = new(), factories = new();
+        public readonly CityPollution Pollution = new();
+        readonly List<Vector3> parks = new();
         readonly List<int> loanBalances = new();
         public const int LoanAmount = 5000, Installment = 500, InterestPercent = 1;
         public int CitySize { get; private set; }
@@ -86,18 +87,18 @@ namespace CityFoundry
             Array.Clear(taxBase, 0, taxBase.Length);
             CitySize = 0;
             parks.Clear();
-            factories.Clear();
+            Pollution.Rebuild(lots);
             foreach (var lot in lots)
             {
                 if (!lot.Completed) continue;
                 if (lot.Use == BuildTool.Park) parks.Add(lot.Center);
-                if (CityTrade.IsIndustry(lot.Use) && lot.Use != BuildTool.Farm) factories.Add(lot.Center);
             }
             foreach (var lot in lots)
             {
                 if (!lot.Completed || !IsZone(lot.Use)) continue;
                 CitySize++;
-                lot.Value = PropertyValue.Calculate(lot, parks, factories);
+                lot.Pollution = Pollution.At(lot.Center);
+                lot.Value = PropertyValue.Calculate(lot, parks);
                 if (lot.Supply == Supply.All && lot.Incident == Incident.None && !lot.FreightIdle)
                 {
                     int taxable = Offices.IsOffice(lot.Use) ? lot.Value.Assessed * lot.Employees / Offices.Seats(lot.Use) : lot.Value.Assessed;

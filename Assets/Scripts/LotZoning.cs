@@ -24,7 +24,7 @@ namespace CityFoundry
         internal int IncidentTick, DispatchTick, NextRiskTick, StreetDistrict, Coverage;
         internal BuildingLot Responder;
         internal BuildTool StudentLevel, Diploma;
-        internal int Employees, FreightStock;
+        internal int Employees, FreightStock, Pollution;
         internal bool InterstateFreight, FreightIdle;
         internal BuildingLot Campus;
         internal double Attendance;
@@ -263,7 +263,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
-            if (use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
+            if (use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
             if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);

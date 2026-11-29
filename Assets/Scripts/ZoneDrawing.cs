@@ -6,12 +6,18 @@ namespace CityFoundry
     internal sealed class ZoneDrawing
     {
         readonly MapMesh buildings, outlines, pointer;
+        readonly LotZoning lots;
+        readonly CityPollution pollution;
+        BuildingLot cursor;
+        public int HomesInRange { get; private set; }
         static readonly Color Outline = Tint(0x51816a), Highlight = Tint(0x286f58);
         static readonly int[] Roofs = { 0xa85d47, 0x485e6b, 0x748267, 0xb37851 };
         static readonly int[] Walls = { 0xe6d9b8, 0xd9e1cd, 0xf0dcc3 };
 
-        public ZoneDrawing(Transform parent, Material material)
+        public ZoneDrawing(Transform parent, Material material, LotZoning lots, CityPollution pollution)
         {
+            this.lots = lots;
+            this.pollution = pollution;
             buildings = new MapMesh(parent, "Zoned lots and buildings", material);
             outlines = new MapMesh(parent, "Available zoning cells", material);
             pointer = new MapMesh(parent, "Zoning cursor", material);
@@ -20,7 +26,14 @@ namespace CityFoundry
         public void ShowFrontage(LotZoning zoning, BuildTool tool)
         {
             outlines.Clear();
-            if (tool == BuildTool.Values)
+            if (tool == BuildTool.Pollution)
+            {
+                DrawPollution(outlines);
+                foreach (var lot in zoning.Marked)
+                    if (lot.Completed && CityBudget.IsZone(lot.Use))
+                        Border(outlines, lot, CityPollution.ColorFor(lot.Pollution), .30f, .24f);
+            }
+            else if (tool == BuildTool.Values)
             {
                 foreach (var lot in zoning.Marked)
                 {
@@ -57,12 +70,43 @@ namespace CityFoundry
                 }
             }
             outlines.Apply();
+            if (cursor != null) Hover(cursor, tool);
+        }
+
+        // Stamp small ground tiles below the pavement so streets and buildings stay legible.
+        void DrawPollution(MapMesh mesh, BuildingLot candidate = null, BuildTool use = BuildTool.Road)
+        {
+            var profile = CityPollution.Profile(use);
+            int x0 = RoadNetwork.MinX, x1 = RoadNetwork.MaxX, z0 = RoadNetwork.MinZ, z1 = RoadNetwork.MaxZ;
+            const float step = RoadNetwork.Spacing;
+            if (candidate != null)
+            {
+                x0 = Mathf.Max(x0, Mathf.FloorToInt((candidate.Center.x-profile.Radius)/step));
+                x1 = Mathf.Min(x1, Mathf.CeilToInt((candidate.Center.x+profile.Radius)/step));
+                z0 = Mathf.Max(z0, Mathf.FloorToInt((candidate.Center.z-profile.Radius)/step));
+                z1 = Mathf.Min(z1, Mathf.CeilToInt((candidate.Center.z+profile.Radius)/step));
+            }
+            Vector3 dx = Vector3.right * 1.65f, dz = Vector3.forward * 1.65f;
+            for (int z = z0; z < z1; z++)
+            for (int x = x0; x < x1; x++)
+            {
+                Vector3 p = new((x+.5f)*step, .055f, (z+.5f)*step);
+                float extra = candidate == null ? 0 : profile.At(candidate.Center, p);
+                if (candidate != null && extra <= 0) continue;
+                int level = pollution.At(p, candidate != null, extra);
+                if (level == 0 || p.x + dx.x > Waterfront.BankX(p.z)) continue;
+                mesh.Quad(p-dx-dz, p-dx+dz, p+dx+dz, p+dx-dz, CityPollution.ColorFor(level));
+            }
         }
 
         public void Hover(BuildingLot lot, BuildTool tool)
         {
             pointer.Clear();
-            if (tool == BuildTool.Values && lot?.Value.Base > 0)
+            cursor = lot;
+            HomesInRange = 0;
+            if (tool == BuildTool.Pollution && lot != null)
+                Border(pointer, lot, Tint(0xfff0be), .21f, .26f);
+            else if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
             else if (tool != BuildTool.People && tool != BuildTool.Sanitation && tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
             {
@@ -70,9 +114,22 @@ namespace CityFoundry
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
                 Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
-                if (tool == BuildTool.Park || CitySafety.IsStation(tool) || CityEducation.IsSchool(tool))
+                var profile = CityPollution.Profile(tool);
+                if (profile.Radius > 0)
                 {
-                    float reach = CityEducation.IsSchool(tool) ? CityEducation.Reach(tool) :
+                    DrawPollution(pointer, lot, tool);
+                    foreach (var home in lots.Marked)
+                    {
+                        if (home.Use != BuildTool.Residential) continue;
+                        float added = profile.At(lot.Center, home.Center);
+                        if (added <= 0) continue;
+                        HomesInRange++;
+                        Border(pointer, home, CityPollution.ColorFor(pollution.At(home.Center, true, added)), .38f, .26f);
+                    }
+                }
+                if (profile.Radius > 0 || tool == BuildTool.Park || CitySafety.IsStation(tool) || CityEducation.IsSchool(tool))
+                {
+                    float reach = profile.Radius > 0 ? profile.Radius : CityEducation.IsSchool(tool) ? CityEducation.Reach(tool) :
                         tool == BuildTool.Park ? PropertyValue.ParkRadius : CitySafety.Reach;
                     Vector3 center = lot.Center + Vector3.up * .22f;
                     Vector3 last = center + Vector3.right * reach;
@@ -80,7 +137,7 @@ namespace CityFoundry
                     {
                         float angle = i * Mathf.PI / 32;
                         var next = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * reach;
-                        if (i % 2 == 1) pointer.Strip(last, next, .15f, Highlight);
+                        if (i % 2 == 1) pointer.Strip(last, next, .15f, profile.Radius > 0 ? Tint(0x9a533b) : Highlight);
                         last = next;
                     }
                 }

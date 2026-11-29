@@ -5,7 +5,7 @@ namespace CityFoundry
 {
     internal readonly struct PropertyValue
     {
-        public const float ParkRadius = 24, IndustryRadius = 20;
+        public const float ParkRadius = 24;
         public readonly int Base, ParkBonus, SchoolBonus, IndustryPenalty, ServicePenalty, TrashPenalty;
         public int Percent => 100 + ParkBonus + SchoolBonus - IndustryPenalty - ServicePenalty - TrashPenalty;
         public int Assessed => Mathf.RoundToInt(Base * Percent / 100f);
@@ -28,7 +28,7 @@ namespace CityFoundry
             return 1 - Mathf.Sqrt(nearestSquared) / radius;
         }
 
-        public static PropertyValue Calculate(BuildingLot lot, List<Vector3> parks, List<Vector3> factories)
+        public static PropertyValue Calculate(BuildingLot lot, List<Vector3> parks)
         {
             bool industrial = CityTrade.IsIndustry(lot.Use);
             int basis = lot.Use switch {
@@ -36,8 +36,7 @@ namespace CityFoundry
                 _ when CityTrade.IsSource(lot.Use) => 1800 + CityBudget.UnitPrice(lot.Use), BuildTool.Commercial => 2500, _ => 1200
             };
             int park = Mathf.RoundToInt(Influence(lot.Center, parks, ParkRadius) * (industrial ? 10 : 30));
-            int industry = industrial ? 0 : Mathf.RoundToInt(Influence(lot.Center, factories, IndustryRadius)
-                * (lot.Use == BuildTool.Residential ? 30 : 15));
+            int industry = industrial ? 0 : Mathf.RoundToInt(lot.Pollution * (lot.Use == BuildTool.Residential ? .30f : .15f));
             int services = 0;
             if ((lot.Supply & Supply.Power) == 0) services += 8;
             if ((lot.Supply & Supply.Water) == 0) services += 8;

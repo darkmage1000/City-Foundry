@@ -78,7 +78,7 @@ Open **B → Loans** to borrow $5,000. A new city has a $5,000 credit limit. Eve
 
 ### Parks and property values
 
-Press **P** and click an empty zoning cell to build a pocket park for $1,000 plus $10 monthly upkeep. The dashed circle previews its 24-metre reach. An open park boosts nearby home and shop assessments by up to 30%, and industrial assessments by up to 10%. A completed factory within 20 metres lowers nearby residential assessments by up to 30% and commercial assessments by up to 15%. Each effect tapers with distance to the nearest source of that type. Each missing utility reduces assessed value by another 8%.
+Press **P** and click an empty zoning cell to build a pocket park for $1,000 plus $10 monthly upkeep. The dashed circle previews its 24-metre reach. An open park boosts nearby home and shop assessments by up to 30%, and industrial assessments by up to 10%. Industrial pollution lowers nearby home assessments by up to 30% and shop or office assessments by up to 15%. Park benefits use the nearest park, while pollution adds up across industrial sites. Each missing utility reduces assessed value by another 8%.
 
 Press **V** and hover over a completed property to see its base assessment, local modifiers, and final value. Green borders indicate above-base value, gold indicates base value, and rust indicates below-base value. Enrolled households also show a school bonus. Each sector collects taxes on its fully serviced properties with no active incident.
 
@@ -159,6 +159,22 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 | Undo the last road or zoning action | Z or the Undo button |
 
 Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for its building. The map resets when the play session ends.
+
+## Industrial pollution
+
+Press **K** or choose **Industrial → Pollution** to inspect current exposure. Hover over land or a lot to compare current pollution with the forecast when all zoned industry reaches full production. Gold marks low exposure, orange moderate, and red high. Homes in polluted areas face a higher chance of illness.
+
+Before zoning industry, hover over a roadside lot. The dashed boundary shows the site's reach, the colored tiles show cumulative pollution at full production, and the toolbar counts homes inside the boundary, including zoned homes awaiting construction. The residential tool also forecasts pollution at a proposed home. Planning works while the city is paused.
+
+| Site | Peak pollution out of 100 | Reach |
+| --- | ---: | ---: |
+| Farm | 15 | 12 m |
+| Logging camp | 35 | 18 m |
+| Factory | 75 | 30 m |
+| Mine | 85 | 34 m |
+| Oil field | 100 | 40 m |
+
+Exposure falls with distance and caps at 100. A completed site that lacks utilities, has an incident, or was idle at its last freight settlement emits at one quarter of its normal rate. Removing a site removes its contribution immediately.
 
 ## Production and trade
 

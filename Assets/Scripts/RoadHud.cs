@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution }
         enum BudgetPage { Taxes, Loans, Trade }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
@@ -466,7 +466,7 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road)) action = Action.Road;
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business ▴", tool == BuildTool.Commercial || Offices.IsOffice(tool))) action = Action.Commercial;
-            if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial ▴", CityTrade.IsIndustry(tool))) action = Action.Industrial;
+            if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", CityTrade.IsIndustry(tool) || tool == BuildTool.Pollution)) action = Action.Industrial;
             bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || educationOpen || sanitationOpen || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
                 BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
@@ -478,7 +478,7 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+423, r.y+6, 132, 29), utilitiesLabel + "  ▾", utility || UtilityMenu))
                 action = Action.Utilities;
             businessOpen=(tool==BuildTool.Commercial || Offices.IsOffice(tool)) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
-            industryOpen = CityTrade.IsIndustry(tool) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
+            industryOpen = (CityTrade.IsIndustry(tool) || tool == BuildTool.Pollution) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
             if (industryOpen)
             {
                 Rect b = BusinessPalette;
@@ -486,10 +486,11 @@ namespace CityFoundry
                 for (int i = 0; i < CityTrade.IndustryTools.Length; i++)
                 {
                     var choice = CityTrade.IndustryTools[i];
-                    if (!ToolButton(new Rect(b.x+6+i*126, b.y+5, 122, 29), CityTrade.IndustryNames[i], tool==choice)) continue;
+                    if (!ToolButton(new Rect(b.x+6+i*103, b.y+5, 100, 29), CityTrade.IndustryNames[i], tool==choice)) continue;
                     ChosenIndustry = choice;
                     action = Action.Source;
                 }
+                if (ToolButton(new Rect(b.x+521, b.y+5, 113, 29), "K  Pollution", tool == BuildTool.Pollution)) action = Action.Pollution;
             }
             if (businessOpen)
             {
@@ -558,6 +559,8 @@ namespace CityFoundry
             if (educationOpen) hint = "Green: enrolled   ·   Rust: needs a seat   ·   Schools need a connected street and all three utilities";
             if (tool == BuildTool.Park) hint = "Park benefits taper with distance   ·   Nearest open park sets the bonus   ·   $10 monthly upkeep";
             if (tool == BuildTool.Values) hint = "Value versus base    ·    Green: above    ·    Gold: at base    ·    Rust: below";
+            if (CityTrade.IsIndustry(tool)) hint = "Dashed ring shows pollution reach at full production    ·    K   Inspect pollution";
+            if (tool == BuildTool.Pollution) hint = "Gold  1–24 low    ·    Orange  25–59 moderate    ·    Red  60–100 high    ·    K   Return to industry";
             GUI.Label(r, hint, footer);
             DemandButton(demand);
             GUI.matrix = old;

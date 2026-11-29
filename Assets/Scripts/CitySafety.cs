@@ -114,6 +114,7 @@ namespace CityFoundry
             if ((lot.Supply & Supply.Water) == 0) fire *= 2;
             double crime = lot.Use == BuildTool.Commercial ? .018 : .008;
             double illness = home ? ((lot.Supply & (Supply.Water | Supply.Sewage)) == (Supply.Water | Supply.Sewage) ? .009 : .035) : 0;
+            if (home) illness += .0006 * lot.Pollution;
             if (HasCover(lot, BuildTool.Firehouse)) fire *= .3;
             if (HasCover(lot, BuildTool.Police)) crime *= .3;
             if (HasCover(lot, BuildTool.Clinic)) illness *= .3;

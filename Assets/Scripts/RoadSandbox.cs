@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -36,7 +36,7 @@ namespace CityFoundry
         Vector2Int? anchor, hover;
         BuildingLot hoverLot;
         int nextIncident;
-        Vector3? strokePoint;
+        Vector3? strokePoint, inspectionPoint;
         bool valid, blockedByLot;
 
         void Start()
@@ -45,7 +45,7 @@ namespace CityFoundry
             zoning.Survey(roads);
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
-            zoneDrawing = new ZoneDrawing(transform, mapMaterial);
+            zoneDrawing = new ZoneDrawing(transform, mapMaterial, zoning, budget.Pollution);
             railDrawing = new RailDrawing(transform, mapMaterial);
             linkDrawing = new UtilityLinkDrawing(transform,mapMaterial);
             roadDrawing.Rebuild(roads);
@@ -62,7 +62,10 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Space)) clock.TogglePause();
             float cityDelta = clock.Advance(Time.deltaTime);
             long previousCash = budget.Cash;
+            int previousMonth = budget.Month;
             budget.Advance(cityDelta, zoning.Marked, traffic.Streets);
+            if (budget.Month != previousMonth && (tool == BuildTool.Pollution || tool == BuildTool.Values))
+                zoneDrawing.ShowFrontage(zoning, tool);
             if (sanitation.Advance(cityDelta, zoning.Marked))
             {
                 budget.Assess(zoning.Marked);
@@ -148,6 +151,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.T)) ToggleProjects(true);
             if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
+            if (Input.GetKeyDown(KeyCode.K)) TogglePollution();
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
             if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
             if (Input.GetKeyDown(KeyCode.O)) SetTool(BuildTool.Office);
@@ -272,6 +276,7 @@ namespace CityFoundry
 
         void UpdateZoning(Vector3? world, bool click)
         {
+            inspectionPoint = world;
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
             if (lot != null && !lot.Accepts(tool)) lot = null;
             bool project = CityProjects.IsProject(tool);
@@ -290,7 +295,7 @@ namespace CityFoundry
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            if (tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return;
+            if (tool == BuildTool.Pollution || tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return;
             bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
@@ -313,6 +318,7 @@ namespace CityFoundry
                 if (click && lot != null && !lot.Zoned) placed = TryBuyLot(lot);
             }
             if (!placed) return;
+            if (CityTrade.IsIndustry(tool)) budget.Pollution.Rebuild(zoning.Marked);
             demand.Assess(zoning,residents);
             fieldCell = null;
             hoverLot = null;
@@ -370,6 +376,8 @@ namespace CityFoundry
 
         void ToggleSanitation() => SetTool(CitySanitation.IsView(tool) ? BuildTool.Road : BuildTool.Sanitation);
 
+        void TogglePollution() => SetTool(tool == BuildTool.Pollution ? BuildTool.Industrial : BuildTool.Pollution);
+
         void ToggleSafety() => SetTool(tool == BuildTool.Safety ? BuildTool.Road : BuildTool.Safety);
 
         void LocateIncident()
@@ -386,7 +394,7 @@ namespace CityFoundry
 
         void ClearPreview()
         {
-            strokePoint = null;
+            strokePoint = inspectionPoint = null;
             linkStart = linkHover = null;
             fieldCell = null;
             fieldSite = null;
@@ -443,7 +451,7 @@ namespace CityFoundry
 
         string PriceLabel()
         {
-            if (tool == BuildTool.People || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return "";
+            if (tool == BuildTool.Pollution || tool == BuildTool.People || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return "";
             if (tool == BuildTool.Values)
                 return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
             int price;
@@ -463,6 +471,21 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.Pollution)
+            {
+                if (!inspectionPoint.HasValue || !RoadNetwork.IsBuildable(RoadNetwork.Snap(inspectionPoint.Value)))
+                    return "Hover over city land or a building to measure pollution";
+                Vector3 point = hoverLot?.Center ?? inspectionPoint.Value;
+                int score = budget.Pollution.At(point);
+                return $"{CityPollution.Level(score)} · {score}/100 now · {budget.Pollution.At(point, true)}/100 at full production";
+            }
+            if (tool == BuildTool.Residential && hoverLot != null && !hoverLot.Zoned)
+            {
+                int forecast = budget.Pollution.At(hoverLot.Center, true);
+                return $"Zone home · {CityPollution.Level(forecast)} pollution at full production ({forecast}/100)";
+            }
+            if (CityTrade.IsIndustry(tool) && hoverLot != null && !hoverLot.Zoned)
+                return $"{CityTrade.SiteName(tool)} · {CityPollution.Profile(tool).Radius} m reach · Homes in range  {zoneDrawing.HomesInRange}";
             if (tool == BuildTool.People) return "Click a resident, a household car, or a home";
             if (tool == BuildTool.Track) return !anchor.HasValue ? "Track · Click to start a straight run" :
                 valid ? "Click to lay track · Esc cancels" : "Choose a clear run along either grid axis";
@@ -482,7 +505,7 @@ namespace CityFoundry
                 if (hoverLot?.Value.Base > 0)
                 {
                     var value = hoverLot.Value;
-                    return $"{CityBudget.Money(value.Base)} · Park +{value.ParkBonus}% · School +{value.SchoolBonus}% · Industry −{value.IndustryPenalty}% · Utils −{value.ServicePenalty}% · Trash −{value.TrashPenalty}%";
+                    return $"{CityBudget.Money(value.Base)} · Park +{value.ParkBonus}% · School +{value.SchoolBonus}% · Pollution −{value.IndustryPenalty}% · Utils −{value.ServicePenalty}% · Trash −{value.TrashPenalty}%";
                 }
                 return "Hover over a completed home, shop, or factory to see its assessment";
             }
@@ -562,6 +585,7 @@ namespace CityFoundry
                 case RoadHud.Action.Office: SetTool(BuildTool.Office); break;
                 case RoadHud.Action.OfficeTower: SetTool(BuildTool.OfficeTower); break;
                 case RoadHud.Action.Commercial: SetTool(BuildTool.Commercial); break;
+                case RoadHud.Action.Pollution: TogglePollution(); break;
                 case RoadHud.Action.Source: SetTool(hud.ChosenIndustry); break;
                 case RoadHud.Action.Industrial: SetTool(BuildTool.Industrial); break;
                 case RoadHud.Action.Power: SetTool(BuildTool.Power); break;
