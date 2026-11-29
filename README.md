@@ -52,6 +52,14 @@ Place a **landfill** on an empty curbside lot for **$3,000**, plus **$30 per mon
 
 The **incinerator** unlocks at **24 completed homes and workplaces**. It costs **$12,000** to build and **$120 per month**. Supply it with electricity on a connected street to burn up to 32 bins per cycle. It collects waiting garbage first, then uses spare capacity to empty connected landfills. Pausing the city pauses collection and garbage production.
 
+## Demand and notifications
+
+Press **N** or click **City demand** in the lower-left corner. The advisor tracks housing, shops, offices, electricity, water and sewage. A new or worsening need raises an in-game alert. The counter shows all active needs until they clear. Select a category for the reason, its history and the relevant build or connection tool.
+
+The graph scores planning pressure from 0 to 100. Housing starts with a target of four homes and responds to unfilled entry-level jobs in each street district. Retail planning targets one shop per four homes in each district. Office demand measures graduates who have yet to find a reachable job at their qualification level. Utility warnings use unmet demand and the busiest network's capacity. The advisor distinguishes shortages from capacity stranded on another network and checks whether water or sewage works have electricity.
+
+The chart samples every five city seconds and keeps up to six game months. Pausing freezes the timeline. Pending construction appears in the explanation, and new supply counts when it opens.
+
 ## City budget
 
 New cities start paused. Lay out roads, zone lots, place utilities, and adjust taxes before starting the clock. Construction purchases come out of the treasury when placed. Taxes, upkeep, building completion, and traffic advance only while the city is running.

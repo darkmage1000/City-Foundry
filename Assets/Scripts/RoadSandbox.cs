@@ -18,6 +18,7 @@ namespace CityFoundry
         readonly CitySanitation sanitation = new();
         readonly CityEducation education = new();
         readonly RoadHud hud = new();
+        readonly CityDemand demand = new();
         CoastalMap map;
         RoadDrawing roadDrawing;
         ZoneDrawing zoneDrawing;
@@ -51,6 +52,8 @@ namespace CityFoundry
             interstate = new Interstate(transform, mapMaterial);
             traffic = new CityTraffic(transform, mapMaterial, roads, zoning);
             residentDrawing = new ResidentDrawing(transform,mapMaterial);
+            demand.Assess(zoning,residents);
+            demand.Sample(clock.Elapsed);
             Application.targetFrameRate = 60;
         }
 
@@ -69,6 +72,7 @@ namespace CityFoundry
             if (education.Advance(cityDelta, zoning.Marked))
             {
                 residents.AssignJobs();
+                demand.Assess(zoning,residents);
                 budget.Assess(zoning.Marked);
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
@@ -77,34 +81,8 @@ namespace CityFoundry
                 hover = null;
                 linkHover = null;
             }
-            if (Input.GetKeyDown(KeyCode.G)) ToggleProjects(false);
-            if (Input.GetKeyDown(KeyCode.T)) ToggleProjects(true);
-            if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
-            if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
-            if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
-            if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
-            if (Input.GetKeyDown(KeyCode.O)) SetTool(BuildTool.Office);
-            if (Input.GetKeyDown(KeyCode.Y)) SetTool(BuildTool.OfficeTower);
-            if (Input.GetKeyDown(KeyCode.I)) TogglePeople();
-            if (Input.GetKeyDown(KeyCode.J)) ToggleSanitation();
-            if (Input.GetKeyDown(KeyCode.E)) SetTool(tool == BuildTool.Education ? BuildTool.Road : BuildTool.Education);
-            if (Input.GetKeyDown(KeyCode.F)) SetTool(BuildTool.Firehouse);
-            if (Input.GetKeyDown(KeyCode.L)) SetTool(BuildTool.Police);
-            if (Input.GetKeyDown(KeyCode.C)) SetTool(BuildTool.Clinic);
-            if (Input.GetKeyDown(KeyCode.M)) SetTool(BuildTool.Cemetery);
-            mapCamera.Navigate();
-            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
-            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
-            if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
-            if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
-            if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
-            if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) SetTool(BuildTool.Power);
-            if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) SetTool(BuildTool.Water);
-            if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) SetTool(BuildTool.Sewage);
-            if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) SetTool(BuildTool.Line);
-            if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9)) SetTool(BuildTool.Trench);
+            if (Input.GetKeyDown(KeyCode.N)) hud.ToggleDemand(demand);
+            if (!hud.DemandOpen) HandleToolInput();
             if (cityDelta > 0 && zoning.Grow((float)clock.Elapsed))
             {
                 RefreshNetwork();
@@ -126,6 +104,12 @@ namespace CityFoundry
                 budget.Assess(zoning.Marked);
                 zoneDrawing.Rebuild(zoning);
                 zoneDrawing.ShowFrontage(zoning, tool);
+            }
+            demand.Sample(clock.Elapsed);
+            if (hud.DemandOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) hud.ToggleDemand(demand);
+                return;
             }
             if (Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
@@ -158,6 +142,38 @@ namespace CityFoundry
             else UpdateRoad(world, click);
         }
 
+        void HandleToolInput()
+        {
+            if (Input.GetKeyDown(KeyCode.G)) ToggleProjects(false);
+            if (Input.GetKeyDown(KeyCode.T)) ToggleProjects(true);
+            if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
+            if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
+            if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
+            if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
+            if (Input.GetKeyDown(KeyCode.O)) SetTool(BuildTool.Office);
+            if (Input.GetKeyDown(KeyCode.Y)) SetTool(BuildTool.OfficeTower);
+            if (Input.GetKeyDown(KeyCode.I)) TogglePeople();
+            if (Input.GetKeyDown(KeyCode.J)) ToggleSanitation();
+            if (Input.GetKeyDown(KeyCode.E)) SetTool(tool == BuildTool.Education ? BuildTool.Road : BuildTool.Education);
+            if (Input.GetKeyDown(KeyCode.F)) SetTool(BuildTool.Firehouse);
+            if (Input.GetKeyDown(KeyCode.L)) SetTool(BuildTool.Police);
+            if (Input.GetKeyDown(KeyCode.C)) SetTool(BuildTool.Clinic);
+            if (Input.GetKeyDown(KeyCode.M)) SetTool(BuildTool.Cemetery);
+            mapCamera.Navigate();
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
+            if (tool == BuildTool.Road && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
+            if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
+            if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
+            if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
+            if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) SetTool(BuildTool.Power);
+            if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) SetTool(BuildTool.Water);
+            if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) SetTool(BuildTool.Sewage);
+            if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) SetTool(BuildTool.Line);
+            if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9)) SetTool(BuildTool.Trench);
+        }
+
         void RefreshNetwork(bool removed = false)
         {
             traffic.NetworkChanged(roads, zoning, removed);
@@ -167,6 +183,7 @@ namespace CityFoundry
             sanitation.Refresh(zoning.Marked);
             education.Enroll(zoning.Marked);
             budget.Assess(zoning.Marked);
+            demand.Assess(zoning,residents);
         }
 
         void UpdateRoad(Vector3? world, bool click)
@@ -296,6 +313,7 @@ namespace CityFoundry
                 if (click && lot != null && !lot.Zoned) placed = TryBuyLot(lot);
             }
             if (!placed) return;
+            demand.Assess(zoning,residents);
             fieldCell = null;
             hoverLot = null;
             zoneDrawing.Hover(null, tool);
@@ -502,9 +520,10 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education, sanitation, residents);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education, sanitation, residents, demand);
             switch (action)
             {
+                case RoadHud.Action.DemandBuild: ClearPreview(); SetTool(hud.DemandTool); break;
                 case RoadHud.Action.People: TogglePeople(); break;
                 case RoadHud.Action.NextResident:
                     residents.NextResident(); residentDrawing.Mark(residents.Selected);
@@ -555,6 +574,6 @@ namespace CityFoundry
             }
         }
 
-        void OnDestroy() { residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { hud.Dispose(); residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

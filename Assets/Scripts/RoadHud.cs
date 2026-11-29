@@ -3,10 +3,10 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal sealed class RoadHud
+    internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
@@ -42,7 +42,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return (businessOpen && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return DemandOpen || DemandCard.Contains(pos) || (noticeVisible && NoticeCard.Contains(pos)) || (businessOpen && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -337,11 +337,17 @@ namespace CityFoundry
             return a;
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety, CityEducation education, CitySanitation sanitation, Residents residents)
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety, CityEducation education, CitySanitation sanitation, Residents residents, CityDemand demand)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+            if (DemandOpen)
+            {
+                var demandAction=DrawDemand(demand);
+                GUI.matrix=old;
+                return demandAction;
+            }
             if (UtilityMenu && Event.current.type == EventType.MouseDown &&
                 !UtilityPalette.Contains(Event.current.mousePosition) && !Tray.Contains(Event.current.mousePosition))
                 UtilityMenu = false;
@@ -505,6 +511,7 @@ namespace CityFoundry
             if (tool == BuildTool.Park) hint = "Park benefits taper with distance   ·   Nearest open park sets the bonus   ·   $10 monthly upkeep";
             if (tool == BuildTool.Values) hint = "Value versus base    ·    Green: above    ·    Gold: at base    ·    Rust: below";
             GUI.Label(r, hint, footer);
+            DemandButton(demand);
             GUI.matrix = old;
             return action;
         }

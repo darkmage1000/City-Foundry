@@ -11,6 +11,7 @@ namespace CityFoundry
         internal sealed class Meter
         {
             public int Capacity, Demand, Served;
+            public float PeakLoad { get; private set; }
             public bool Allocate(int units)
             {
                 Demand += units;
@@ -18,10 +19,11 @@ namespace CityFoundry
                 Served += units;
                 return true;
             }
-            public void Clear() { Capacity = Demand = Served = 0; }
+            public void Clear() { Capacity = Demand = Served = 0; PeakLoad = 0; }
             public void Add(Meter other)
             {
                 Capacity += other.Capacity; Demand += other.Demand; Served += other.Served;
+                if (other.Capacity>0) PeakLoad=Math.Max(PeakLoad,(float)other.Demand/other.Capacity);
             }
         }
 
