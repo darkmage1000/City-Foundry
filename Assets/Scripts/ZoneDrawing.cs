@@ -13,7 +13,7 @@ namespace CityFoundry
         public ZoneDrawing(Transform parent, Material material)
         {
             buildings = new MapMesh(parent, "Zoned lots and buildings", material);
-            outlines = new MapMesh(parent, "Available roadside frontage", material);
+            outlines = new MapMesh(parent, "Available zoning cells", material);
             pointer = new MapMesh(parent, "Zoning cursor", material);
         }
 
@@ -41,7 +41,9 @@ namespace CityFoundry
             pointer.Clear();
             if (lot != null && !lot.Zoned)
             {
-                Ground(pointer, lot, lot.HalfWidth, BuildingLot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
+                if (lot.Path != null)
+                    Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
+                Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
             }
             pointer.Apply();
@@ -50,8 +52,20 @@ namespace CityFoundry
         public void Rebuild(LotZoning zoning)
         {
             buildings.Clear();
-            foreach (var lot in zoning.Marked) DrawLot(lot);
+            foreach (var lot in zoning.Marked)
+            {
+                if (lot.Path != null) DrawAccess(lot);
+                DrawLot(lot);
+            }
             buildings.Apply();
+        }
+
+        void DrawAccess(BuildingLot lot)
+        {
+            var path = lot.Path;
+            Ground(buildings, path, path.HalfWidth, path.HalfDepth, .049f, Tint(0xc4bba3));
+            Vector3 end = path.Point(0, path.HalfDepth, .051f);
+            buildings.Strip(end, lot.Center + Vector3.up * .051f, .45f, Tint(0xc4bba3));
         }
 
         static void Ground(MapMesh mesh, BuildingLot lot, float x, float z, float y, Color color) =>
@@ -59,7 +73,7 @@ namespace CityFoundry
 
         static void Border(MapMesh mesh, BuildingLot lot, Color color, float width, float y)
         {
-            float x = lot.HalfWidth, z = BuildingLot.HalfDepth;
+            float x = lot.HalfWidth, z = lot.HalfDepth;
             Vector3 a = lot.Point(-x, -z, y), b = lot.Point(-x, z, y);
             Vector3 c = lot.Point(x, z, y), d = lot.Point(x, -z, y);
             mesh.Strip(a, b, width, color); mesh.Strip(b, c, width, color);
@@ -84,8 +98,8 @@ namespace CityFoundry
 
         void DrawHouse(BuildingLot lot)
         {
-            float x = Mathf.Min(lot.HalfWidth * .72f, 2.55f), z = 1.56f + (lot.Style % 3) * .11f;
-            Ground(buildings, lot, lot.HalfWidth, BuildingLot.HalfDepth, .055f, Tint(0x99b988));
+            float x = Mathf.Min(lot.HalfWidth * .86f, 2.55f), z = lot.HalfDepth * (.66f + (lot.Style % 3) * .03f);
+            Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .055f, Tint(0x99b988));
             Border(buildings, lot, Tint(0x739b73), .12f, .065f);
             if (lot.Completed)
             {
@@ -94,7 +108,7 @@ namespace CityFoundry
                     lot.Point(edge,z+.55f,.07f), lot.Point(-x,z+.36f,.07f), Tint(0x84a27c));
             }
             Ground(buildings, lot, x + .12f, z + .12f, .08f, Tint(0xc8baa0));
-            buildings.Strip(lot.Point(0, -BuildingLot.HalfDepth, .08f), lot.Point(0, -z, .08f), .78f, Tint(0xddcfb5));
+            buildings.Strip(lot.Point(0, -lot.HalfDepth, .08f), lot.Point(0, -z, .08f), .78f, Tint(0xddcfb5));
             if (!lot.Completed) return;
 
             float eave = 2.05f + (lot.Style % 2) * .42f, ridge = eave + 1.3f;
@@ -110,7 +124,7 @@ namespace CityFoundry
                 float trim = edge + side * .018f;
                 buildings.Quad(P(trim,-.4f,.82f), P(trim,.4f,.82f), P(trim,.4f,1.48f), P(trim,-.4f,1.48f), Tint(0x65868a));
             }
-            float rx = x + .16f, rz = z + .17f;
+            float rx = Mathf.Min(x + .12f, lot.HalfWidth - .025f), rz = z + .13f;
             buildings.Quad(P(-rx,-rz,eave-.1f), P(rx,-rz,eave-.1f), P(rx,0,ridge), P(-rx,0,ridge), roof);
             buildings.Quad(P(-rx,0,ridge), P(rx,0,ridge), P(rx,rz,eave-.1f), P(-rx,rz,eave-.1f), roof * .78f);
             buildings.Strip(P(-rx,0,ridge+.025f), P(rx,0,ridge+.025f), .12f, roof * 1.12f);
@@ -139,8 +153,8 @@ namespace CityFoundry
                 float middle = side * x * .65f;
                 Front(middle-.25f, middle+.25f, .79f, 1.43f, glass);
             }
-            Vector3 hedgeStart = P(-lot.HalfWidth + .34f, 2.78f, .19f);
-            Vector3 hedgeEnd = P(lot.HalfWidth * .64f, 2.78f, .19f);
+            Vector3 hedgeStart = P(-lot.HalfWidth + .34f, lot.HalfDepth - .25f, .19f);
+            Vector3 hedgeEnd = P(lot.HalfWidth * .64f, lot.HalfDepth - .25f, .19f);
             buildings.Strip(hedgeStart, hedgeEnd, .4f, Tint(0x688961));
         }
 

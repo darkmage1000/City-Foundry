@@ -28,8 +28,10 @@ namespace CityFoundry
                 Check((zoning.Available.Count > 0) == profile.Frontage, "Frontage for " + type);
                 foreach (var lot in zoning.Available)
                 {
-                    float setback = Vector3.Distance(lot.Center, lot.StreetAddress) - BuildingLot.HalfDepth;
-                    Check(Mathf.Abs(setback - profile.Radius - .25f) < .001f, "Lot clearance for " + type);
+                    Vector3 pathStart = lot.Path.Point(0, -lot.Path.HalfDepth);
+                    float setback = Vector3.Dot(pathStart - lot.StreetAddress, lot.Back);
+                    Check(Mathf.Abs(setback - profile.Radius - .10f) < .001f, "Path connects to curb for " + type);
+                    Check(!lot.Blocks(roads.Segments[0]), "Building clears pavement for " + type);
                 }
                 if (profile.Frontage)
                 {

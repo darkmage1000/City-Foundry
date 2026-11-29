@@ -1,6 +1,8 @@
 # City Foundry
 
-A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, and click an outlined roadside lot. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
+A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Each lot has its own construction charge and undo step. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
+
+Zoning extends up to four cells deep on each side of a street. Interior lots share narrow access paths to the curb, where they receive utilities and attract traffic. Hover over an empty lot to see its path. Cells fit around corners, road widths, and existing buildings. Expressways carry through traffic and offer no zoning. Open **Utilities** on the build bar to choose a facility, line, or trench, or use the **5–9** shortcuts.
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 

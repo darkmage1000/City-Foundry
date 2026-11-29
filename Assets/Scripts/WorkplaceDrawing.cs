@@ -34,10 +34,10 @@ namespace CityFoundry
             {
                 float a = -x + 2*x*i/stripes, b = -x + 2*x*(i+1)/stripes;
                 Color color = i % 2 == 0 ? trim : cream;
-                mesh.Quad(lot.Point(a,-1.79f,2.18f), lot.Point(b,-1.79f,2.18f),
-                    lot.Point(b,-2.57f,1.94f), lot.Point(a,-2.57f,1.94f), color);
-                mesh.Quad(lot.Point(a,-2.57f,1.94f), lot.Point(b,-2.57f,1.94f),
-                    lot.Point(b,-2.57f,1.78f), lot.Point(a,-2.57f,1.78f), color * .9f);
+                mesh.Quad(lot.ModelPoint(a,-1.79f,2.18f), lot.ModelPoint(b,-1.79f,2.18f),
+                    lot.ModelPoint(b,-2.57f,1.94f), lot.ModelPoint(a,-2.57f,1.94f), color);
+                mesh.Quad(lot.ModelPoint(a,-2.57f,1.94f), lot.ModelPoint(b,-2.57f,1.94f),
+                    lot.ModelPoint(b,-2.57f,1.78f), lot.ModelPoint(a,-2.57f,1.78f), color * .9f);
             }
         }
 
@@ -51,12 +51,12 @@ namespace CityFoundry
             for (int i = 0; i < 3; i++)
             {
                 float z = -1.7f + i * 1.33f, back = z + 1.33f;
-                mesh.Quad(lot.Point(-x,z,h), lot.Point(x,z,h), lot.Point(x,back,h+.63f), lot.Point(-x,back,h+.63f), Tint(0x677e80));
-                mesh.Quad(lot.Point(-x,back,h), lot.Point(x,back,h), lot.Point(x,back,h+.63f), lot.Point(-x,back,h+.63f), Tint(0xb1d4ce));
+                mesh.Quad(lot.ModelPoint(-x,z,h), lot.ModelPoint(x,z,h), lot.ModelPoint(x,back,h+.63f), lot.ModelPoint(-x,back,h+.63f), Tint(0x677e80));
+                mesh.Quad(lot.ModelPoint(-x,back,h), lot.ModelPoint(x,back,h), lot.ModelPoint(x,back,h+.63f), lot.ModelPoint(-x,back,h+.63f), Tint(0xb1d4ce));
                 foreach (int side in Sides)
-                    mesh.Triangle(lot.Point(side*x,z,h),lot.Point(side*x,back,h),lot.Point(side*x,back,h+.63f),Tint(0x869693));
+                    mesh.Triangle(lot.ModelPoint(side*x,z,h),lot.ModelPoint(side*x,back,h),lot.ModelPoint(side*x,back,h+.63f),Tint(0x869693));
             }
-            Vector3 basePoint = lot.Point(x*.6f, 1.48f, h);
+            Vector3 basePoint = lot.ModelPoint(x*.6f, 1.48f, h);
             float top = 2.85f + lot.Style % 3 * .28f;
             StackSection(mesh, basePoint, 0, top-.88f, Tint(0x955f4c));
             StackSection(mesh, basePoint, top-.88f, top-.5f, Tint(0xe1c9a8));
@@ -80,8 +80,8 @@ namespace CityFoundry
         internal static void Box(MapMesh mesh, BuildingLot lot, float left, float right, float front, float back,
             float low, float high, Color color)
         {
-            Vector3 a = lot.Point(left,front,high), b = lot.Point(right,front,high);
-            Vector3 c = lot.Point(right,back,high), d = lot.Point(left,back,high);
+            Vector3 a = lot.ModelPoint(left,front,high), b = lot.ModelPoint(right,front,high);
+            Vector3 c = lot.ModelPoint(right,back,high), d = lot.ModelPoint(left,back,high);
             Vector3 drop = Vector3.down * (high-low);
             mesh.Quad(a,b,c,d,color);
             mesh.Quad(a,b,b+drop,a+drop,color*.92f);

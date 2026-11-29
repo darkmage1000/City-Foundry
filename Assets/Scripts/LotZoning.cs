@@ -5,7 +5,9 @@ namespace CityFoundry
 {
     internal sealed class BuildingLot
     {
-        public const float HalfDepth = 3.2f;
+        public readonly float HalfDepth;
+        public readonly BuildingLot Path;
+        readonly float extentX, extentZ;
         public readonly Vector3 Center, Along, Back;
         public readonly float HalfWidth;
         public readonly int Style;
@@ -18,16 +20,24 @@ namespace CityFoundry
         public BuildTool Use { get; private set; }
         public bool Zoned => Use != BuildTool.Road;
 
-        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false, Vector3 streetAddress = default)
+        public BuildingLot(Vector3 center, Vector3 along, Vector3 back, float halfWidth, bool remote = false, Vector3 streetAddress = default,
+            float halfDepth = 3.2f, BuildingLot path = null)
         {
             Remote = remote;
             StreetAddress = streetAddress;
             Center = center; Along = along; Back = back; HalfWidth = halfWidth;
+            HalfDepth = halfDepth;
+            Path = path;
+            extentX = RadiusOn(Vector3.right);
+            extentZ = RadiusOn(Vector3.forward);
             int seed = Mathf.RoundToInt(center.x * 11) * 397 ^ Mathf.RoundToInt(center.z * 17);
             Style = (seed & int.MaxValue) % 12;
         }
 
         public Vector3 Point(float x, float z, float y = 0) => Center + Along * x + Back * z + Vector3.up * y;
+
+        // The procedural models were authored on a 6.4-metre-deep lot.
+        public Vector3 ModelPoint(float x, float z, float y = 0) => Point(x, z * (HalfDepth / 3.2f), y);
 
         public bool Contains(Vector3 p, float margin = 0) =>
             Mathf.Abs(Vector3.Dot(p - Center, Along)) <= HalfWidth + margin &&
@@ -46,9 +56,16 @@ namespace CityFoundry
         public bool Overlaps(BuildingLot other)
         {
             Vector3 delta = other.Center - Center;
+            if (Mathf.Abs(delta.x) >= extentX + other.extentX || Mathf.Abs(delta.z) >= extentZ + other.extentZ) return false;
             bool Separated(Vector3 axis) => Mathf.Abs(Vector3.Dot(delta, axis)) >= RadiusOn(axis) + other.RadiusOn(axis);
             return !(Separated(Along) || Separated(Back) || Separated(other.Along) || Separated(other.Back));
         }
+
+        public bool Conflicts(BuildingLot other) => Overlaps(other)
+            || (Path != null && Path.Overlaps(other))
+            || (other.Path != null && Overlaps(other.Path));
+
+        public bool BlocksAccessOrSite(Road road) => Blocks(road) || (Path != null && Path.Blocks(road));
 
         public bool Blocks(Road road)
         {
@@ -87,41 +104,107 @@ namespace CityFoundry
         readonly int[] completed = new int[(int)BuildTool.Sewage + 1];
         public int Count(BuildTool use) => completed[(int)use];
 
+        public const float CellSize = 4f;
+        public const int MaxRows = 4;
+
         public void Survey(RoadNetwork roads)
         {
             available.Clear();
-            for (int r = 0; r < roads.Segments.Count; r++)
+            // Give both banks of every street first choice on their frontage before filling interiors.
+            var streets = new List<int>();
+            for (int i = 0; i < roads.Segments.Count; i++)
+                if (roads.Segments[i].Profile.Frontage) streets.Add(i);
+            streets.Sort((a, b) => CompareStreets(roads.Segments[a], roads.Segments[b]));
+            for (int row = 0; row < MaxRows; row++)
+                foreach (int index in streets) SurveyRow(roads, index, row);
+        }
+
+        static int ComparePoints(Vector2Int a, Vector2Int b) =>
+            a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y);
+
+        static (Vector2Int start, Vector2Int end) Ends(Road road) =>
+            ComparePoints(road.Start, road.End) < 0 ? (road.Start, road.End) : (road.End, road.Start);
+
+        static int CompareStreets(Road a, Road b)
+        {
+            var first = Ends(a);
+            var second = Ends(b);
+            int order = ComparePoints(first.start, second.start);
+            return order != 0 ? order : ComparePoints(first.end, second.end);
+        }
+
+        void SurveyRow(RoadNetwork roads, int index, int row)
+        {
+            Road road = roads.Segments[index];
+            var ends = Ends(road);
+            Vector3 start = RoadNetwork.World(ends.start);
+            Vector3 along = (RoadNetwork.World(ends.end) - start).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, along);
+            float curb = road.Profile.Radius + .10f;
+            float depth = (row + .5f) * CellSize;
+            for (int side = -1; side <= 1; side += 2)
             {
-                Road road = roads.Segments[r];
-                if (!road.Profile.Frontage) continue;
-                Vector3 start = RoadNetwork.World(road.Start);
-                Vector3 along = (RoadNetwork.World(road.End) - start).normalized;
-                Vector3 right = Vector3.Cross(Vector3.up, along);
-                int count = Mathf.Max(1, Mathf.RoundToInt(road.Length / 7.5f));
-                float pitch = road.Length / count;
-                for (int i = 0; i < count; i++)
+                Vector3 back = right * side;
+                bool AtJunction(float t)
                 {
-                    Vector3 curb = start + along * ((i + .5f) * pitch);
-                    for (int side = -1; side <= 1; side += 2)
+                    Vector3 point = start + along * t + back * (curb + CellSize / 2);
+                    for (int i = 0; i < roads.Segments.Count; i++)
                     {
-                        Vector3 back = right * side;
-                        Vector3 center = curb + back * (road.Profile.Radius + .25f + BuildingLot.HalfDepth);
-                        var lot = new BuildingLot(center, along, back, pitch * .5f - .18f, streetAddress: curb);
-                        if (Fits(lot, roads, r)) available.Add(lot);
+                        if (i == index) continue;
+                        Road other = roads.Segments[i];
+                        var axis = new UtilitySpan(RoadNetwork.World(other.Start), RoadNetwork.World(other.End));
+                        float clearance = other.Profile.Radius + .32f;
+                        if ((axis.Closest(point) - point).sqrMagnitude < clearance * clearance) return true;
                     }
+                    return false;
+                }
+                float first = 0, last = road.Length;
+                while (first < last && AtJunction(first)) first += .25f;
+                while (last > first && AtJunction(last)) last -= .25f;
+                if (last - first < 2.2f) continue;
+                int columns = Mathf.Max(1, Mathf.RoundToInt((last - first) / CellSize));
+                float pitch = (last - first) / columns;
+                for (int col = 0; col < columns; col++)
+                {
+                    float low = first + col * pitch, high = first + (col + 1) * pitch;
+                    bool pathAtEnd = col % 2 == 0;
+                    bool TrySite(float left, float end, bool pathOnRight)
+                    {
+                        float lane = pathOnRight ? end : left;
+                        left += pathOnRight ? .05f : .43f;
+                        end -= pathOnRight ? .43f : .05f;
+                        if (end - left < 1.65f) return false;
+                        Vector3 address = start + along * lane;
+                        Vector3 pathStart = address + back * curb;
+                        var path = new BuildingLot(pathStart + back * (depth / 2), along, back, .31f,
+                            halfDepth: depth / 2);
+                        Vector3 center = start + along * ((left + end) / 2) + back * (curb + depth);
+                        var lot = new BuildingLot(center, along, back, (end - left) / 2,
+                            streetAddress: address, halfDepth: CellSize / 2 - .06f, path: path);
+                        if (!Fits(lot, roads, index)) return false;
+                        available.Add(lot);
+                        return true;
+                    }
+
+                    if (TrySite(low, high, pathAtEnd)) continue;
+                    // Trim either end at junctions and the coast. Keep a usable entrance on the clear side.
+                    if (TrySite(low + .85f, high, true) || TrySite(low, high - .85f, false)) continue;
+                    if (!TrySite(low + 1.75f, high, true)) TrySite(low, high - 1.75f, false);
                 }
             }
         }
 
-        bool Fits(BuildingLot lot, RoadNetwork roads, int frontage)
+        bool Fits(BuildingLot lot, RoadNetwork roads, int frontage, bool checkAvailable = true)
         {
-            if (!lot.InsideSurvey()) return false;
+            if (!lot.InsideSurvey() || (lot.Path != null && !lot.Path.InsideSurvey())) return false;
             for (int r = 0; r < roads.Segments.Count; r++)
-                if (r != frontage && lot.Blocks(roads.Segments[r])) return false;
-            foreach (var other in marked) if (lot.Overlaps(other)) return false;
-            foreach (var other in available) if (lot.Overlaps(other)) return false;
+                if (r != frontage && lot.BlocksAccessOrSite(roads.Segments[r])) return false;
+            foreach (var other in marked) if (lot.Conflicts(other)) return false;
+            if (checkAvailable)
+                foreach (var other in available) if (lot.Conflicts(other)) return false;
             return true;
         }
+
 
         public BuildingLot At(Vector3 world)
         {
@@ -133,14 +216,15 @@ namespace CityFoundry
         public BuildingLot FieldSite(Vector2Int cell, RoadNetwork roads)
         {
             var lot = new BuildingLot(RoadNetwork.World(cell),Vector3.right,Vector3.forward,3.2f,true);
-            return Fits(lot,roads,-1) ? lot : null;
+            return Fits(lot,roads,-1,checkAvailable: false) ? lot : null;
         }
 
         public bool MarkField(BuildingLot lot, BuildTool use, float now, RoadNetwork roads)
         {
-            if (lot == null || !lot.Remote || !CityServices.IsFacility(use) || !Fits(lot,roads,-1)) return false;
+            if (lot == null || !lot.Remote || !CityServices.IsFacility(use) || !Fits(lot,roads,-1,checkAvailable: false)) return false;
             lot.Mark(use,now);
             marked.Add(lot);
+            Survey(roads);
             return true;
         }
 
@@ -176,13 +260,13 @@ namespace CityFoundry
 
         public bool BlocksRoad(Road road)
         {
-            foreach (var lot in marked) if (lot.Blocks(road)) return true;
+            foreach (var lot in marked) if (lot.BlocksAccessOrSite(road)) return true;
             return false;
         }
 
         public bool ClearsTree(Vector3 point)
         {
-            foreach (var lot in marked) if (lot.Contains(point, .9f)) return true;
+            foreach (var lot in marked) if (lot.Contains(point, .9f) || (lot.Path != null && lot.Path.Contains(point, .65f))) return true;
             return false;
         }
     }
