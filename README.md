@@ -25,6 +25,12 @@ Press **T** for Railway. Select **Lay track**, then click the start and end of a
 
 Choose **Build station** and click two different points on connected track. Each station costs $1,500. One passenger shuttle serves every station on that connected network, pauses at platforms, and follows the city clock. The Railway panel shows station arrivals. Press **Z** to undo a purchase and recalculate service.
 
+## Residents and local trips
+
+Each completed home has a named resident, a driveway and a household car. Residents can work at a reachable shop or factory, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
+
+Press **I** or choose **People**, then click a resident, their car or their house. The card shows their name, house number, occupation, workplace and current task. **Home** centers the house, **Locate** finds the resident, and **Next** selects another resident. You can also pick a household directly while the road tool is idle. Hold **Shift** to start a road at the pointer instead.
+
 ## Garbage collection
 
 Press **J** or open **City services → Sanitation**. Each completed home produces one bin every ten city seconds, each shop two, and each factory three. The sanitation view shows waiting bins, landfill space and the last collection. Rust outlines flag properties waiting for pickup. Backlogs above two bins reduce property assessments by one percent per additional bin, up to 20%.

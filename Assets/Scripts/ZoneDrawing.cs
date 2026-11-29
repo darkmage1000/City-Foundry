@@ -29,7 +29,7 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available)
                     if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
             if (CitySanitation.IsView(tool))
@@ -64,7 +64,7 @@ namespace CityFoundry
             pointer.Clear();
             if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
-            else if (tool != BuildTool.Sanitation && tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
+            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
             {
                 if (lot.Path != null)
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
@@ -152,7 +152,11 @@ namespace CityFoundry
             else if (CitySafety.IsStation(lot.Use)) DrawStation(lot);
             else if (CityEducation.IsSchool(lot.Use)) DrawSchool(lot);
             else if (CityServices.IsFacility(lot.Use)) UtilityDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
-            else WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
+            else
+            {
+                WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
+                if (lot.Completed && lot.Path!=null) DrawDriveway(lot);
+            }
         }
 
         void DrawSchool(BuildingLot lot)
@@ -274,9 +278,38 @@ namespace CityFoundry
             }
         }
 
+        void DrawDriveway(BuildingLot lot)
+        {
+            if (Residents.SideDrive(lot))
+            {
+                float side = Residents.DriveSide(lot);
+                float x = side*(lot.HalfWidth-.37f);
+                Vector3 turn = lot.Point(x,-lot.HalfDepth+.38f,.118f);
+                float lane = Vector3.Dot(lot.StreetAddress-lot.Center,lot.Along);
+                Vector3 entry = lot.Point(lane,-lot.HalfDepth+.38f,.118f);
+                buildings.Strip(lot.Point(x,1.06f,.118f),turn,.71f,Tint(0xb5b6ab));
+                buildings.Strip(turn,entry,.67f,Tint(0xb5b6ab));
+                buildings.Strip(entry,lot.Path.Point(0,-lot.Path.HalfDepth,.118f),.59f,Tint(0xb5b6ab));
+                return;
+            }
+            float z = -lot.HalfDepth+.43f;
+            float accessX = Vector3.Dot(lot.StreetAddress-lot.Center,lot.Along);
+            Vector3 mouth = lot.Point(accessX,z,.118f);
+            float opposite = accessX > 0 ? -lot.HalfWidth+.10f : lot.HalfWidth-.10f;
+            buildings.Strip(mouth,lot.Point(opposite,z,.118f),.67f,Tint(0xb5b6ab));
+            buildings.Strip(mouth,lot.Path.Point(0,-lot.Path.HalfDepth,.118f),.59f,Tint(0xb5b6ab));
+        }
+
         void DrawHouse(BuildingLot lot)
         {
-            float x = Mathf.Min(lot.HalfWidth * .86f, 2.55f), z = lot.HalfDepth * (.66f + (lot.Style % 3) * .03f);
+            float x = Mathf.Min(lot.HalfWidth * .86f, 2.55f), z = lot.HalfDepth * (.52f + (lot.Style % 3) * .025f);
+            float setback = .41f;
+            float shift = 0;
+            if (Residents.SideDrive(lot))
+            {
+                shift = -Residents.DriveSide(lot)*.40f;
+                x = Mathf.Min(x,lot.HalfWidth-.58f);
+            }
             Ground(buildings, lot, lot.HalfWidth, lot.HalfDepth, .055f, Tint(0x99b988));
             Border(buildings, lot, Tint(0x739b73), .12f, .065f);
             if (lot.Completed)
@@ -285,13 +318,15 @@ namespace CityFoundry
                 buildings.Quad(lot.Point(-x,-z,.07f), lot.Point(edge,-z+.22f,.07f),
                     lot.Point(edge,z+.55f,.07f), lot.Point(-x,z+.36f,.07f), Tint(0x84a27c));
             }
-            Ground(buildings, lot, x + .12f, z + .12f, .08f, Tint(0xc8baa0));
-            buildings.Strip(lot.Point(0, -lot.HalfDepth, .08f), lot.Point(0, -z, .08f), .78f, Tint(0xddcfb5));
+            buildings.Quad(lot.Point(shift-x-.12f,setback-z-.12f,.08f),lot.Point(shift+x+.12f,setback-z-.12f,.08f),
+                lot.Point(shift+x+.12f,setback+z+.12f,.08f),lot.Point(shift-x-.12f,setback+z+.12f,.08f),Tint(0xc8baa0));
+            if (lot.Completed) DrawDriveway(lot);
+            buildings.Strip(lot.Point(0, -lot.HalfDepth, .08f), lot.Point(0, setback-z, .08f), .78f, Tint(0xddcfb5));
             if (!lot.Completed) return;
 
             float eave = 2.05f + (lot.Style % 2) * .42f, ridge = eave + 1.3f;
             Color wall = Tint(Walls[lot.Style % Walls.Length]), roof = Tint(Roofs[lot.Style % Roofs.Length]);
-            Vector3 P(float u, float v, float h) => lot.Point(u, v, h);
+            Vector3 P(float u, float v, float h) => lot.Point(u+shift, v+setback, h);
             buildings.Quad(P(-x,-z,.09f), P(x,-z,.09f), P(x,-z,eave), P(-x,-z,eave), wall);
             buildings.Quad(P(-x,z,.09f), P(x,z,.09f), P(x,z,eave), P(-x,z,eave), wall * .92f);
             foreach (int side in Sides)
@@ -331,8 +366,8 @@ namespace CityFoundry
                 float middle = side * x * .65f;
                 Front(middle-.25f, middle+.25f, .79f, 1.43f, glass);
             }
-            Vector3 hedgeStart = P(-lot.HalfWidth + .34f, lot.HalfDepth - .25f, .19f);
-            Vector3 hedgeEnd = P(lot.HalfWidth * .64f, lot.HalfDepth - .25f, .19f);
+            Vector3 hedgeStart = lot.Point(-lot.HalfWidth + .34f, lot.HalfDepth - .25f, .19f);
+            Vector3 hedgeEnd = lot.Point(lot.HalfWidth * .64f, lot.HalfDepth - .25f, .19f);
             buildings.Strip(hedgeStart, hedgeEnd, .4f, Tint(0x688961));
         }
 

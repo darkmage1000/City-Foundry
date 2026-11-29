@@ -19,6 +19,7 @@ namespace CityFoundry
         }
 
         readonly StreetRoutes streets=new();
+        public StreetRoutes Streets => streets;
         readonly List<Vehicle> vehicles=new();
         int serial;
         static readonly int[] Paint={0xe6c58b,0x739aaf,0xf0e7d4,0xb76852,0x708c80,0x8794a3};
@@ -96,19 +97,6 @@ namespace CityFoundry
                 car.Limits.Add(speed);
             }
 
-            void AddLanes(List<Vector3> centers)
-            {
-                for (int i = 1; i < centers.Count; i++)
-                {
-                    Vector3 a = centers[i - 1], b = centers[i];
-                    Vector3 forward = (b - a).normalized;
-                    var profile = streets.Profile(a, b);
-                    Vector3 side = Vector3.Cross(Vector3.up, forward).normalized * profile.LaneOffset(trip);
-                    float inset = Mathf.Min(1.7f, Vector3.Distance(a, b) * .2f);
-                    Add(a + side + forward * inset, profile.Speed);
-                    Add(b + side - forward * inset, profile.Speed);
-                }
-            }
 
             int sign = car.North ? 1 : -1;
             Add(Interstate.Lane(car.North, -sign * Interstate.Extent), 14);
@@ -117,10 +105,10 @@ namespace CityFoundry
             var arterial = Interstate.Arterial(!car.North);
             var centers = new List<Vector3>(arterial);
             centers.AddRange(arrival.GetRange(1, arrival.Count - 1));
-            AddLanes(centers);
+            streets.AddLanes(centers,trip,Add);
             System.Array.Reverse(arterial);
             for (int i = 1; i < arterial.Length; i++) departure.Add(arterial[i]);
-            AddLanes(departure);
+            streets.AddLanes(departure,trip,Add);
             var exit = Interstate.Ramp(car.North, false);
             for (int i = exit.Length - 1; i >= 0; i--) Add(exit[i], 5.4f);
             Add(Interstate.Lane(car.North, sign * Interstate.Extent), 14);
@@ -146,10 +134,20 @@ namespace CityFoundry
             }
         }
 
-        public void Step(float dt)
+        readonly LaneTraffic lanes = new();
+
+        public void Step(float dt, Residents residents)
         {
             int steps = Mathf.Max(1, Mathf.CeilToInt(dt / .1f));
-            for (int i = 0; i < steps; i++) MoveVehicles(dt / steps);
+            for (int i=0; i<steps; i++)
+            {
+                lanes.Clear();
+                foreach (var car in vehicles) lanes.Add(car.Position,car.Heading);
+                foreach (var person in residents.People)
+                    if (person.OnRoad) lanes.Add(person.Car,person.CarFacing);
+                MoveVehicles(dt/steps);
+                residents.Step(dt/steps,lanes);
+            }
         }
 
         void MoveVehicles(float dt)
@@ -157,15 +155,7 @@ namespace CityFoundry
             foreach(var car in vehicles)
             {
                 float speed=car.Limits.Count > 0 ? car.Limits[car.Next] : 14f;
-                foreach(var lead in vehicles)
-                {
-                    if(lead==car) continue;
-                    Vector3 delta=lead.Position-car.Position;
-                    if(delta.sqrMagnitude>20 || Vector3.Dot(car.Heading,lead.Heading)<.7f) continue;
-                    float forward=Vector3.Dot(delta,car.Heading);
-                    if(forward<=.01f || (delta-car.Heading*forward).sqrMagnitude>.52f) continue;
-                    speed=Mathf.Min(speed,Mathf.Max(0,forward-2.65f)*3);
-                }
+                speed=lanes.Limit(car.Position,car.Heading,speed);
                 car.Speed=Mathf.MoveTowards(car.Speed,speed,dt*(speed<car.Speed ? 30 : 5));
                 float remaining=car.Speed*dt;
                 while(remaining>0)

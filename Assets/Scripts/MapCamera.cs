@@ -22,10 +22,12 @@ namespace CityFoundry
             ApplyPose();
         }
 
-        public Vector3 GroundAt(Vector3 screen)
+        public Vector3 ScreenPoint(Vector3 world) => view.WorldToScreenPoint(world);
+
+        public Vector3 GroundAt(Vector3 screen, float height = 0)
         {
             Ray ray = view.ScreenPointToRay(screen);
-            return ray.origin + ray.direction * (-ray.origin.y / ray.direction.y);
+            return ray.origin + ray.direction * ((height-ray.origin.y) / ray.direction.y);
         }
 
         public void FocusAt(Vector3 point)

@@ -22,11 +22,32 @@ namespace CityFoundry
                 var profile = road.Profile;
                 Vector3 start = RoadNetwork.World(road.Start, .09f), end = RoadNetwork.World(road.End, .09f);
                 RoundedStrip(built, start, end, profile.Radius * 2, Tint(profile.Shoulder));
+                if (profile.Sidewalks) Sidewalks(built,start,end,profile);
                 start.y = end.y = .12f;
                 RoundedStrip(built, start, end, profile.Pavement, Tint(profile.Surface));
                 MarkRoad(road, roads, start, end);
             }
             built.Apply();
+        }
+
+        static void Sidewalks(MapMesh mesh, Vector3 start, Vector3 end, RoadProfile profile)
+        {
+            Vector3 along = (end-start).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up,along);
+            float length = Vector3.Distance(start,end);
+            for (int sign=-1; sign<=1; sign+=2)
+            {
+                Vector3 across = side*sign;
+                Vector3 edge = start + across*(profile.Pavement/2) + Vector3.up*.015f;
+                Vector3 middle = edge + across*(profile.Verge/2);
+                mesh.Strip(middle,middle+along*length,profile.Verge,Tint(0xc9c6b8));
+                mesh.Strip(edge,edge+along*length,.11f,Tint(0xf0e7cf));
+                for (float d=1.8f; d<length; d+=1.8f)
+                {
+                    Vector3 joint = edge + along*d + Vector3.up*.003f;
+                    mesh.Strip(joint+across*.07f,joint+across*(profile.Verge-.04f),.045f,Tint(0x949c91));
+                }
+            }
         }
 
         void MarkRoad(Road road, RoadNetwork roads, Vector3 start, Vector3 end)
