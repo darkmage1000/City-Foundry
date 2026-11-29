@@ -6,17 +6,18 @@ namespace CityFoundry
     internal readonly struct PropertyValue
     {
         public const float ParkRadius = 24, IndustryRadius = 20;
-        public readonly int Base, ParkBonus, SchoolBonus, IndustryPenalty, ServicePenalty;
-        public int Percent => 100 + ParkBonus + SchoolBonus - IndustryPenalty - ServicePenalty;
+        public readonly int Base, ParkBonus, SchoolBonus, IndustryPenalty, ServicePenalty, TrashPenalty;
+        public int Percent => 100 + ParkBonus + SchoolBonus - IndustryPenalty - ServicePenalty - TrashPenalty;
         public int Assessed => Mathf.RoundToInt(Base * Percent / 100f);
 
-        PropertyValue(int basis, int park, int school, int industry, int services)
+        PropertyValue(int basis, int park, int school, int industry, int services, int trash)
         {
             Base = basis;
             ParkBonus = park;
             SchoolBonus = school;
             IndustryPenalty = industry;
             ServicePenalty = services;
+            TrashPenalty = trash;
         }
 
         static float Influence(Vector3 point, List<Vector3> sources, float radius)
@@ -38,7 +39,7 @@ namespace CityFoundry
             if ((lot.Supply & Supply.Power) == 0) services += 8;
             if ((lot.Supply & Supply.Water) == 0) services += 8;
             if ((lot.Supply & Supply.Sewage) == 0) services += 8;
-            return new PropertyValue(basis, park, lot.Campus != null ? 10 : 0, industry, services);
+            return new PropertyValue(basis, park, lot.Campus != null ? 10 : 0, industry, services, Mathf.Clamp(lot.Trash - 2, 0, 20));
         }
     }
 }

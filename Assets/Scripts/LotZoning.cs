@@ -12,7 +12,9 @@ namespace CityFoundry
         public readonly float HalfWidth;
         public readonly int Style;
         public readonly bool Remote, WaterfrontFrontage;
-        public bool Accepts(BuildTool use) => !Waterfront.Required(use) || WaterfrontFrontage;
+        public int Trash { get; internal set; }
+        public bool Accepts(BuildTool use) => (!Waterfront.Required(use) || WaterfrontFrontage) &&
+            (!CitySanitation.IsFacility(use) || (Path != null && Path.HalfDepth <= LotZoning.CellSize / 4));
         public readonly Vector3 StreetAddress;
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
@@ -114,7 +116,7 @@ namespace CityFoundry
         int completedCount;
         public readonly CityRail Rail = new();
         public int PeakSize { get; private set; }
-        readonly int[] completed = new int[(int)BuildTool.LaunchPad + 1];
+        readonly int[] completed = new int[(int)BuildTool.Incinerator + 1];
         public bool Unlocked(BuildTool tool) => PeakSize >= CityProjects.For(tool).Milestone;
         public int Count(BuildTool use) => completed[(int)use];
 
@@ -259,6 +261,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
+            if (use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
             if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);
@@ -283,6 +286,7 @@ namespace CityFoundry
         public void UndoLastLot(RoadNetwork roads)
         {
             if (marked.Count == 0) return;
+            CitySanitation.ReturnStoredWaste(marked[^1], marked);
             if (marked[^1].Completed) { completed[(int)marked[^1].Use]--; completedCount--; }
             marked.RemoveAt(marked.Count - 1);
             Survey(roads);

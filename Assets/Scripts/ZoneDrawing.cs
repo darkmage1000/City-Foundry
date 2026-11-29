@@ -29,9 +29,13 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (!CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available)
                     if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
+            if (CitySanitation.IsView(tool))
+                foreach (var lot in zoning.Marked)
+                    if (lot.Completed && CityBudget.IsZone(lot.Use))
+                        Border(outlines,lot,Tint(lot.Trash > 0 ? 0xbc684a : 0x46866b),.24f,.21f);
             if (tool == BuildTool.Education || CityEducation.IsSchool(tool))
                 foreach (var lot in zoning.Marked)
                     if (lot.Completed && lot.Use == BuildTool.Residential && (tool == BuildTool.Education || lot.StudentLevel == tool))
@@ -45,8 +49,9 @@ namespace CityFoundry
                 Supply selected = tool == BuildTool.Line ? Supply.Power : tool == BuildTool.Trench ? Supply.Water | Supply.Sewage : CityServices.Service(tool);
                 foreach (var lot in zoning.Marked)
                 {
-                    if (!lot.Completed || lot.Use == BuildTool.Park || CityProjects.IsProject(lot.Use)) continue;
+                    if (!lot.Completed || lot.Use == BuildTool.Landfill || lot.Use == BuildTool.Park || CityProjects.IsProject(lot.Use)) continue;
                     if (CityServices.IsFacility(lot.Use) && lot.Use != tool) continue;
+                    if (lot.Use == BuildTool.Incinerator && selected != Supply.Power) continue;
                     bool supplied = (lot.Supply & selected) == selected;
                     Border(outlines, lot, Tint(supplied ? 0x28775e : 0xb64d36), .34f, .19f);
                 }
@@ -59,7 +64,7 @@ namespace CityFoundry
             pointer.Clear();
             if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
-            else if (tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
+            else if (tool != BuildTool.Sanitation && tool != BuildTool.Values && tool != BuildTool.Safety && tool != BuildTool.Education && lot != null && !lot.Zoned)
             {
                 if (lot.Path != null)
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
@@ -90,6 +95,7 @@ namespace CityFoundry
             {
                 if (lot.Path != null) DrawAccess(lot);
                 DrawLot(lot);
+                if (CityBudget.IsZone(lot.Use) && lot.Trash >= 4) WasteDrawing.DrawBags(buildings, lot);
                 if (lot.Incident != Incident.None) DrawIncident(lot);
             }
             buildings.Apply();
@@ -140,6 +146,7 @@ namespace CityFoundry
                 return;
             }
             if (lot.Use == BuildTool.Residential) DrawHouse(lot);
+            else if (CitySanitation.IsFacility(lot.Use)) WasteDrawing.Draw(buildings,lot);
             else if (lot.Use == BuildTool.Park) DrawPark(lot);
             else if (CityProjects.IsProject(lot.Use)) ProjectDrawing.Draw(buildings, lot);
             else if (CitySafety.IsStation(lot.Use)) DrawStation(lot);

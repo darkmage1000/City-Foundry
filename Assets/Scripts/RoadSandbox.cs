@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -15,6 +15,7 @@ namespace CityFoundry
         readonly CityBudget budget = new();
         readonly CityClock clock = new();
         readonly CitySafety safety = new();
+        readonly CitySanitation sanitation = new();
         readonly CityEducation education = new();
         readonly RoadHud hud = new();
         CoastalMap map;
@@ -56,6 +57,12 @@ namespace CityFoundry
             float cityDelta = clock.Advance(Time.deltaTime);
             long previousCash = budget.Cash;
             budget.Advance(cityDelta);
+            if (sanitation.Advance(cityDelta, zoning.Marked))
+            {
+                budget.Assess(zoning.Marked);
+                zoneDrawing.Rebuild(zoning);
+                if (CitySanitation.IsView(tool) || tool == BuildTool.Values) zoneDrawing.ShowFrontage(zoning, tool);
+            }
             if (education.Advance(cityDelta, zoning.Marked))
             {
                 budget.Assess(zoning.Marked);
@@ -72,6 +79,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
             if (Input.GetKeyDown(KeyCode.H)) ToggleSafety();
+            if (Input.GetKeyDown(KeyCode.J)) ToggleSanitation();
             if (Input.GetKeyDown(KeyCode.E)) SetTool(tool == BuildTool.Education ? BuildTool.Road : BuildTool.Education);
             if (Input.GetKeyDown(KeyCode.F)) SetTool(BuildTool.Firehouse);
             if (Input.GetKeyDown(KeyCode.L)) SetTool(BuildTool.Police);
@@ -136,6 +144,7 @@ namespace CityFoundry
         {
             traffic.NetworkChanged(roads, zoning, removed);
             safety.Refresh(zoning.Marked);
+            sanitation.Refresh(zoning.Marked);
             education.Enroll(zoning.Marked);
             budget.Assess(zoning.Marked);
         }
@@ -244,7 +253,7 @@ namespace CityFoundry
                 hoverLot = lot;
                 zoneDrawing.Hover(lot, tool);
             }
-            if (tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education) return;
+            if (tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return;
             bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
@@ -317,6 +326,8 @@ namespace CityFoundry
             linkDrawing.Refresh(tool,roads,zoning);
             zoneDrawing.ShowFrontage(zoning, tool);
         }
+
+        void ToggleSanitation() => SetTool(CitySanitation.IsView(tool) ? BuildTool.Road : BuildTool.Sanitation);
 
         void ToggleSafety() => SetTool(tool == BuildTool.Safety ? BuildTool.Road : BuildTool.Safety);
 
@@ -391,7 +402,7 @@ namespace CityFoundry
 
         string PriceLabel()
         {
-            if (tool == BuildTool.Safety || tool == BuildTool.Education) return "";
+            if (tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return "";
             if (tool == BuildTool.Values)
                 return hoverLot?.Value.Base > 0 ? $"Assessed {CityBudget.Money(hoverLot.Value.Assessed)}" : "";
             int price;
@@ -416,6 +427,8 @@ namespace CityFoundry
             if (tool == BuildTool.RailStation) return "Station · Click a track point away from roads";
             if (CityProjects.IsProject(tool))
                 return CityProjects.For(tool).Name + (tool == BuildTool.Dock ? " · Click the eastern shoreline" : " · Click clear ground inside the grid");
+            if (CitySanitation.IsView(tool)) return tool == BuildTool.Sanitation || hoverLot?.Zoned == true
+                ? CitySanitation.Describe(hoverLot) : "Click a highlighted curbside lot on the collection network";
             if (tool == BuildTool.Education) return education.Describe(hoverLot);
             if (CityEducation.IsSchool(tool)) return hoverLot?.Zoned == true ? education.Describe(hoverLot)
                 : $"{CityEducation.Name(tool)} · {CityEducation.Seats(tool)} seats · {CityEducation.Reach(tool)} m reach";
@@ -427,7 +440,7 @@ namespace CityFoundry
                 if (hoverLot?.Value.Base > 0)
                 {
                     var value = hoverLot.Value;
-                    return $"Base {CityBudget.Money(value.Base)} · Park +{value.ParkBonus}% · School +{value.SchoolBonus}% · Industry −{value.IndustryPenalty}% · Utilities −{value.ServicePenalty}%";
+                    return $"{CityBudget.Money(value.Base)} · Park +{value.ParkBonus}% · School +{value.SchoolBonus}% · Industry −{value.IndustryPenalty}% · Utils −{value.ServicePenalty}% · Trash −{value.TrashPenalty}%";
                 }
                 return "Hover over a completed home, shop, or factory to see its assessment";
             }
@@ -462,9 +475,12 @@ namespace CityFoundry
         void OnGUI()
         {
             if (roadDrawing == null) return;
-            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education);
+            var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education, sanitation);
             switch (action)
             {
+                case RoadHud.Action.Sanitation: ToggleSanitation(); break;
+                case RoadHud.Action.Landfill: SetTool(BuildTool.Landfill); break;
+                case RoadHud.Action.Incinerator: SetTool(BuildTool.Incinerator); break;
                 case RoadHud.Action.Coast: mapCamera.FocusAt(new Vector3(Waterfront.BankX(32) - 8,0,32)); break;
                 case RoadHud.Action.Projects: ToggleProjects(false); break;
                 case RoadHud.Action.Rail: ToggleProjects(true); break;

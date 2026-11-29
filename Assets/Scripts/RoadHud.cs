@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
@@ -32,14 +32,15 @@ namespace CityFoundry
         static Rect ShorePanel => new(Treasury.x,Treasury.yMax+4,Treasury.width,48);
         bool safetyOpen;
         Rect SafetyPanel => new(Services.x, Services.yMax + 4, Services.width, safetyOpen ? 88 : 31);
-        bool educationOpen;
+        bool educationOpen, sanitationOpen;
+        Rect SanitationPanel => new(Services.x, (educationOpen ? EducationPanel.yMax : SafetyPanel.yMax)+4, Services.width, sanitationOpen ? 158 : 31);
         Rect EducationPanel => new(Services.x, SafetyPanel.yMax + 4, Services.width, 186);
         static Rect Hint => new((W - 640) / 2, H - 36, 640, 18);
 
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -282,7 +283,33 @@ namespace CityFoundry
             return action;
         }
 
-        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety, CityEducation education)
+        Action DrawSanitation(BuildTool tool, CitySanitation waste, int peakSize)
+        {
+            Rect r = SanitationPanel;
+            Box(r, Ink);
+            Action action = Action.None;
+            if (ToolButton(new Rect(r.x+4,r.y+3,134,25),"J   Sanitation",sanitationOpen)) action = Action.Sanitation;
+            GUI.Label(new Rect(r.x+149,r.y+4,215,22), $"{waste.Waiting} bins awaiting pickup", body);
+            if (!sanitationOpen) return action;
+            GUI.Label(new Rect(r.x+9,r.y+33,357,21), $"Landfills   {waste.Stored} / {waste.Capacity} bins stored",body);
+            GUI.Label(new Rect(r.x+9,r.y+56,357,21), $"Last pickup   {waste.Collected} collected   ·   {waste.Burned} burned   ·   {waste.ActiveBurners} furnaces online",body);
+            if (ToolButton(new Rect(r.x+7,r.y+84,169,31),"Landfill   $3,000",tool==BuildTool.Landfill)) action = Action.Landfill;
+            Rect furnace = new(r.x+180,r.y+84,185,31);
+            if (peakSize >= CitySanitation.UnlockSize)
+            {
+                if (ToolButton(furnace,"Incinerator   $12,000",tool==BuildTool.Incinerator)) action = Action.Incinerator;
+            }
+            else
+            {
+                Box(furnace,Tint(0xd9dccc));
+                GUI.Label(furnace,$"Incinerator   {peakSize}/{CitySanitation.UnlockSize} lots",buttonDark);
+            }
+            GUI.Label(new Rect(r.x+9,r.y+119,358,17),"Monthly upkeep   $30 per landfill   ·   $120 per incinerator",body);
+            GUI.Label(new Rect(r.x+9,r.y+137,358,17),"Collection every 10 city seconds on connected streets.",small);
+            return action;
+        }
+
+        public Action Draw(BuildTool tool, RoadType roadType, string prompt, string price, CityBudget budget, CityClock clock, float length, LotZoning zoning, CitySafety safety, CityEducation education, CitySanitation sanitation)
         {
             Init();
             Matrix4x4 old = GUI.matrix;
@@ -347,6 +374,9 @@ namespace CityFoundry
                 var choice = DrawEducation(tool, education);
                 if (choice != Action.None) action = choice;
             }
+            sanitationOpen = CitySanitation.IsView(tool);
+            Action wasteAction = DrawSanitation(tool,sanitation,zoning.PeakSize);
+            if (wasteAction != Action.None) action = wasteAction;
             shoreTool = Waterfront.Required(tool);
             if (shoreTool && !BudgetOpen)
             {
@@ -365,10 +395,11 @@ namespace CityFoundry
             if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
             if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business", tool == BuildTool.Commercial)) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", tool == BuildTool.Industrial)) action = Action.Industrial;
-            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || educationOpen || tool == BuildTool.Park || tool == BuildTool.Values;
+            bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || educationOpen || sanitationOpen || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
                 BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
                 BuildTool.Line => "Power line", BuildTool.Trench => "Pipe trench", BuildTool.Park => "Pocket park",
+                BuildTool.Sanitation => "Sanitation", BuildTool.Landfill => "Landfill", BuildTool.Incinerator => "Incinerator",
                 BuildTool.Values => "Property values", BuildTool.Education => "Education", _ => CityEducation.IsSchool(tool) ? CityEducation.Name(tool) :
                     CitySafety.IsStation(tool) ? CitySafety.Name(tool) : "City services"
             };
@@ -384,6 +415,7 @@ namespace CityFoundry
                 if (ToolButton(new Rect(menu.x+474, menu.y+75, 159, 29), "M   Cemetery", tool==BuildTool.Cemetery)) action=Action.Cemetery;
                 if (ToolButton(new Rect(menu.x+6, menu.y+40, 160, 30), "P   Pocket park", tool==BuildTool.Park)) action=Action.Park;
                 if (ToolButton(new Rect(menu.x+170, menu.y+40, 160, 30), "V   Property values", tool==BuildTool.Values)) action=Action.Values;
+                if (ToolButton(new Rect(menu.x+487, menu.y+40, 146, 30), "J   Sanitation", sanitationOpen)) action=Action.Sanitation;
                 if (ToolButton(new Rect(menu.x+334, menu.y+40, 149, 30), "E   Schools", educationOpen)) action=Action.Education;
                 if (ToolButton(new Rect(menu.x+6, menu.y+5, 120, 30), "5  Power plant", tool==BuildTool.Power)) action=Action.Power;
                 if (ToolButton(new Rect(menu.x+129, menu.y+5, 122, 30), "6  Water works", tool==BuildTool.Water)) action=Action.Water;
@@ -427,6 +459,7 @@ namespace CityFoundry
                 hint = tool == BuildTool.Cemetery ? "Deathcare reopens bereaved homes   ·   Connected street required" :
                     $"Needs {CitySafety.Required(tool)}   ·   Green border: covered   ·   Rust border: outside service";
             if (tool == BuildTool.Safety) hint = "Orange: fire   ·   Blue: crime   ·   Red: illness   ·   Purple: deathcare   ·   Gray: repairs";
+            if (sanitationOpen) hint = tool == BuildTool.Incinerator ? "Needs electricity   ·   Spare capacity burns waste from connected landfills" : "Green: clear   ·   Rust: garbage waiting   ·   Full landfills stop collecting";
             if (educationOpen) hint = "Green: enrolled   ·   Rust: needs a seat   ·   Schools need a connected street and all three utilities";
             if (tool == BuildTool.Park) hint = "Park benefits taper with distance   ·   Nearest open park sets the bonus   ·   $10 monthly upkeep";
             if (tool == BuildTool.Values) hint = "Value versus base    ·    Green: above    ·    Gold: at base    ·    Rust: below";

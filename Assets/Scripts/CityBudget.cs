@@ -46,6 +46,7 @@ namespace CityFoundry
             },
             BuildTool.Residential => 300, BuildTool.Commercial => 600, BuildTool.Industrial => 900,
             BuildTool.Power => 8000, BuildTool.Water => 4000, BuildTool.Sewage => 5000,
+            BuildTool.Landfill => 3000, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
             _ when CityProjects.IsProject(tool) => CityProjects.For(tool).Cost,
             BuildTool.Line => 12, BuildTool.Trench => 20, BuildTool.Park => 1000,

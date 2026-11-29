@@ -73,10 +73,10 @@ namespace CityFoundry
             {
                 bool zone = CityBudget.IsZone(lot.Use);
                 bool school = CityEducation.IsSchool(lot.Use);
-                if ((!zone && !school && !CitySafety.IsStation(lot.Use)) || !power.TryGetValue(lot, out int id)) continue;
-                Supply required = zone || school ? Supply.All : CitySafety.Required(lot.Use);
+                if ((!zone && !school && !CitySafety.IsStation(lot.Use) && lot.Use != BuildTool.Incinerator) || !power.TryGetValue(lot, out int id)) continue;
+                Supply required = zone || school ? Supply.All : lot.Use == BuildTool.Incinerator ? Supply.Power : CitySafety.Required(lot.Use);
                 int demand = lot.Use switch {
-                    BuildTool.Industrial or BuildTool.College => 3, BuildTool.Commercial or BuildTool.High => 2, _ => 1
+                    BuildTool.Industrial or BuildTool.College or BuildTool.Incinerator => 3, BuildTool.Commercial or BuildTool.High => 2, _ => 1
                 };
                 var district = districts[id];
                 if ((required & Supply.Power) != 0 && district.Power.Allocate(demand)) lot.Supply |= Supply.Power;
@@ -91,6 +91,7 @@ namespace CityFoundry
 
         public static string Status(BuildingLot lot)
         {
+            if (CitySanitation.IsFacility(lot.Use)) return CitySanitation.Describe(lot);
             if (CityProjects.IsProject(lot.Use)) return "Landmark open";
             if (lot.Use == BuildTool.Park) return "Public park open";
             if (IsFacility(lot.Use))

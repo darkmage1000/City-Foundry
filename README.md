@@ -25,6 +25,14 @@ Press **T** for Railway. Select **Lay track**, then click the start and end of a
 
 Choose **Build station** and click two different points on connected track. Each station costs $1,500. One passenger shuttle serves every station on that connected network, pauses at platforms, and follows the city clock. The Railway panel shows station arrivals. Press **Z** to undo a purchase and recalculate service.
 
+## Garbage collection
+
+Press **J** or open **City services → Sanitation**. Each completed home produces one bin every ten city seconds, each shop two, and each factory three. The sanitation view shows waiting bins, landfill space and the last collection. Rust outlines flag properties waiting for pickup. Backlogs above two bins reduce property assessments by one percent per additional bin, up to 20%.
+
+Place a **landfill** on an empty curbside lot for **$3,000**, plus **$30 per month**. Each dump collects up to 24 bins per cycle from its connected streets and holds 360 bins. Once it fills up, another dump or an incinerator can take over collection.
+
+The **incinerator** unlocks at **24 completed homes, shops and factories**. It costs **$12,000** to build and **$120 per month**. Supply it with electricity on a connected street to burn up to 32 bins per cycle. It collects waiting garbage first, then uses spare capacity to empty connected landfills. Pausing the city pauses collection and garbage production.
+
 ## City budget
 
 New cities start paused. Lay out roads, zone lots, place utilities, and adjust taxes before starting the clock. Construction purchases come out of the treasury when placed. Taxes, upkeep, building completion, and traffic advance only while the city is running.
