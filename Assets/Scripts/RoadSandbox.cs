@@ -3,7 +3,8 @@ using UnityEngine;
 namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
-        Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education }
+        Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation }
 
     public sealed class RoadSandbox : MonoBehaviour
     {
@@ -22,6 +23,7 @@ namespace CityFoundry
         Interstate interstate;
         CityTraffic traffic;
         UtilityLinkDrawing linkDrawing;
+        RailDrawing railDrawing;
         Vector3? linkStart, linkHover;
         Vector2Int? fieldCell;
         BuildingLot fieldSite;
@@ -40,6 +42,7 @@ namespace CityFoundry
             map = new CoastalMap(transform, mapMaterial, roads, zoning);
             roadDrawing = new RoadDrawing(transform, mapMaterial);
             zoneDrawing = new ZoneDrawing(transform, mapMaterial);
+            railDrawing = new RailDrawing(transform, mapMaterial);
             linkDrawing = new UtilityLinkDrawing(transform,mapMaterial);
             roadDrawing.Rebuild(roads);
             interstate = new Interstate(transform, mapMaterial);
@@ -63,6 +66,8 @@ namespace CityFoundry
                 hover = null;
                 linkHover = null;
             }
+            if (Input.GetKeyDown(KeyCode.G)) ToggleProjects(false);
+            if (Input.GetKeyDown(KeyCode.T)) ToggleProjects(true);
             if (Input.GetKeyDown(KeyCode.B)) hud.ToggleBudget();
             if (Input.GetKeyDown(KeyCode.P)) SetTool(BuildTool.Park);
             if (Input.GetKeyDown(KeyCode.V)) SetTool(BuildTool.Values);
@@ -91,7 +96,15 @@ namespace CityFoundry
                 zoneDrawing.Rebuild(zoning);
                 zoneDrawing.ShowFrontage(zoning, tool);
             }
-            if (cityDelta > 0) traffic.Step(cityDelta);
+            if (cityDelta > 0)
+            {
+                traffic.Step(cityDelta);
+                if (zoning.Rail.Trains.Count > 0)
+                {
+                    zoning.Rail.Advance(cityDelta);
+                    railDrawing.DrawTrains(zoning.Rail);
+                }
+            }
             if (safety.Advance(cityDelta, zoning.Marked))
             {
                 budget.Assess(zoning.Marked);
@@ -102,8 +115,8 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
                 hud.BudgetOpen = false;
-                hud.RoadMenu = hud.UtilityMenu = false;
-                if (tool != BuildTool.Road && !linkStart.HasValue) SetTool(BuildTool.Road);
+                hud.ProjectMenu = hud.RailMenu = hud.RoadMenu = hud.UtilityMenu = false;
+                if (tool != BuildTool.Road && !linkStart.HasValue && !anchor.HasValue) SetTool(BuildTool.Road);
                 ClearPreview();
                 return;
             }
@@ -112,7 +125,8 @@ namespace CityFoundry
             bool inside = mouse.x >= 0 && mouse.x < Screen.width && mouse.y >= 0 && mouse.y < Screen.height;
             Vector3? world = inside && !hud.Covers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
             bool click = Input.GetMouseButtonDown(0);
-            if (click && hud.UtilityMenu) return;
+            if (click && (hud.UtilityMenu || hud.ProjectMenu || hud.RailMenu)) return;
+            if (CityRail.IsTool(tool)) { UpdateRail(world, click); return; }
             if (UtilityLinks.IsLink(tool)) UpdateLink(world,click);
             else if (tool != BuildTool.Road) UpdateZoning(world, click);
             else UpdateRoad(world, click);
@@ -132,7 +146,7 @@ namespace CityFoundry
             if (point == hover && !click) return;
             hover = point;
             bool onGrid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
-            blockedByLot = anchor.HasValue && onGrid && zoning.BlocksRoad(new Road(anchor.Value, point.Value, roadType));
+            blockedByLot = anchor.HasValue && onGrid && (zoning.BlocksRoad(new Road(anchor.Value, point.Value, roadType)) || zoning.Rail.BlocksRoad(new Road(anchor.Value, point.Value, roadType)));
             valid = onGrid && (!anchor.HasValue || (roads.CanPlace(anchor.Value, point.Value) && !blockedByLot));
             if (click && valid)
             {
@@ -152,6 +166,41 @@ namespace CityFoundry
             bool affordable = !anchor.HasValue || !point.HasValue || RoadCost(anchor.Value, point.Value) <= budget.Cash;
             roadDrawing.Preview(anchor, hover, (valid && affordable) || anchor == hover, roadType);
         }
+
+        void UpdateRail(Vector3? world, bool click)
+        {
+            Vector2Int? point = world.HasValue ? RoadNetwork.Snap(world.Value) : null;
+            if (anchor.HasValue && point.HasValue) point = CityRail.Align(anchor.Value, point.Value);
+            if (point == hover && !click) return;
+            hover = point;
+            var rail = zoning.Rail;
+            bool station = tool == BuildTool.RailStation;
+            valid = point.HasValue && RoadNetwork.IsBuildable(point.Value);
+            if (valid && station) valid = rail.CanStation(point.Value, roads, zoning.Marked);
+            if (valid && anchor.HasValue) valid = rail.CanTrack(anchor.Value, point.Value, roads, zoning.Marked);
+            if (click && valid && !station && !anchor.HasValue)
+            {
+                anchor = point;
+            }
+            else if (click && valid)
+            {
+                int cost = station ? CityBudget.UnitPrice(tool) : TrackCost(anchor.Value,point.Value);
+                if (budget.Purchase(tool, cost, () => station ? rail.PlaceStation(point.Value,roads,zoning.Marked)
+                    : rail.PlaceTrack(anchor.Value,point.Value,roads,zoning.Marked)))
+                {
+                    anchor = hover = null;
+                    zoning.Survey(roads);
+                    railDrawing.Rebuild(rail);
+                    map.UpdateWoodland(roads,zoning);
+                }
+            }
+            bool funded = station ? budget.Cash >= CityBudget.UnitPrice(tool)
+                : !anchor.HasValue || !point.HasValue || budget.Cash >= TrackCost(anchor.Value,point.Value);
+            railDrawing.Preview(anchor, hover, valid && funded);
+        }
+
+        static int TrackCost(Vector2Int a, Vector2Int b) =>
+            CityBudget.QuoteSpan(BuildTool.Track, new Road(a,b).Length);
 
         void UpdateLink(Vector3? world, bool click)
         {
@@ -178,13 +227,14 @@ namespace CityFoundry
         void UpdateZoning(Vector3? world, bool click)
         {
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
-            if (lot == null && world.HasValue && CityServices.IsFacility(tool))
+            bool project = CityProjects.IsProject(tool);
+            if (world.HasValue && (project || (lot == null && CityServices.IsFacility(tool))))
             {
                 Vector2Int cell = RoadNetwork.Snap(world.Value);
                 if (fieldCell != cell)
                 {
                     fieldCell = cell;
-                    fieldSite = zoning.FieldSite(cell,roads);
+                    fieldSite = project ? zoning.ProjectSite(tool,cell,roads) : zoning.FieldSite(cell,roads);
                 }
                 lot = fieldSite;
             }
@@ -232,6 +282,15 @@ namespace CityFoundry
                 : zoning.Mark(lot, tool, (float)clock.Elapsed, budget.BuildTimeFactor(tool)));
         }
 
+        void ToggleProjects(bool rail)
+        {
+            bool open = rail ? !hud.RailMenu : !hud.ProjectMenu;
+            ClearPreview();
+            hud.RoadMenu = hud.UtilityMenu = hud.BudgetOpen = false;
+            hud.ProjectMenu = open && !rail;
+            hud.RailMenu = open && rail;
+        }
+
         void ToggleRoadMenu()
         {
             SetTool(BuildTool.Road);
@@ -249,7 +308,7 @@ namespace CityFoundry
 
         void SetTool(BuildTool next)
         {
-            hud.UtilityMenu = false;
+            hud.ProjectMenu = hud.RailMenu = hud.UtilityMenu = false;
             if (tool == next) return;
             tool = next;
             hud.RoadMenu = false;
@@ -279,6 +338,7 @@ namespace CityFoundry
             fieldCell = null;
             fieldSite = null;
             linkDrawing.Preview(null,null,false);
+            railDrawing.Preview(null,null,false);
             anchor = hover = null;
             hoverLot = null;
             valid = blockedByLot = false;
@@ -294,7 +354,13 @@ namespace CityFoundry
 
         void RemoveLast(BuildTool last)
         {
-            if (UtilityLinks.IsLink(last))
+            if (CityRail.IsTool(last))
+            {
+                zoning.Rail.Undo(last);
+                zoning.Survey(roads);
+                railDrawing.Rebuild(zoning.Rail);
+            }
+            else if (UtilityLinks.IsLink(last))
             {
                 zoning.Links.Undo(last);
                 RefreshNetwork();
@@ -332,7 +398,9 @@ namespace CityFoundry
                 price = RoadCost(anchor.Value, hover.Value);
             else if (UtilityLinks.IsLink(tool) && linkStart.HasValue && linkHover.HasValue && valid && linkStart != linkHover)
                 price = LinkCost(linkStart.Value, linkHover.Value);
-            else if (tool == BuildTool.Road || UtilityLinks.IsLink(tool))
+            else if (tool == BuildTool.Track && anchor.HasValue && hover.HasValue && valid && anchor != hover)
+                price = TrackCost(anchor.Value,hover.Value);
+            else if (tool == BuildTool.Track || tool == BuildTool.Road || UtilityLinks.IsLink(tool))
                 return $"{CityBudget.Money(CityBudget.UnitPrice(tool, roadType))} / metre";
             else price = CityBudget.UnitPrice(tool);
             return budget.Cash < price ? $"{CityBudget.Money(price)}   ·   Short {CityBudget.Money(price - budget.Cash)}"
@@ -342,6 +410,11 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (tool == BuildTool.Track) return !anchor.HasValue ? "Track · Click to start a straight run" :
+                valid ? "Click to lay track · Esc cancels" : "Choose a clear run along either grid axis";
+            if (tool == BuildTool.RailStation) return "Station · Click a track point away from roads";
+            if (CityProjects.IsProject(tool))
+                return CityProjects.For(tool).Name + (tool == BuildTool.Dock ? " · Click the eastern shoreline" : " · Click clear ground inside the grid");
             if (tool == BuildTool.Education) return education.Describe(hoverLot);
             if (CityEducation.IsSchool(tool)) return hoverLot?.Zoned == true ? education.Describe(hoverLot)
                 : $"{CityEducation.Name(tool)} · {CityEducation.Seats(tool)} seats · {CityEducation.Reach(tool)} m reach";
@@ -379,7 +452,7 @@ namespace CityFoundry
             var profile = RoadProfile.For(roadType);
             if (!anchor.HasValue) return profile.OneWay ? "One-way street   ·   Click the start, then the direction of travel" :
                 $"{profile.Name}   ·   Click a grid point to start   ·   {(profile.Frontage ? "Roadside zoning" : "Through traffic only")}";
-            if (blockedByLot) return "This route crosses a developed lot or its access path";
+            if (blockedByLot) return "This route conflicts with a lot, access path, or railway";
             if (!hover.HasValue || hover == anchor) return "Click a second point to build";
             if (!valid) return "This route overlaps existing pavement";
             return $"{profile.Name}   ·   {new Road(anchor.Value, hover.Value).Length:0} m";
@@ -391,7 +464,11 @@ namespace CityFoundry
             var action = hud.Draw(tool, roadType, Prompt(), PriceLabel(), budget, clock, roads.TotalLength, zoning, safety, education);
             switch (action)
             {
+                case RoadHud.Action.Projects: ToggleProjects(false); break;
+                case RoadHud.Action.Rail: ToggleProjects(true); break;
+                case RoadHud.Action.ProjectTool: SetTool(hud.ChosenProject); break;
                 case RoadHud.Action.Utilities:
+                    hud.RailMenu = hud.ProjectMenu = false;
                     ClearPreview();
                     hud.RoadMenu = hud.BudgetOpen = false;
                     hud.UtilityMenu = !hud.UtilityMenu;
@@ -420,6 +497,6 @@ namespace CityFoundry
             }
         }
 
-        void OnDestroy() { linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

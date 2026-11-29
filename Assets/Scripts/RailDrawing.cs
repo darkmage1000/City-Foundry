@@ -1,0 +1,79 @@
+using UnityEngine;
+using static CityFoundry.MapMesh;
+
+namespace CityFoundry
+{
+    internal sealed class RailDrawing
+    {
+        readonly MapMesh network, vehicles, pointer;
+        public RailDrawing(Transform parent, Material material)
+        {
+            network = new MapMesh(parent,"Railway and platforms",material);
+            vehicles = new MapMesh(parent,"Passenger shuttles",material);
+            pointer = new MapMesh(parent,"Rail placement cursor",material);
+        }
+
+        public void Rebuild(CityRail rail)
+        {
+            network.Clear();
+            foreach (var track in rail.Tracks)
+            {
+                Vector3 a = RoadNetwork.World(track.Start,.19f), b = RoadNetwork.World(track.End,.19f);
+                Vector3 along = (b-a).normalized, side = Vector3.Cross(Vector3.up,along);
+                network.Strip(a,b,2.05f,Tint(0x7f8077));
+                for (float d=.38f; d<track.Length; d+=.76f)
+                {
+                    Vector3 mid = a + along*d + Vector3.up*.018f;
+                    network.Strip(mid-side*.85f,mid+side*.85f,.22f,Tint(0x685647));
+                }
+                for (int i=-1; i<=1; i+=2)
+                {
+                    Vector3 offset = side*(i*.52f) + Vector3.up*.045f;
+                    network.Strip(a+offset,b+offset,.13f,Tint(0xd4d6c7));
+                }
+            }
+            foreach (var station in rail.Stations)
+            {
+                var lot = new BuildingLot(RoadNetwork.World(station),Vector3.right,Vector3.forward,1.6f,halfDepth:1.6f);
+                // Corner pillars keep either direction of travel clear through the station.
+                foreach (int x in new[]{-1,1})
+                    foreach (int z in new[]{-1,1})
+                        WorkplaceDrawing.Box(network,lot,x*1.29f-.13f,x*1.29f+.13f,z*2.52f-.22f,z*2.52f+.22f,.2f,1.97f,Tint(0xceaf78));
+                WorkplaceDrawing.Box(network,lot,-1.56f,1.56f,-3.05f,3.05f,1.97f,2.19f,Tint(0x348185));
+                WorkplaceDrawing.Box(network,lot,-1.57f,1.57f,-3.09f,-2.94f,1.85f,2.05f,Tint(0xffdb83));
+            }
+            network.Apply();
+            DrawTrains(rail);
+        }
+
+        public void DrawTrains(CityRail rail)
+        {
+            vehicles.Clear();
+            foreach (var train in rail.Trains)
+            {
+                var car = new BuildingLot(train.Position,train.Direction,Vector3.Cross(Vector3.up,train.Direction),1.54f,halfDepth:.62f);
+                WorkplaceDrawing.Box(vehicles,car,-1.52f,1.52f,-3.1f,3.1f,.29f,.56f,Tint(0x394749));
+                WorkplaceDrawing.Box(vehicles,car,-1.54f,1.54f,-3.12f,3.12f,.56f,1.28f,Tint(0xd47848));
+                for (int i=0; i<4; i++)
+                    WorkplaceDrawing.Box(vehicles,car,-1.35f+i*.70f,-.88f+i*.70f,-3.15f,3.15f,.82f,1.19f,Tint(0x38596a));
+                WorkplaceDrawing.Box(vehicles,car,-1.45f,1.45f,-3.06f,3.06f,1.28f,1.4f,Tint(0xffe3a2));
+            }
+            vehicles.Apply();
+        }
+
+        public void Preview(Vector2Int? start, Vector2Int? end, bool valid)
+        {
+            pointer.Clear();
+            if (end.HasValue)
+            {
+                var color = Tint(valid ? 0x398c72 : 0xc5664b);
+                var b = RoadNetwork.World(end.Value,.3f);
+                pointer.Disc(b,1.25f,color);
+                if (start.HasValue) pointer.Strip(RoadNetwork.World(start.Value,.3f),b,1.4f,color);
+            }
+            pointer.Apply();
+        }
+
+        public void Dispose() { network.Dispose(); vehicles.Dispose(); pointer.Dispose(); }
+    }
+}

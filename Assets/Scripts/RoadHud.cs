@@ -6,11 +6,14 @@ namespace CityFoundry
     internal sealed class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool }
         bool loanTab;
         public bool RoadMenu, UtilityMenu, BudgetOpen;
         public RoadType ChosenRoad;
-        public BuildTool ChosenSchool;
+        public BuildTool ChosenSchool, ChosenProject;
+        public bool ProjectMenu, RailMenu;
+        static Rect ProjectBar => new((TimePanel.xMax + Counter.x - 288) / 2, 20, 288, 59);
+        Rect ProjectPanel => new(ProjectBar.x, 83, ProjectBar.width, ProjectMenu ? 253 : 145);
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, costLabel, body, small, darkText, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -34,7 +37,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -197,7 +200,7 @@ namespace CityFoundry
         public void ToggleBudget()
         {
             BudgetOpen = !BudgetOpen;
-            if (BudgetOpen) RoadMenu = UtilityMenu = false;
+            if (BudgetOpen) ProjectMenu = RailMenu = RoadMenu = UtilityMenu = false;
         }
 
         Action DrawEducation(BuildTool tool, CityEducation education)
@@ -224,6 +227,56 @@ namespace CityFoundry
             }
             GUI.Label(new Rect(r.x+10,r.y+149,354,22),
                 $"Term ends in {education.SecondsLeft}s   ·   College graduates   {education.Graduates}", darkText);
+            return action;
+        }
+
+        Action DrawProjects(BuildTool tool, LotZoning zoning)
+        {
+            Rect r = ProjectBar;
+            Box(r, Ink);
+            GUI.Label(new Rect(r.x+9,r.y+2,269,18), $"CITY PROJECTS    ·    {zoning.Rail.Trains.Count} trains in service", small);
+            Action action = Action.None;
+            if (ToolButton(new Rect(r.x+6,r.y+24,150,28), "G   Landmarks", ProjectMenu || CityProjects.IsProject(tool))) action = Action.Projects;
+            if (ToolButton(new Rect(r.x+160,r.y+24,122,28), "T   Railway", RailMenu || CityRail.IsTool(tool))) action = Action.Rail;
+            if (!ProjectMenu && !RailMenu) return action;
+            r = ProjectPanel;
+            if (Event.current.type == EventType.MouseDown && !r.Contains(Event.current.mousePosition) &&
+                !ProjectBar.Contains(Event.current.mousePosition)) { ProjectMenu = RailMenu = false; return action; }
+            Box(r, Paper);
+            if (ProjectMenu)
+            {
+                GUI.Label(new Rect(r.x+9,r.y+4,270,19), $"MILESTONES   /   {zoning.PeakSize} completed lots at peak", darkSmall);
+                GUI.Label(new Rect(r.x+9,r.y+23,270,19), "Grow homes, shops and factories to unlock projects.", darkSmall);
+                for (int i=0; i<CityProjects.All.Length; i++)
+                {
+                    var p = CityProjects.All[i];
+                    float y = r.y+45+i*34;
+                    Rect button = new(r.x+7,y,157,29);
+                    if (zoning.Unlocked(p.Tool))
+                    {
+                        if (ToolButton(button,p.Name,tool==p.Tool)) { ChosenProject = p.Tool; action = Action.ProjectTool; }
+                    }
+                    else
+                    {
+                        Box(button,Tint(0xd9dccc));
+                        GUI.Label(button,p.Name,buttonDark);
+                    }
+                    string label = zoning.Unlocked(p.Tool) ? CityBudget.Money(p.Cost) : $"Unlock at {p.Milestone} lots";
+                    GUI.Label(new Rect(r.x+172,y,110,29), label, darkText);
+                }
+            }
+            else
+            {
+                var rail = zoning.Rail;
+                GUI.Label(new Rect(r.x+9,r.y+4,272,21), $"RAILWAY   /   {rail.Stations.Count} stations   ·   {rail.Arrivals} arrivals", darkSmall);
+                if (ToolButton(new Rect(r.x+7,r.y+32,133,31),"Lay track",tool==BuildTool.Track))
+                { ChosenProject = BuildTool.Track; action = Action.ProjectTool; }
+                if (ToolButton(new Rect(r.x+146,r.y+32,135,31),"Build station",tool==BuildTool.RailStation))
+                { ChosenProject = BuildTool.RailStation; action = Action.ProjectTool; }
+                GUI.Label(new Rect(r.x+9,r.y+69,270,21), "$30 per metre    ·    $1,500 per station", darkText);
+                GUI.Label(new Rect(r.x+9,r.y+94,270,20), "Connect two stations and press Play.", darkText);
+                GUI.Label(new Rect(r.x+9,r.y+116,270,19), "Each connected line runs a passenger shuttle.", darkSmall);
+            }
             return action;
         }
 
@@ -292,6 +345,8 @@ namespace CityFoundry
                 var choice = DrawEducation(tool, education);
                 if (choice != Action.None) action = choice;
             }
+            var projectAction = DrawProjects(tool,zoning);
+            if (projectAction != Action.None) action = projectAction;
             r = Tray;
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);

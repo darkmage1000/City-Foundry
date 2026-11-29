@@ -91,6 +91,7 @@ namespace CityFoundry
 
         public static string Status(BuildingLot lot)
         {
+            if (CityProjects.IsProject(lot.Use)) return "Landmark open";
             if (lot.Use == BuildTool.Park) return "Public park open";
             if (IsFacility(lot.Use))
                 return (lot.Supply & Supply.Power) == 0 ? "Offline · needs electricity" : "Online";

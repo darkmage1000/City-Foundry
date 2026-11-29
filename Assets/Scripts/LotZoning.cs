@@ -109,7 +109,10 @@ namespace CityFoundry
         public readonly UtilityLinks Links = new();
         public readonly CityServices Utilities = new();
         int completedCount;
-        readonly int[] completed = new int[(int)BuildTool.College + 1];
+        public readonly CityRail Rail = new();
+        public int PeakSize { get; private set; }
+        readonly int[] completed = new int[(int)BuildTool.LaunchPad + 1];
+        public bool Unlocked(BuildTool tool) => PeakSize >= CityProjects.For(tool).Milestone;
         public int Count(BuildTool use) => completed[(int)use];
 
         public const float CellSize = 4f;
@@ -202,9 +205,9 @@ namespace CityFoundry
             }
         }
 
-        bool Fits(BuildingLot lot, RoadNetwork roads, int frontage, bool checkAvailable = true)
+        bool Fits(BuildingLot lot, RoadNetwork roads, int frontage, bool checkAvailable = true, bool coastal = false)
         {
-            if (!lot.InsideSurvey() || (lot.Path != null && !lot.Path.InsideSurvey())) return false;
+            if ((!coastal && !lot.InsideSurvey()) || (lot.Path != null && !lot.Path.InsideSurvey()) || Rail.Blocks(lot)) return false;
             for (int r = 0; r < roads.Segments.Count; r++)
                 if (r != frontage && lot.BlocksAccessOrSite(roads.Segments[r])) return false;
             foreach (var other in marked) if (lot.Conflicts(other)) return false;
@@ -221,6 +224,13 @@ namespace CityFoundry
             return null;
         }
 
+        public BuildingLot ProjectSite(BuildTool tool, Vector2Int cell, RoadNetwork roads)
+        {
+            if (!Unlocked(tool)) return null;
+            var lot = CityProjects.Site(tool, cell);
+            return lot != null && Fits(lot, roads, -1, false, tool == BuildTool.Dock) ? lot : null;
+        }
+
         public BuildingLot FieldSite(Vector2Int cell, RoadNetwork roads)
         {
             var lot = new BuildingLot(RoadNetwork.World(cell),Vector3.right,Vector3.forward,3.2f,true);
@@ -229,7 +239,14 @@ namespace CityFoundry
 
         public bool MarkField(BuildingLot lot, BuildTool use, float now, RoadNetwork roads)
         {
-            if (lot == null || !lot.Remote || !CityServices.IsFacility(use) || !Fits(lot,roads,-1,checkAvailable: false)) return false;
+            if (lot == null || !lot.Remote) return false;
+            if (CityProjects.IsProject(use))
+            {
+                var site = ProjectSite(use, RoadNetwork.Snap(lot.Center), roads);
+                if (site == null || site.Center != lot.Center || site.HalfWidth != lot.HalfWidth || site.HalfDepth != lot.HalfDepth) return false;
+                lot = site;
+            }
+            else if (!CityServices.IsFacility(use) || !Fits(lot,roads,-1,false)) return false;
             lot.Mark(use,now);
             marked.Add(lot);
             Survey(roads);
@@ -238,7 +255,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
-            if (use == BuildTool.Road || lot == null || !available.Remove(lot)) return false;
+            if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);
             return true;
@@ -255,6 +272,7 @@ namespace CityFoundry
                 completedCount++;
                 changed = true;
             }
+            PeakSize = Mathf.Max(PeakSize, Count(BuildTool.Residential) + Count(BuildTool.Commercial) + Count(BuildTool.Industrial));
             return changed;
         }
 
@@ -274,6 +292,7 @@ namespace CityFoundry
 
         public bool ClearsTree(Vector3 point)
         {
+            if (Rail.ClearsTree(point)) return true;
             foreach (var lot in marked) if (lot.Contains(point, .9f) || (lot.Path != null && lot.Path.Contains(point, .65f))) return true;
             return false;
         }

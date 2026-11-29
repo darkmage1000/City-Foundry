@@ -19,7 +19,7 @@ namespace CityFoundry
         readonly List<Tree> trees = new();
         readonly System.Random random = new(1870);
         const int Extent = 450;
-        static float Coast(float z) => 74 + Mathf.Sin(z * .033f) * 7 + Mathf.Sin(z * .077f + .4f) * 2.2f;
+        internal static float Coast(float z) => 74 + Mathf.Sin(z * .033f) * 7 + Mathf.Sin(z * .077f + .4f) * 2.2f;
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
         public CoastalMap(Transform parent, Material material, RoadNetwork roads, LotZoning zoning)

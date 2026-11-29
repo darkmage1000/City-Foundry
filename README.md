@@ -6,6 +6,25 @@ Zoning extends up to four cells deep on each side of a street. Interior lots sha
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
+## Landmarks and railways
+
+Press **G** for Landmarks. Projects unlock when the city first reaches the required number of completed homes, shops and factories. Each milestone stays unlocked for the rest of the play session.
+
+| Project | Completed lots | Construction |
+| --- | ---: | ---: |
+| Founders’ statue | 4 | $1,200 |
+| Harbor dock | 8 | $3,500 |
+| City museum | 12 | $6,000 |
+| Football stadium | 20 | $11,500 |
+| Regional airport | 32 | $18,000 |
+| Rocket launch pad | 48 | $24,000 |
+
+Choose an unlocked project and click clear ground that fits its footprint. Place the dock along the eastern shoreline. Project construction follows city time and carries the usual monthly upkeep.
+
+Press **T** for Railway. Select **Lay track**, then click the start and end of a straight run. Track snaps to the nearest grid axis and costs $30 per metre. Join runs at grid points to build bends or branches. Roads can cross tracks away from stations.
+
+Choose **Build station** and click two different points on connected track. Each station costs $1,500. One passenger shuttle serves every station on that connected network, pauses at platforms, and follows the city clock. The Railway panel shows station arrivals. Press **Z** to undo a purchase and recalculate service.
+
 ## City budget
 
 New cities start paused. Lay out roads, zone lots, place utilities, and adjust taxes before starting the clock. Construction purchases come out of the treasury when placed. Taxes, upkeep, building completion, and traffic advance only while the city is running.
