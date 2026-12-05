@@ -4,8 +4,10 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal sealed class CityEducation
+    internal sealed partial class CityEducation
     {
+        internal CityFunding Funding=new();
+        public int FundedSeats(BuildTool school)=>Funding.Capacity(Department.Schools,Seats(school));
         public const int TermSeconds = 3 * CityBudget.MonthSeconds;
         public static readonly BuildTool[] Levels = { BuildTool.Elementary, BuildTool.Middle, BuildTool.High, BuildTool.College };
         static readonly string[] names = { "Elementary", "Middle school", "High school", "College" };
@@ -52,9 +54,9 @@ namespace CityFoundry
                     lot.SeatsUsed = 0;
                     if (!Open(lot)) continue;
                     campuses.Add(lot);
-                    capacity[Index(lot.Use)] += Seats(lot.Use);
+                    capacity[Index(lot.Use)] += FundedSeats(lot.Use);
                 }
-                else if (lot.Use == BuildTool.Residential)
+                else if (UrbanDensity.IsHome(lot.Use))
                 {
                     if (!IsSchool(lot.StudentLevel))
                     {
@@ -67,20 +69,21 @@ namespace CityFoundry
             foreach (var home in pupils)
             {
                 int i = Index(home.StudentLevel);
-                demand[i]++;
+                int students=UrbanDensity.Homes(home.Use);
+                demand[i]+=students;
                 home.Campus = null;
                 float best = reach[i] * reach[i];
                 foreach (var campus in campuses)
                 {
-                    if (campus.Use != home.StudentLevel || campus.StreetDistrict != home.StreetDistrict || campus.SeatsUsed >= seats[i]) continue;
+                    if (campus.Use != home.StudentLevel || campus.StreetDistrict != home.StreetDistrict || campus.SeatsUsed+students > FundedSeats(campus.Use)) continue;
                     float distance = (campus.Center - home.Center).sqrMagnitude;
                     if (distance > best) continue;
                     home.Campus = campus;
                     best = distance;
                 }
                 if (home.Campus == null) continue;
-                home.Campus.SeatsUsed++;
-                enrolled[i]++;
+                home.Campus.SeatsUsed+=students;
+                enrolled[i]+=students;
             }
         }
 
@@ -101,7 +104,7 @@ namespace CityFoundry
                     {
                         if (home.StudentLevel == BuildTool.College)
                         {
-                            Graduates++;
+                            Graduates+=UrbanDensity.Homes(home.Use);
                             home.Diploma = BuildTool.College;
                         }
                         else if (home.StudentLevel == BuildTool.High && home.Diploma != BuildTool.College)
@@ -123,10 +126,10 @@ namespace CityFoundry
             if (lot == null || !lot.Zoned) return "Select a school level to build, or hover over a home or campus.";
             if (!lot.Completed) return "Under construction";
             if (IsSchool(lot.Use))
-                return Open(lot) ? $"{Name(lot.Use)} · {lot.SeatsUsed}/{Seats(lot.Use)} seats filled"
+                return Open(lot) ? $"{Name(lot.Use)} · {lot.SeatsUsed}/{FundedSeats(lot.Use)} seats filled"
                     : $"{Name(lot.Use)} offline · needs connected streets and all utilities";
-            if (lot.Use == BuildTool.Residential)
-                return $"{Name(lot.StudentLevel)} student · {(lot.Campus != null ? "Enrolled" : "Needs an open seat in range")}";
+            if (UrbanDensity.IsHome(lot.Use))
+                return $"{UrbanDensity.Homes(lot.Use)} in {Name(lot.StudentLevel)} · {(lot.Campus != null ? "Enrolled" : "Needs an open seat in range")}";
             return "Students live in completed homes.";
         }
     }

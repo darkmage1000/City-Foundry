@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal enum Errand { Home, Work, Shop, Walk }
-    internal enum Motion { Inside, Walking, Driving }
+    internal enum Errand { Home, Work, Shop, Walk, Park }
+    internal enum Motion { Inside, Walking, Driving, Waiting, Riding }
 
     internal readonly struct JourneyStep
     {
@@ -19,31 +19,41 @@ namespace CityFoundry
         static readonly string[] First = { "Avery","Elena","Miles","Nora","Theo","Maya","Sam","Iris","Leo","Zoe","Owen","Jules","Ana","Eli","Rose","Max" };
         static readonly string[] Last = { "Rivera","Chen","Brooks","Patel","Bennett","Mensah","Kim","Reyes","Park","Ellis","Silva","Ali","Vega","Shah","Evans","Reed","Rossi" };
         public readonly int Id;
+        public int Unit { get; internal set; }
         public readonly string Name;
         public readonly BuildingLot Home;
-        public BuildingLot Work, Site, Target;
+        public BuildingLot Work, Site, Target, CarSite;
+        public BusRide Ticket;
         public Errand Purpose;
         public Motion Mode;
         public Vector3 Car, Person, CarFacing, Facing;
         public int Bay, SiteBay, Next, Routine;
-        public float Wait, WalkTime;
+        public float Wait, WalkTime, MovingSpeed;
         public readonly List<JourneyStep> Steps = new();
-        public bool Traveling => Next < Steps.Count;
-        public bool OnRoad => Traveling && Mode==Motion.Driving && Steps[Next].Speed>=3;
+        public bool Traveling => Ticket!=null || Next < Steps.Count;
+        public bool OnRoad => Next<Steps.Count && Mode==Motion.Driving && Steps[Next].Speed>=3;
         public Vector3 Location => Mode == Motion.Driving ? Car : Person;
-        public string Address => $"House {100 + Id}";
-        public bool CarInGarage => (Offices.IsOffice(Site.Use) && (!Traveling || Next==0)) ||
-            (Target!=null && Offices.IsOffice(Target.Use) && Next==Steps.Count-1 && Mode==Motion.Walking);
+        public string Address => Home.Use==BuildTool.Apartments ? $"Apartment {Unit+1} · Block {100+Id-Unit}" : $"House {100 + Id}";
+        public bool CarInGarage => (CarSite!=null && UrbanDensity.Garage(CarSite.Use)) || (CarSite==null && UrbanDensity.Garage(Site.Use) && (!Traveling || Next==0)) ||
+            (Target!=null && UrbanDensity.Garage(Target.Use) && Next==Steps.Count-1 && Mode==Motion.Walking);
         public string Occupation => Work?.Use switch
         {
             BuildTool.Office => "Office coordinator", BuildTool.OfficeTower => "Project engineer",
             BuildTool.Farm => "Farmer", BuildTool.Logging => "Logger", BuildTool.Mine => "Miner", BuildTool.OilField => "Pump operator",
-            BuildTool.Commercial => "Shop clerk", BuildTool.Industrial => "Factory technician", _ => "Seeking work"
+            BuildTool.ShoppingCenter or BuildTool.Commercial => "Shop clerk", BuildTool.Industrial => "Factory technician", _ => "Seeking work"
         };
         public string Task
         {
             get
             {
+                if (Ticket!=null)
+                {
+                    if (Ticket.Stage==RideStage.Waiting) return "Waiting for "+Ticket.Line.Name;
+                    if (Ticket.Stage==RideStage.Riding) return "Riding "+Ticket.Line.Name;
+                    return "Walking to the bus stop";
+                }
+                if (Purpose==Errand.Park && Ticket==null) return Traveling ? "Walking to the park" : "Visiting the park";
+                if (Traveling && CarSite!=null && Target!=null && Purpose!=Errand.Walk) return "Walking to "+(Purpose==Errand.Home ? "home" : Purpose==Errand.Work ? "work" : "the shop");
                 if (Purpose == Errand.Walk) return "Walking around the neighborhood";
                 if (Traveling)
                 {
@@ -62,6 +72,7 @@ namespace CityFoundry
         }
         public void ResetHome()
         {
+            CityBuses.Abandon(Ticket); Ticket=null; CarSite=Home;
             Site=Home; Target=null; Steps.Clear(); Next=Bay=SiteBay=0;
             Purpose=Errand.Home; Mode=Motion.Inside;
             Car=Residents.Parking(Home,0); Person=Residents.Door(Home);
@@ -69,26 +80,28 @@ namespace CityFoundry
         }
     }
 
-    internal sealed class Residents
+    internal sealed partial class Residents
     {
         readonly List<Resident> people = new();
         readonly Dictionary<BuildingLot,Resident> households = new();
         readonly Dictionary<BuildingLot,int> sites = new();
-        readonly List<BuildingLot> jobs = new();
+        readonly List<BuildingLot> jobs = new(), parks=new();
         readonly Dictionary<BuildingLot,Road> streetsByHome = new();
         public IReadOnlyList<Resident> People => people;
         public Resident Selected { get; private set; }
         int serial, siteSerial;
         StreetRoutes routes;
+        public CityBuses Buses { get; set; }
+        public bool Night { get; set; }
 
         public static bool SideDrive(BuildingLot lot) => lot.Use==BuildTool.Residential && lot.HalfWidth>=1.32f;
         public static float DriveSide(BuildingLot lot) => Vector3.Dot(lot.StreetAddress-lot.Center,lot.Along)<0 ? -1 : 1;
         public static Vector3 ParkedHeading(BuildingLot lot) => SideDrive(lot) ? -lot.Back : lot.Along;
-        public static int Bays(BuildingLot lot) => Offices.IsOffice(lot.Use) ? Offices.Seats(lot.Use) :
+        public static int Bays(BuildingLot lot) => lot.Use==BuildTool.ShoppingCenter ? 3 : lot.Use==BuildTool.Apartments ? 4 : Offices.IsOffice(lot.Use) ? Offices.Seats(lot.Use) :
             lot.Use == BuildTool.Residential || lot.HalfWidth < 1.35f ? 1 : 2;
         public static Vector3 Parking(BuildingLot lot,int bay)
         {
-            if (Offices.IsOffice(lot.Use)) return lot.ModelPoint(-lot.HalfWidth*.46f,-1.82f,.18f);
+            if (UrbanDensity.Garage(lot.Use)) return lot.ModelPoint(-lot.HalfWidth*.46f,-1.82f,.18f);
             if (SideDrive(lot)) return lot.Point(DriveSide(lot)*(lot.HalfWidth-.37f),-.33f,.18f);
             float x = Bays(lot)==1 ? 0 : (bay==0 ? -.5f : .5f)*lot.HalfWidth;
             return lot.Point(x,-lot.HalfDepth+.43f,.18f);
@@ -100,7 +113,7 @@ namespace CityFoundry
             lot.StreetAddress + lot.Back*Vector3.Dot(stall-lot.StreetAddress,lot.Back) + Vector3.up*.18f;
 
         public string Workplace(Resident r) => r.Work != null && sites.TryGetValue(r.Work,out int id)
-            ? (Offices.IsOffice(r.Work.Use) ? Offices.Name(r.Work.Use)+" " : r.Work.Use == BuildTool.Commercial ? "Market " : CityTrade.SiteName(r.Work.Use)+" ") + id : "No workplace yet";
+            ? (Offices.IsOffice(r.Work.Use) ? Offices.Name(r.Work.Use)+" " : UrbanDensity.IsRetail(r.Work.Use) ? (r.Work.Use==BuildTool.ShoppingCenter ? "Shopping center " : "Market ") : CityTrade.SiteName(r.Work.Use)+" ") + id : "No workplace yet";
 
         public void Refresh(LotZoning zoning, RoadNetwork roads, StreetRoutes graph, bool removedRoad)
         {
@@ -109,25 +122,30 @@ namespace CityFoundry
             for (int i=people.Count-1; i>=0; i--)
             {
                 var r=people[i];
-                if (!current.Contains(r.Home)) { households.Remove(r.Home); people.RemoveAt(i); if (Selected==r) Selected=null; continue; }
+                if (!current.Contains(r.Home)) { CityBuses.Abandon(r.Ticket); households.Remove(r.Home); people.RemoveAt(i); if (Selected==r) Selected=null; continue; }
                 if (!current.Contains(r.Site) || (r.Target!=null && !current.Contains(r.Target)) ||
-                    (removedRoad && (r.Traveling || (r.Site!=r.Home && !routes.RoundTrip(r.Home,r.Site)))))
+                    (removedRoad && (r.Traveling || (r.Site!=r.Home && !CanCommute(r.Home,r.Site)))))
                     r.ResetHome();
             }
-            jobs.Clear(); streetsByHome.Clear();
+            jobs.Clear(); parks.Clear(); streetsByHome.Clear();
             foreach (var lot in zoning.Marked)
             {
                 if (!lot.Completed) continue;
-                if (lot.Use == BuildTool.Commercial || CityTrade.IsIndustry(lot.Use) || Offices.IsOffice(lot.Use))
+                if (lot.Use==BuildTool.Park) parks.Add(lot);
+                if (UrbanDensity.IsRetail(lot.Use) || CityTrade.IsIndustry(lot.Use) || Offices.IsOffice(lot.Use))
                 {
                     jobs.Add(lot);
                     if (!sites.ContainsKey(lot)) sites.Add(lot,++siteSerial);
                 }
-                if (lot.Use != BuildTool.Residential) continue;
+                if (!UrbanDensity.IsHome(lot.Use)) continue;
                 if (!households.ContainsKey(lot))
                 {
-                    var r=new Resident(++serial,lot);
-                    people.Add(r); households.Add(lot,r);
+                    for (int unit=0;unit<UrbanDensity.Homes(lot.Use);unit++)
+                    {
+                        var r=new Resident(++serial,lot) { Unit=unit };
+                        people.Add(r);
+                        if (unit==0) households.Add(lot,r);
+                    }
                 }
                 foreach (var road in roads.Segments)
                 {
@@ -147,7 +165,7 @@ namespace CityFoundry
             foreach (var r in people)
             {
                 if (r.Work==null) continue;
-                if (!sites.ContainsKey(r.Work) || !routes.RoundTrip(r.Home,r.Work)) r.Work=null;
+                if (!sites.ContainsKey(r.Work) || !CanCommute(r.Home,r.Work)) r.Work=null;
                 else r.Work.Employees++;
             }
             // Fill specialist openings first so jobs freed by promotions are available in this pass.
@@ -160,10 +178,10 @@ namespace CityFoundry
                 foreach (var job in jobs)
                 {
                     if (Offices.Tier(job.Use)!=tier) continue;
-                    int capacity=job.Use==BuildTool.Commercial ? 1 : Bays(job);
+                    int capacity=UrbanDensity.IsRetail(job.Use) ? UrbanDensity.Shops(job.Use) : Bays(job);
                     if (job.Employees>=capacity) continue;
                     float distance=(r.Home.Center-job.Center).sqrMagnitude;
-                    if (distance>=best || !routes.RoundTrip(r.Home,job)) continue;
+                    if (distance>=best || !CanCommute(r.Home,job)) continue;
                     best=distance; offer=job;
                 }
                 if (offer==null) continue;
@@ -178,18 +196,48 @@ namespace CityFoundry
             {
                 bool used=false;
                 foreach (var r in people)
-                    if ((r.Target==site && r.Bay==i) || (r.Site==site && r.SiteBay==i && (!r.Traveling || r.Next==0))) { used=true; break; }
+                    if ((r.CarSite==null && r.Target==site && r.Bay==i) || (r.CarSite==site && r.SiteBay==i) ||
+                        (r.CarSite==null && r.Site==site && r.SiteBay==i && r.Next==0)) { used=true; break; }
                 if (!used) return i;
             }
             return -1;
         }
 
+        bool CanCommute(BuildingLot a,BuildingLot b)=>routes.RoundTrip(a,b) || routes.Walkable(a,b) || (Buses?.FindRide(a,b,routes,false)!=null && Buses.FindRide(b,a,routes,false)!=null);
+
         bool Drive(Resident r,BuildingLot to,Errand purpose)
         {
-            if (to==null || !routes.RoundTrip(r.Site,to)) return false;
+            if (to==null) return false;
+            if (r.CarSite==r.Home)
+            {
+                bool park=purpose==Errand.Park || r.Site.Use==BuildTool.Park;
+                var foot=routes.Feet.Path(r.Site.StreetAddress,to.StreetAddress,!park,65);
+                if (foot!=null) { r.Target=to; r.Purpose=purpose; StartStreetWalk(r,foot,to); return true; }
+                if (purpose==Errand.Park) return false;
+            }
+            if (Buses!=null && r.CarSite==r.Home)
+            {
+                var ride=Buses.FindRide(r.Site,to,routes);
+                if (ride!=null)
+                {
+                    r.Ticket=ride; r.Target=to; r.Purpose=purpose; r.Bay=0;
+                    StartStreetWalk(r,ride.Approach,null);
+                    return true;
+                }
+                if (r.Site!=r.CarSite)
+                {
+                    var foot=routes.Feet.Path(r.Site.StreetAddress,to.StreetAddress);
+                    if (foot==null) return false;
+                    r.Target=to; r.Purpose=purpose;
+                    StartStreetWalk(r,foot,to);
+                    return true;
+                }
+            }
+            if (!routes.RoundTrip(r.Site,to)) return false;
             int bay = to==r.Home ? 0 : FreeBay(to);
             if (bay<0) return false;
             var centers=routes.LocalPath(r.Site,to);
+            r.CarSite=null;
             r.Steps.Clear(); r.Next=0; r.Target=to; r.Bay=bay; r.Purpose=purpose;
             void Car(Vector3 p,float speed) => r.Steps.Add(new JourneyStep(p,Motion.Driving,speed));
             r.Steps.Add(new JourneyStep(r.Car,Motion.Walking,1.45f));
@@ -207,6 +255,13 @@ namespace CityFoundry
             r.Steps.Add(new JourneyStep(Door(to),Motion.Walking,1.45f));
             r.Mode=Motion.Walking;
             return true;
+        }
+
+        static void StartStreetWalk(Resident r,List<Vector3> centers,BuildingLot destination)
+        {
+            r.Steps.Clear(); r.Next=0; r.Mode=Motion.Walking;
+            foreach (var p in centers) r.Steps.Add(new JourneyStep(p+Vector3.up*.05f,Motion.Walking,1.65f));
+            if (destination!=null) r.Steps.Add(new JourneyStep(Door(destination),Motion.Walking,1.55f));
         }
 
         void Walk(Resident r)
@@ -232,14 +287,17 @@ namespace CityFoundry
                 if (!Drive(r,r.Home,Errand.Home)) r.ResetHome();
                 return;
             }
+            if (Night) { r.Wait=4+r.Id%7; return; }
             int choice=r.Routine++%3;
             if (choice==0 && Drive(r,r.Work,Errand.Work)) return;
             if (choice!=2)
                 for (int i=0; i<jobs.Count; i++)
                 {
                     var shop=jobs[(i+r.Id)%jobs.Count];
-                    if (shop.Use==BuildTool.Commercial && !shop.FreightIdle && Drive(r,shop,Errand.Shop)) return;
+                    if (UrbanDensity.IsRetail(shop.Use) && !shop.FreightIdle && Drive(r,shop,Errand.Shop)) return;
                 }
+            if (choice==2)
+                foreach (var park in parks) if (Drive(r,park,Errand.Park)) return;
             Walk(r);
         }
 
@@ -250,6 +308,19 @@ namespace CityFoundry
                 float time=seconds;
                 while (time>0)
                 {
+                    if (r.Ticket!=null)
+                    {
+                        var ride=r.Ticket;
+                        if (ride.Stage==RideStage.Cancelled) { r.ResetHome(); break; }
+                        if (ride.Stage==RideStage.Waiting) { r.Mode=Motion.Waiting; break; }
+                        if (ride.Stage==RideStage.Riding) { r.Mode=Motion.Riding; r.Person=ride.Line.Position; break; }
+                        if (ride.Stage==RideStage.Exit)
+                        {
+                            r.Person=ride.Line.Stops[ride.To]+Vector3.up*.18f;
+                            StartStreetWalk(r,ride.Exit,r.Target);
+                            r.Ticket=null;
+                        }
+                    }
                     if (!r.Traveling)
                     {
                         float wait=Mathf.Min(time,r.Wait);
@@ -268,6 +339,7 @@ namespace CityFoundry
                     float speed=step.Speed;
                     if (lanes!=null && r.OnRoad && distance>.001f)
                         speed=lanes.Limit(current,heading,speed);
+                    r.MovingSpeed=speed;
                     if (speed<=.001f) break;
                     float used=Mathf.Min(time,distance/speed);
                     Vector3 p=distance<=speed*time ? step.Point : current+heading*(used*speed);
@@ -278,7 +350,13 @@ namespace CityFoundry
                     r.Next++;
                     if (r.Next==r.Steps.Count)
                     {
-                        r.Site=r.Target; r.SiteBay=r.Bay; r.Target=null; r.Mode=Motion.Inside;
+                        if (r.Ticket!=null)
+                        {
+                            r.Ticket.Stage=RideStage.Waiting; r.Mode=Motion.Waiting; break;
+                        }
+                        r.Site=r.Target;
+                        if (r.CarSite==null) r.CarSite=r.Site;
+                        r.SiteBay=r.Bay; r.Target=null; r.Mode=Motion.Inside;
                         r.CarFacing=ParkedHeading(r.Site);
                         if (r.Purpose==Errand.Walk) r.Purpose=Errand.Home;
                         r.Wait=(r.Purpose==Errand.Work ? 13 : r.Purpose==Errand.Shop ? 7 : 5)+r.Id%5;

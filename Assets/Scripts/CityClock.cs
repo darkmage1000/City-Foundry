@@ -2,11 +2,26 @@ using System;
 
 namespace CityFoundry
 {
-    internal sealed class CityClock
+    internal sealed partial class CityClock
     {
         public bool Paused { get; private set; } = true;
         public int Speed { get; private set; } = 1;
         public double Elapsed { get; private set; }
+
+        public double Hour=>(8 + Elapsed/5) % 24;
+        public bool Night=>Hour<6 || Hour>=21;
+        public string TimeLabel { get { int minutes=(int)(Hour*60); return $"{minutes/60:00}:{minutes%60:00}"; } }
+        public float Darkness
+        {
+            get
+            {
+                double h=Hour;
+                if (h<5 || h>=21) return 1;
+                if (h<8) return (float)((8-h)/3);
+                if (h>=18) return (float)((h-18)/3);
+                return 0;
+            }
+        }
 
         public void TogglePause() => Paused = !Paused;
 

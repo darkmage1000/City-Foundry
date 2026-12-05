@@ -6,8 +6,8 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad }
-        enum BudgetPage { Taxes, Loans, Trade }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad, PlanningDesk, Apartments, ShoppingCenter, Wind, Solar, Bulldoze, Walkway }
+        enum BudgetPage { Taxes, Loans, Trade, Services }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
         public bool RoadMenu, UtilityMenu, BudgetOpen;
@@ -26,11 +26,11 @@ namespace CityFoundry
         static Rect Counter => new(W - 393, 20, 373, 59);
         static Rect Services => new(W - 393, 84, 373, 85);
         static Rect Treasury => new(20, 85, 282, 67);
-        Rect BudgetPanel => new(20, 156, budgetPage == BudgetPage.Trade ? 512 : 282, 264);
+        Rect BudgetPanel => new(20, 156, budgetPage == BudgetPage.Trade || budgetPage==BudgetPage.Services ? 512 : 282, 264);
         static Rect Tray => new((W - 640) / 2, H - 98, 640, 62);
         static Rect Palette => new(Tray.x, Tray.y - 151, Tray.width, 147);
-        static Rect UtilityPalette => new(Tray.x, Tray.y - 113, Tray.width, 110);
-        bool shoreTool, peopleOpen, businessOpen, industryOpen;
+        static Rect UtilityPalette => new(Tray.x, Tray.y - 148, Tray.width, 145);
+        bool shoreTool, peopleOpen, housingOpen, businessOpen, industryOpen;
         static Rect BusinessPalette => new(Tray.x,Tray.y-43,Tray.width,39);
         Rect PeoplePanel => new(Treasury.x, BudgetOpen ? BudgetPanel.yMax+4 : shoreTool ? ShorePanel.yMax+4 : Treasury.yMax+4, Treasury.width, peopleOpen ? 171 : 31);
         static Rect ShorePanel => new(Treasury.x,Treasury.yMax+4,Treasury.width,48);
@@ -44,7 +44,7 @@ namespace CityFoundry
         public bool Covers(Vector3 screenPoint)
         {
             Vector2 pos = new(screenPoint.x / Scale, (Screen.height - screenPoint.y) / Scale);
-            return LandOpen || LandButton.Contains(pos) || DemandOpen || DemandCard.Contains(pos) || (noticeVisible && NoticeCard.Contains(pos)) || ((businessOpen || industryOpen) && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
+            return PlanButton.Contains(pos) || LandOpen || LandButton.Contains(pos) || DemandOpen || DemandCard.Contains(pos) || (noticeVisible && NoticeCard.Contains(pos)) || ((housingOpen || businessOpen || industryOpen) && BusinessPalette.Contains(pos)) || PeoplePanel.Contains(pos) || SanitationPanel.Contains(pos) || (shoreTool && !BudgetOpen && ShorePanel.Contains(pos)) || ProjectBar.Contains(pos) || ((ProjectMenu || RailMenu) && ProjectPanel.Contains(pos)) || (educationOpen && EducationPanel.Contains(pos)) || SafetyPanel.Contains(pos) || TimePanel.Contains(pos) || (UtilityMenu && UtilityPalette.Contains(pos)) || Treasury.Contains(pos) || (BudgetOpen && BudgetPanel.Contains(pos)) || (RoadMenu && Palette.Contains(pos)) || Brand.Contains(pos) || Counter.Contains(pos) || Services.Contains(pos) || Tray.Contains(pos) || Hint.Contains(pos);
         }
 
         static GUIStyle Text(int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -124,7 +124,7 @@ namespace CityFoundry
             Rect r = TimePanel;
             Box(r, Ink);
             GUI.Label(new Rect(r.x + 8, r.y + 3, 215, 17),
-                clock.Paused ? "CITY PAUSED    ·    Space to play" : $"CITY TIME   /   {clock.Speed}×    ·    Space to pause", small);
+                clock.Paused ? $"{clock.TimeLabel}   ·   Paused   ·   Space" : $"{clock.TimeLabel}   ·   {clock.Speed}×   ·   Space to pause", small);
             if (ToolButton(new Rect(r.x + 7, r.y + 23, 95, 28), clock.Paused ? "Play" : "Pause", false))
                 clock.TogglePause();
             void SpeedButton(float x, int speed)
@@ -149,10 +149,12 @@ namespace CityFoundry
 
             r = BudgetPanel;
             Box(r, Paper);
-            if (ToolButton(new Rect(r.x+8, r.y+5, 85, 24), "Taxes", budgetPage == BudgetPage.Taxes)) budgetPage = BudgetPage.Taxes;
-            if (ToolButton(new Rect(r.x+97, r.y+5, 85, 24), "Loans", budgetPage == BudgetPage.Loans)) budgetPage = BudgetPage.Loans;
-            if (ToolButton(new Rect(r.x+186, r.y+5, 88, 24), "Trade", budgetPage == BudgetPage.Trade)) budgetPage = BudgetPage.Trade;
+            if (ToolButton(new Rect(r.x+6, r.y+5, 60, 24), "Taxes", budgetPage == BudgetPage.Taxes)) budgetPage = BudgetPage.Taxes;
+            if (ToolButton(new Rect(r.x+69, r.y+5, 59, 24), "Loans", budgetPage == BudgetPage.Loans)) budgetPage = BudgetPage.Loans;
+            if (ToolButton(new Rect(r.x+131, r.y+5, 59, 24), "Trade", budgetPage == BudgetPage.Trade)) budgetPage = BudgetPage.Trade;
+            if (ToolButton(new Rect(r.x+193,r.y+5,82,24),"Services",budgetPage==BudgetPage.Services)) budgetPage=BudgetPage.Services;
             r.y += 32;
+            if (budgetPage==BudgetPage.Services) { DrawServiceBudget(r,budget); return; }
             if (budgetPage == BudgetPage.Trade)
             {
                 DrawTrade(r, budget.Trade);
@@ -177,12 +179,12 @@ namespace CityFoundry
                 GUI.Label(new Rect(r.x + 193, y, 83, 23), CityBudget.Money(budget.Revenue(sector)), darkText);
             }
             Box(new Rect(r.x + 12, r.y + 117, r.width - 24, 1), Tint(0xc9ccb9));
-            GUI.Label(new Rect(r.x + 12, r.y + 122, 260, 20), $"Monthly upkeep    {CityBudget.Money(budget.Upkeep)}", darkText);
-            GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Net before trade    {CityBudget.Money(budget.ProjectedNet)} / month", darkText);
+            GUI.Label(new Rect(r.x + 12, r.y + 122, 260, 20), $"Monthly upkeep    {CityBudget.Money(budget.OperatingExpenses)}", darkText);
+            GUI.Label(new Rect(r.x + 12, r.y + 143, 260, 20), $"Base monthly net    {CityBudget.Money(budget.ProjectedNet)} / month", darkText);
             GUI.Label(new Rect(r.x + 12, r.y + 169, 264, 18),
                 $"{(clock.Paused ? "Paused" : "Next settlement")} · {budget.SecondsLeft}s left   ·   Last net {CityBudget.Money(budget.LastNet)}", darkSmall);
             GUI.Label(new Rect(r.x + 12, r.y + 190, 264, 18), "Only completed, fully serviced lots pay tax.", darkSmall);
-            GUI.Label(new Rect(r.x + 12, r.y + 207, 264, 18), "Higher rates slow new development.", darkSmall);
+            GUI.Label(new Rect(r.x + 12, r.y + 207, 264, 18), $"Open receipts   {CityBudget.Money(budget.PendingFares+budget.Tourism.pendingIncome)} fares and admissions", darkSmall);
         }
 
         void DrawTrade(Rect r, CityTrade trade)
@@ -415,7 +417,7 @@ namespace CityFoundry
             {
                 Box(new Rect(x - 12, r.y + 10, 1, 39), Tint(0xd2d8ca));
                 GUI.Label(new Rect(x, r.y + 6, 75, 16), label, darkSmall);
-                GUI.Label(new Rect(x, r.y + 20, 75, 32), (zoning.Count(use) + (use==BuildTool.Commercial ? zoning.Count(BuildTool.Office)+zoning.Count(BuildTool.OfficeTower) : 0)).ToString(), darkNumber);
+                GUI.Label(new Rect(x, r.y + 20, 75, 32), (zoning.Count(use) + (use==BuildTool.Commercial ? zoning.Count(BuildTool.Office)+zoning.Count(BuildTool.OfficeTower)+zoning.Count(BuildTool.ShoppingCenter) : use==BuildTool.Residential ? 4*zoning.Count(BuildTool.Apartments) : 0)).ToString(), darkNumber);
             }
             CountAt(r.x + 124, "HOMES", BuildTool.Residential);
             CountAt(r.x + 209, "BUSINESSES", BuildTool.Commercial);
@@ -475,12 +477,12 @@ namespace CityFoundry
             Box(r, Ink);
             Box(new Rect(r.x, r.y, r.width, 2), Mint);
             if (ToolButton(new Rect(r.x+8, r.y+6, 94, 29), "1  Roads ▾", tool == BuildTool.Road || tool == BuildTool.ReplaceRoad)) action = Action.Road;
-            if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Residential", tool == BuildTool.Residential)) action = Action.Residential;
-            if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business ▴", tool == BuildTool.Commercial || Offices.IsOffice(tool))) action = Action.Commercial;
+            if (ToolButton(new Rect(r.x+106, r.y+6, 111, 29), "2  Housing ▴", UrbanDensity.IsHome(tool))) action = Action.Residential;
+            if (ToolButton(new Rect(r.x+221, r.y+6, 97, 29), "3  Business ▴", UrbanDensity.IsRetail(tool) || Offices.IsOffice(tool))) action = Action.Commercial;
             if (ToolButton(new Rect(r.x+322, r.y+6, 97, 29), "4  Industrial", CityTrade.IsIndustry(tool) || tool == BuildTool.Pollution)) action = Action.Industrial;
             bool utility = CityServices.IsFacility(tool) || UtilityLinks.IsLink(tool) || CitySafety.IsStation(tool) || educationOpen || sanitationOpen || tool == BuildTool.Park || tool == BuildTool.Values;
             string utilitiesLabel = tool switch {
-                BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
+                BuildTool.WindTurbine => "Wind turbine", BuildTool.SolarArray => "Solar array", BuildTool.Power => "Power plant", BuildTool.Water => "Water works", BuildTool.Sewage => "Treatment",
                 BuildTool.Line => "Power line", BuildTool.Trench => "Pipe trench", BuildTool.Park => "Pocket park",
                 BuildTool.Sanitation => "Sanitation", BuildTool.Landfill => "Landfill", BuildTool.Incinerator => "Incinerator",
                 BuildTool.Values => "Property values", BuildTool.Education => "Education", _ => CityEducation.IsSchool(tool) ? CityEducation.Name(tool) :
@@ -488,7 +490,8 @@ namespace CityFoundry
             };
             if (ToolButton(new Rect(r.x+423, r.y+6, 132, 29), utilitiesLabel + "  ▾", utility || UtilityMenu))
                 action = Action.Utilities;
-            businessOpen=(tool==BuildTool.Commercial || Offices.IsOffice(tool)) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
+            housingOpen=UrbanDensity.IsHome(tool) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
+            businessOpen=(UrbanDensity.IsRetail(tool) || Offices.IsOffice(tool)) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
             industryOpen = (CityTrade.IsIndustry(tool) || tool == BuildTool.Pollution) && !UtilityMenu && !RoadMenu && !ProjectMenu && !RailMenu;
             if (industryOpen)
             {
@@ -503,18 +506,27 @@ namespace CityFoundry
                 }
                 if (ToolButton(new Rect(b.x+521, b.y+5, 113, 29), "K  Pollution", tool == BuildTool.Pollution)) action = Action.Pollution;
             }
+            if (housingOpen)
+            {
+                Rect b=BusinessPalette; Box(b,Ink);
+                if (ToolButton(new Rect(b.x+6,b.y+5,304,29),"Houses   $180",tool==BuildTool.Residential)) action=Action.Residential;
+                if (ToolButton(new Rect(b.x+315,b.y+5,319,29),"Apartments   ·   4 homes   $750",tool==BuildTool.Apartments)) action=Action.Apartments;
+            }
             if (businessOpen)
             {
                 Rect b=BusinessPalette;
                 Box(b,Ink);
-                if (ToolButton(new Rect(b.x+6,b.y+5,156,29),"3   Shops",tool==BuildTool.Commercial)) action=Action.Commercial;
-                if (ToolButton(new Rect(b.x+166,b.y+5,217,29),"O   Offices",tool==BuildTool.Office)) action=Action.Office;
-                if (ToolButton(new Rect(b.x+387,b.y+5,247,29),"Y   High-rise offices",tool==BuildTool.OfficeTower)) action=Action.OfficeTower;
+                if (ToolButton(new Rect(b.x+6,b.y+5,112,29),"3   Shops",tool==BuildTool.Commercial)) action=Action.Commercial;
+                if (ToolButton(new Rect(b.x+122,b.y+5,169,29),"Shopping center",tool==BuildTool.ShoppingCenter)) action=Action.ShoppingCenter;
+                if (ToolButton(new Rect(b.x+295,b.y+5,138,29),"O   Offices",tool==BuildTool.Office)) action=Action.Office;
+                if (ToolButton(new Rect(b.x+437,b.y+5,197,29),"Y   High-rise offices",tool==BuildTool.OfficeTower)) action=Action.OfficeTower;
             }
             if (UtilityMenu)
             {
                 Rect menu = UtilityPalette;
                 Box(menu, Ink);
+                if (ToolButton(new Rect(menu.x+6,menu.y+110,305,29),"Wind turbine   $950",tool==BuildTool.WindTurbine)) action=Action.Wind;
+                if (ToolButton(new Rect(menu.x+315,menu.y+110,318,29),"Solar array   $1,450",tool==BuildTool.SolarArray)) action=Action.Solar;
                 if (ToolButton(new Rect(menu.x+6, menu.y+75, 152, 29), "F   Fire station", tool==BuildTool.Firehouse)) action=Action.Firehouse;
                 if (ToolButton(new Rect(menu.x+162, menu.y+75, 152, 29), "L   Police station", tool==BuildTool.Police)) action=Action.Police;
                 if (ToolButton(new Rect(menu.x+318, menu.y+75, 152, 29), "C   Clinic", tool==BuildTool.Clinic)) action=Action.Clinic;
@@ -534,8 +546,10 @@ namespace CityFoundry
             {
                 Rect menu = Palette;
                 Box(menu, Ink);
-                if (ToolButton(new Rect(menu.x+10,menu.y+6,306,26),"Build new road",tool==BuildTool.Road)) action=Action.NewRoad;
-                if (ToolButton(new Rect(menu.x+320,menu.y+6,310,26),"X   Replace existing road",tool==BuildTool.ReplaceRoad)) action=Action.ReplaceRoad;
+                if (ToolButton(new Rect(menu.x+10,menu.y+6,142,26),"Build new road",tool==BuildTool.Road)) action=Action.NewRoad;
+                if (ToolButton(new Rect(menu.x+157,menu.y+6,185,26),"X   Replace existing road",tool==BuildTool.ReplaceRoad)) action=Action.ReplaceRoad;
+                if (ToolButton(new Rect(menu.x+347,menu.y+6,139,26),"Walking path",tool==BuildTool.Walkway)) action=Action.Walkway;
+                if (ToolButton(new Rect(menu.x+491,menu.y+6,139,26),"Del   Bulldoze",tool==BuildTool.Bulldoze)) action=Action.Bulldoze;
                 for (int i = 0; i < RoadProfile.Count; i++)
                 {
                     RoadType type = (RoadType)i;
@@ -560,6 +574,7 @@ namespace CityFoundry
                 ? "Roads carry utilities    ·    Green border: supplied    ·    Red border: missing service"
                 : "WASD / arrows   Pan    ·    Middle drag   Pan    ·    Wheel / ±   Zoom    ·    Esc   Cancel";
             if (tool == BuildTool.Road) hint = "1 / R   Roads    ·    X   Replace    ·    [ / ]   Road type    ·    WASD   Pan    ·    Wheel   Zoom";
+            if (tool==BuildTool.Bulldoze) hint="Click a building or an empty street to clear it    ·    Z restores the last demolition";
             if (tool == BuildTool.ReplaceRoad) hint = "Click a segment to replace it    ·    [ / ]   Change type    ·    X   Build new roads    ·    Z   Undo";
             if (shoreTool) hint = "Lay a zoning road within 8 m of the eastern shore   ·   Both works need electricity";
             if (tool == BuildTool.Trench) hint = "Underground view    ·    Blue: water    ·    Purple: sewer    ·    Streets include both";
@@ -577,6 +592,7 @@ namespace CityFoundry
             if (tool == BuildTool.Pollution) hint = "Gold  1–24 low    ·    Orange  25–59 moderate    ·    Red  60–100 high    ·    K   Return to industry";
             GUI.Label(r, hint, footer);
             DemandButton(demand);
+            if (ToolButton(PlanButton, "Tab   City hall", false)) action = Action.PlanningDesk;
             if (ToolButton(LandButton, $"U   Land   {roads.Land.OwnedCount}/{CityLand.Count}", false)) action = Action.Land;
             GUI.matrix = old;
             return action;

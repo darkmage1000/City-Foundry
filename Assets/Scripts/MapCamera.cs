@@ -22,6 +22,10 @@ namespace CityFoundry
             ApplyPose();
         }
 
+        internal Vector3 Focus=>focus;
+        internal float Zoom=>zoom;
+        internal void Restore(Vector3 point,float size) { focus=point; zoom=Mathf.Clamp(size,13,78); ApplyPose(); }
+
         public Vector3 ScreenPoint(Vector3 world) => view.WorldToScreenPoint(world);
 
         public Vector3 GroundAt(Vector3 screen, float height = 0)

@@ -6,6 +6,29 @@ Zoning extends up to four cells deep on each side of a street. Interior lots sha
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
+## Try Juniper Square
+
+Open **Tab → City files → Example · Juniper Square** for a playable town with 16 residents, a bus line, a walking path, a signalized junction and working utilities. The example opens paused. **Space** runs the city. New cities still open on the undeveloped coastal map.
+
+**City files** has three local save slots. **F5** opens Save and **F9** opens Load. Choosing an occupied slot asks for confirmation. Saves include residents and their journeys, roads, utilities, railways, bus lines, finances, city history and purchase undo. Loading restores the camera and pauses the clock. Each occupied slot retains its previous save as a recovery copy.
+
+## City hall and growth
+
+| Feature | Where to find it | How it affects the city |
+| --- | --- | --- |
+| Districts | **Tab → Districts & policies** | Create and name up to eight districts. Paint or erase owned land, choose a brush size and use **Z** to undo a stroke. Recycling cuts waste, water meters reduce demand, filters reduce industrial emissions, smoke alarms reduce home fire risk and free fares waive the boarding charge for residents departing the district. |
+| Bus lines | **Tab → Bus lines** | Click two to twelve stops on connected streets to open a loop. A line needs a legal return route and runs one 12-seat bus. At standard funding the line costs $60 per month and earns $2 per boarding. Inspect the route, locate the bus, rename the line or suspend it from City Hall. |
+| Walking paths | **Roads → Walking path** | Join streets and other paths for $8 per metre. Pedestrians can cross streets, walk to bus stops and visit parks. A walking shortcut of up to 65 m between street addresses can make a job accessible even across separate road networks. |
+| Traffic lights | **Tab → Statistics & traffic → Inspect traffic on the map** | Street colors compare actual speeds to target speeds. Click a marked junction to install or remove signals. Approaches take turns and vehicles stop at red lights. |
+| Density | **Housing → Apartments** and **Business → Shopping center** | $750 builds four apartments with individual residents. $1,100 builds a shopping center with three retail jobs and demand for three units of finished goods per month. |
+| Renewable power | **City services** | A $950 turbine produces 22–60 units depending on its site. A $1,450 solar array produces up to 80 units at midday and shuts down at night. Both connect to the existing electricity network. These figures assume standard funding. |
+| Service budgets | **B → Services** | Set six department budgets from 50% to 150%. Funding changes generating capacity, water and sewage capacity, collection rates, emergency coverage, school seats and bus layovers. |
+| Neighborhood conditions | **Tab → Neighborhoods** | Inspect noise, happiness or building levels on the map. Loud roads and industrial sites affect nearby homes. Three consecutive qualifying months earn level 2 and a 12% assessment bonus. Five more at 80% happiness earn level 3 and 25%. Properties need full services and uninterrupted operation. |
+| Tourism | **Tab → Statistics & traffic** | Tourist vehicles travel from the interstate to reachable parks and landmarks. Parks are free. Landmarks earn admission per arriving visitor, with receipts settled monthly. |
+| Demolition | **Delete** or **Roads → Bulldoze** | Clear an individual building or an empty street without a fee. Clear dependent buildings before removing their street. **Z** restores a demolition, including after a save and load. |
+
+The clock drives daylight, evening street lighting, solar production and overnight resident routines. Statistics keep the last 24 settled months of population, net income, bus boardings, traffic flow, treasury, tourist arrivals and happiness. The **Economy** chart group adds jobs, educational qualifications, tax projections, operating costs and net trade. Point at a bar to read its month and value.
+
 ## Landmarks and railways
 
 Press **G** for Landmarks. Projects unlock when the city first reaches the required number of completed homes and workplaces. Each milestone stays unlocked for the rest of the play session.
@@ -27,7 +50,7 @@ Choose **Build station** and click two different points on connected track. Each
 
 ## Residents and local trips
 
-Each completed home has a named resident, a driveway and a household car. Residents can work at a reachable shop, factory or office, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
+Each house has a named resident and a household car. Apartment buildings have four residents and garage parking. Residents can work at a reachable shop, factory or office, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
 
 Press **I** or choose **People**, then click a resident, their car or their house. The card shows their name, house number, occupation, workplace and current task. **Home** centers the house, **Locate** finds the resident, and **Next** selects another resident. You can also pick a household directly while the road tool is idle. Hold **Shift** to start a road at the pointer instead.
 
@@ -184,7 +207,7 @@ Exposure falls with distance and caps at 100. A completed site that lacks utilit
 
 ## Production and trade
 
-Press **4** or select **Industrial** to zone a factory, farm, logging camp, mine, or oil field. Each serviced resource site produces up to three units of crops, timber, ore, or crude per month. A factory converts one unit of any raw material into two units of finished goods. Each shop needs one finished unit per month.
+Press **4** or select **Industrial** to zone a factory, farm, logging camp, mine, or oil field. Each serviced resource site produces up to three units of crops, timber, ore, or crude per month. A factory converts one unit of any raw material into two units of finished goods. Each shop needs one finished unit per month, and a shopping center needs three.
 
 Freight settles when the budget month closes. Producers fill orders reachable by a two-way street route first. A two-way connection to the interstate lets the city buy missing raw materials for $90 per unit or finished goods for $70. Surplus raw materials sell for $38 and finished goods for $42. Imports use available treasury funds after taxes, upkeep and debt service. Disconnected producers can store up to 12 units per site.
 

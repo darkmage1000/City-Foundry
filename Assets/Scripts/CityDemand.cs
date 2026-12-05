@@ -5,7 +5,7 @@ namespace CityFoundry
 {
     internal enum Need { Housing, Shops, Offices, Power, Water, Sewage }
 
-    internal sealed class CityDemand
+    internal sealed partial class CityDemand
     {
         public const int Count=6, Interval=5, Window=6*CityBudget.MonthSeconds, Samples=Window/Interval+1;
         public static readonly string[] Names={"Housing","Shops","Offices","Power","Water","Sewage"};
@@ -47,10 +47,10 @@ namespace CityFoundry
             {
                 if (!lot.Completed)
                 {
-                    if (lot.Use==BuildTool.Residential) plannedHomes++;
-                    if (lot.Use==BuildTool.Commercial) plannedShops++;
+                    plannedHomes+=UrbanDensity.Homes(lot.Use);
+                    plannedShops+=UrbanDensity.Shops(lot.Use);
                     if (Offices.IsOffice(lot.Use)) plannedOffices++;
-                    if (lot.Use==BuildTool.Power) powerSites++;
+                    if (Renewables.Generator(lot.Use)) powerSites++;
                     if (lot.Use==BuildTool.Water) waterSites++;
                     if (lot.Use==BuildTool.Sewage) sewageSites++;
                     continue;
@@ -58,8 +58,10 @@ namespace CityFoundry
                 var d=At(lot.StreetDistrict);
                 switch(lot.Use)
                 {
-                    case BuildTool.Residential: homes++; d.Homes++; break;
-                    case BuildTool.Commercial: shops++; d.Shops++; d.Vacancies+=1-lot.Employees; break;
+                    case BuildTool.Apartments: case BuildTool.Residential:
+                        int units=UrbanDensity.Homes(lot.Use); homes+=units; d.Homes+=units; break;
+                    case BuildTool.ShoppingCenter: case BuildTool.Commercial:
+                        int stores=UrbanDensity.Shops(lot.Use); shops+=stores; d.Shops+=stores; d.Vacancies+=stores-lot.Employees; break;
                     case BuildTool.Farm: case BuildTool.Logging: case BuildTool.Mine: case BuildTool.OilField:
                     case BuildTool.Industrial: d.Vacancies+=Residents.Bays(lot)-lot.Employees; break;
                     case BuildTool.Office: officeVacancies+=Offices.Seats(lot.Use)-lot.Employees; break;

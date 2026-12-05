@@ -14,6 +14,7 @@ namespace CityFoundry
             Box(mesh, lot, -x, x, -1.72f, 2.3f, .10f, .19f, Tint(0xa89f8d));
             if (!lot.Completed) return;
             if (CityTrade.IsSource(lot.Use)) ResourceSite(mesh, lot, x);
+            else if (lot.Use==BuildTool.Apartments || lot.Use==BuildTool.ShoppingCenter) UrbanDensity.Draw(mesh,lot,x);
             else if (Offices.IsOffice(lot.Use)) Offices.Draw(mesh,lot,x);
             else if (lot.Use == BuildTool.Commercial) Shop(mesh, lot, x);
             else Factory(mesh, lot, x);
@@ -65,7 +66,7 @@ namespace CityFoundry
             Box(mesh, lot, -x-.07f, x+.07f, -1.8f, 2.38f, h, h+.2f, cream);
             Box(mesh, lot, -x+.14f, x-.14f, -1.55f, 2.12f, h+.2f, h+.22f, Tint(0x888d85));
             Box(mesh, lot, x*.15f, x*.65f, .55f, 1.38f, h+.22f, h+.58f, Tint(0xacb6ae));
-            Box(mesh, lot, -x*.91f, x*.91f, -1.75f, -1.7f, .43f, 1.88f, Tint(0x467c86));
+            Box(mesh, lot, -x*.91f, x*.91f, -1.75f, -1.7f, .43f, 1.88f, WindowTint(0x467c86,lot));
             Box(mesh, lot, -x*.14f, x*.14f, -1.79f, -1.75f, .19f, 1.91f, Tint(0x32535b));
             Box(mesh, lot, -x, x, -1.80f, -1.7f, 2.02f, 2.59f, trim);
             int stripes = x > 2 ? 9 : 5;

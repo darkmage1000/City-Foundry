@@ -34,13 +34,20 @@ namespace CityFoundry
 
         public readonly Meter Power = new(), Water = new(), Sewage = new();
         public const int PlantCapacity = 160, WaterCapacity = 120, TreatmentCapacity = 120;
+        internal CityFunding Funding=new();
+        public int SolarOutput { get; set; }=40;
         public static bool IsFacility(BuildTool use) =>
-            use == BuildTool.Power || use == BuildTool.Water || use == BuildTool.Sewage;
+            Renewables.Generator(use) || use == BuildTool.Water || use == BuildTool.Sewage;
 
         public static Supply Service(BuildTool use) => use switch
         {
-            BuildTool.Power => Supply.Power, BuildTool.Water => Supply.Water,
+            BuildTool.WindTurbine or BuildTool.SolarArray or BuildTool.Power => Supply.Power, BuildTool.Water => Supply.Water,
             BuildTool.Sewage => Supply.Sewage, _ => Supply.None
+        };
+
+        public static int Units(BuildTool use) => use switch {
+            BuildTool.ShoppingCenter => 6, BuildTool.Apartments => 4, BuildTool.OfficeTower => 6, BuildTool.Industrial or BuildTool.Mine or BuildTool.OilField or BuildTool.College or BuildTool.Incinerator => 3,
+            BuildTool.Commercial or BuildTool.Office or BuildTool.High => 2, _ => 1
         };
 
         public void Recalculate(IReadOnlyList<BuildingLot> lots, Dictionary<BuildingLot,int> power, Dictionary<BuildingLot,int> pipes)
@@ -54,9 +61,9 @@ namespace CityFoundry
                 if (!districts.TryGetValue(id, out var district)) districts[id] = district = new();
                 int pipeId = pipes[lot];
                 if (!districts.ContainsKey(pipeId)) districts[pipeId] = new();
-                if (lot.Use == BuildTool.Power)
+                if (Renewables.Generator(lot.Use))
                 {
-                    district.Power.Capacity += PlantCapacity;
+                    district.Power.Capacity += Funding.Capacity(Department.Electricity,Renewables.Capacity(lot,SolarOutput));
                     lot.Supply = Supply.Power;
                 }
             }
@@ -68,8 +75,8 @@ namespace CityFoundry
                 var district = districts[id];
                 if (!district.Power.Allocate(1)) continue;
                 lot.Supply = Supply.Power | Service(lot.Use);
-                if (lot.Use == BuildTool.Water) districts[pipes[lot]].Water.Capacity += WaterCapacity;
-                else districts[pipes[lot]].Sewage.Capacity += TreatmentCapacity;
+                if (lot.Use == BuildTool.Water) districts[pipes[lot]].Water.Capacity += Funding.Capacity(Department.Water,WaterCapacity);
+                else districts[pipes[lot]].Sewage.Capacity += Funding.Capacity(Department.Water,TreatmentCapacity);
             }
             foreach (var lot in lots)
             {
@@ -77,13 +84,12 @@ namespace CityFoundry
                 bool school = CityEducation.IsSchool(lot.Use);
                 if ((!zone && !school && !CitySafety.IsStation(lot.Use) && lot.Use != BuildTool.Incinerator) || !power.TryGetValue(lot, out int id)) continue;
                 Supply required = zone || school ? Supply.All : lot.Use == BuildTool.Incinerator ? Supply.Power : CitySafety.Required(lot.Use);
-                int demand = lot.Use switch {
-                    BuildTool.OfficeTower => 6, BuildTool.Industrial or BuildTool.Mine or BuildTool.OilField or BuildTool.College or BuildTool.Incinerator => 3, BuildTool.Commercial or BuildTool.Office or BuildTool.High => 2, _ => 1
-                };
+                int demand = Units(lot.Use);
+                int waterDemand = zone && demand>1 && (lot.Policies & LocalPolicy.WaterMeters)!=0 ? demand-1 : demand;
                 var district = districts[id];
                 if ((required & Supply.Power) != 0 && district.Power.Allocate(demand)) lot.Supply |= Supply.Power;
-                if ((required & Supply.Water) != 0 && districts[pipes[lot]].Water.Allocate(demand)) lot.Supply |= Supply.Water;
-                if ((required & Supply.Sewage) != 0 && districts[pipes[lot]].Sewage.Allocate(demand)) lot.Supply |= Supply.Sewage;
+                if ((required & Supply.Water) != 0 && districts[pipes[lot]].Water.Allocate(waterDemand)) lot.Supply |= Supply.Water;
+                if ((required & Supply.Sewage) != 0 && districts[pipes[lot]].Sewage.Allocate(waterDemand)) lot.Supply |= Supply.Sewage;
             }
             foreach (var district in districts.Values)
             {

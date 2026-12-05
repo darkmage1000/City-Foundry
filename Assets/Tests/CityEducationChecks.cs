@@ -30,7 +30,8 @@ namespace CityFoundry
                     "Real street access and utility service for " + level);
             var budget = new CityBudget();
             budget.Assess(zoning.Marked);
-            Check(budget.MonthlyTax == 528, "Enrollment increases serviced home assessments");
+            int enrolledTax=(5280-12*zoning.Marked.Where(l=>l.Use==BuildTool.Residential).Sum(l=>l.Value.NoisePenalty)+5)/10;
+            Check(budget.MonthlyTax == enrolledTax && zoning.Marked.Take(4).All(l=>l.Value.SchoolBonus==10), "Enrollment increases serviced home assessments");
             schools.Advance(0,zoning.Marked);
             Check(schools.Term == 1 && schools.SecondsLeft == 90, "Planning mode holds term clock");
             schools.Advance(90,zoning.Marked);
@@ -41,7 +42,7 @@ namespace CityFoundry
             new StreetRoutes().Rebuild(roads,zoning);
             schools.Enroll(zoning.Marked);
             budget.Assess(zoning.Marked);
-            Check(zoning.Marked[0].Campus == null && budget.MonthlyTax == 516 && schools.Capacity(BuildTool.College) == 0,
+            Check(zoning.Marked[0].Campus == null && budget.MonthlyTax == enrolledTax-12 && schools.Capacity(BuildTool.College) == 0,
                 "Removing campus releases students and property bonus");
 
             var homes = new List<BuildingLot>();

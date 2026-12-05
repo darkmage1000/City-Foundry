@@ -52,7 +52,7 @@ namespace CityFoundry
             foreach (var bucket in cells.Values) bucket.Clear();
             foreach (var lot in lots)
             {
-                var profile = Profile(lot.Use);
+                var profile = Regulated(Profile(lot.Use),lot.Policies);
                 if (profile.Radius == 0) continue;
                 var source = new Source(lot, profile);
                 int r = profile.Radius;
@@ -74,6 +74,9 @@ namespace CityFoundry
                     total += site.Profile.At(site.Center, point) * (fullProduction ? 1f : site.Activity);
             return Mathf.Clamp(Mathf.RoundToInt(total), 0, 100);
         }
+
+        public static Emissions Regulated(Emissions profile,LocalPolicy policies) =>
+            (policies & LocalPolicy.AirFilters)!=0 ? new Emissions(Mathf.RoundToInt(profile.Peak*.6f),profile.Radius) : profile;
 
         public static string Level(int score) => score == 0 ? "Clean" : score < 25 ? "Low" : score < 60 ? "Moderate" : "High";
         public static Color ColorFor(int score) => MapMesh.Tint(score == 0 ? 0x4f8e70 : score < 25 ? 0xd8b556 : score < 60 ? 0xd37a43 : 0xa53f47);

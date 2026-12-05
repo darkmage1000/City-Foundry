@@ -1,0 +1,172 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace CityFoundry
+{
+    internal static class CityFiles
+    {
+        internal const int Slots=3;
+        internal static string Folder=>Path.Combine(Application.persistentDataPath,"Cities");
+        static string Slot(string folder,int number)
+        {
+            if (number<1 || number>Slots) throw new ArgumentOutOfRangeException(nameof(number));
+            return Path.Combine(folder,"City-"+number+".json");
+        }
+        [Serializable] sealed class Envelope { public string signature,contents; }
+        static string Hash(string json)
+        {
+            using var sha=SHA256.Create();
+            return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(json)));
+        }
+        internal static void Write(string folder,int slot,CitySave city)
+        {
+            string path=Slot(folder,slot);
+            Directory.CreateDirectory(folder);
+            string json=JsonUtility.ToJson(city);
+            string document=JsonUtility.ToJson(new Envelope {signature=Hash(json),contents=json});
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try
+            {
+                using (var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                {
+                    byte[] bytes=Encoding.UTF8.GetBytes(document);
+                    stream.Write(bytes,0,bytes.Length); stream.Flush(true);
+                }
+                if (File.Exists(path))
+                {
+                    string backup=path+".bak";
+                    if (File.Exists(backup))
+                    {
+                        try { ReadFile(path); }
+                        catch (Exception) { backup=null; }
+                    }
+                    File.Replace(temp,path,backup);
+                }
+                else File.Move(temp,path);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+        static CitySave ReadFile(string path)
+        {
+            var env=JsonUtility.FromJson<Envelope>(File.ReadAllText(path));
+            if (env?.contents==null || Hash(env.contents)!=env.signature) throw new InvalidDataException("Damaged city file");
+            var city=JsonUtility.FromJson<CitySave>(env.contents);
+            if (city?.version!=1) throw new InvalidDataException("Unsupported city file version");
+            return city;
+        }
+        internal static CitySave Read(string folder,int slot,out bool backup)
+        {
+            string path=Slot(folder,slot); backup=false;
+            try { return ReadFile(path); }
+            catch (Exception) when (File.Exists(path+".bak")) { backup=true; return ReadFile(path+".bak"); }
+        }
+        internal static bool Exists(string folder,int slot)=>File.Exists(Slot(folder,slot)) || File.Exists(Slot(folder,slot)+".bak");
+        internal static string Describe(int slot)
+        {
+            if (!Exists(Folder,slot)) return "Empty slot";
+            try
+            {
+                var city=Read(Folder,slot,out bool backup);
+                string date=DateTime.Parse(city.savedUtc,null,System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime().ToString("MMM d, HH:mm");
+                return $"{date}    ·    Month {city.finances.month}    ·    {city.citizens.Length} residents    ·    {CityBudget.Money(city.finances.balance)}"+(backup?"    ·    Backup":"");
+            }
+            catch (Exception) { return "Unreadable city file"; }
+        }
+    }
+
+    public sealed partial class RoadSandbox
+    {
+        static CitySave.World pendingCity;
+        static Vector3 pendingFocus;
+        static float pendingZoom;
+        void SaveSlot()
+        {
+            try
+            {
+                CityFiles.Write(CityFiles.Folder,hud.FileSlot,world.Capture(mapCamera.Focus,mapCamera.Zoom,traffic));
+                hud.RefreshFiles(); hud.PlanMessage="Saved to slot "+hud.FileSlot+".";
+            }
+            catch (Exception e) { hud.PlanMessage="Could not save this city. "+e.Message; }
+        }
+        void LoadSlot()
+        {
+            try
+            {
+                var city=CityFiles.Read(CityFiles.Folder,hud.FileSlot,out bool backup);
+                var restored=city.Restore();
+                pendingCity=restored; pendingFocus=city.focus; pendingZoom=city.zoom;
+                ReloadMap();
+            }
+            catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not load this city. "+e.Message; }
+        }
+        void LoadExample()
+        {
+            try
+            {
+                pendingCity=ExampleTown.Create(); pendingFocus=new Vector3(-18,0,2); pendingZoom=36;
+                ReloadMap();
+            }
+            catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not open example town. "+e.Message; }
+        }
+        void ReloadMap()=>SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+    internal sealed partial class RoadHud
+    {
+        public int FileSlot {get;private set;}=1;
+        readonly string[] fileLabels=new string[CityFiles.Slots];
+        readonly bool[] occupied=new bool[CityFiles.Slots];
+        PlanningAction fileConfirm;
+        public void RefreshFiles()
+        {
+            for (int i=0;i<fileLabels.Length;i++)
+            {
+                fileLabels[i]=CityFiles.Describe(i+1);
+                occupied[i]=CityFiles.Exists(CityFiles.Folder,i+1);
+            }
+            fileConfirm=PlanningAction.None;
+        }
+        public void RequestFileAction(bool save)
+        {
+            fileConfirm=save ? PlanningAction.Save : occupied[FileSlot-1] ? PlanningAction.Load : PlanningAction.None;
+        }
+        PlanningAction DrawFiles(float x,float y)
+        {
+            GUI.Label(new Rect(x+22,y+100,766,23),"Local city saves",darkText);
+            for (int i=0;i<fileLabels.Length;i++)
+            {
+                var row=new Rect(x+21,y+133+i*51,783,43);
+                Box(row,i+1==FileSlot ? Mint : MapMesh.Tint(0xe6e9df));
+                GUI.Label(new Rect(row.x+12,row.y+10,112,25),"City "+(i+1),darkText);
+                GUI.Label(new Rect(row.x+124,row.y+10,645,25),fileLabels[i],darkText);
+                if (GUI.Button(row,GUIContent.none,GUIStyle.none)) { FileSlot=i+1; fileConfirm=PlanningAction.None; PlanMessage=""; }
+            }
+            if (fileConfirm!=PlanningAction.None)
+            {
+                string question=fileConfirm==PlanningAction.Load ? $"Load city {FileSlot} and replace the current session?" :
+                    fileConfirm==PlanningAction.ExampleTown ? "Open Juniper Square? Unsaved changes to this session will be lost." :
+                    fileConfirm==PlanningAction.NewCity ? "Start a new city? Unsaved progress will be lost." :
+                    occupied[FileSlot-1] ? $"Overwrite city {FileSlot}? A backup of the previous save will be kept." : $"Save the current city in slot {FileSlot}?";
+                GUI.Label(new Rect(x+21,y+296,780,26),question,darkText);
+                if (ToolButton(new Rect(x+21,y+333,170,34),"Confirm",true)) { var a=fileConfirm; fileConfirm=PlanningAction.None; return a; }
+                if (ToolButton(new Rect(x+198,y+333,160,34),"Cancel",false)) fileConfirm=PlanningAction.None;
+            }
+            else
+            {
+                if (ToolButton(new Rect(x+21,y+306,175,35),"Save to slot",false))
+                {
+                    if (!occupied[FileSlot-1]) return PlanningAction.Save;
+                    fileConfirm=PlanningAction.Save;
+                }
+                if (occupied[FileSlot-1] && ToolButton(new Rect(x+201,y+306,150,35),"Load slot",false)) fileConfirm=PlanningAction.Load;
+                if (ToolButton(new Rect(x+357,y+306,230,35),"Example · Juniper Square",false)) fileConfirm=PlanningAction.ExampleTown;
+                if (ToolButton(new Rect(x+593,y+306,211,35),"Start new city",false)) fileConfirm=PlanningAction.NewCity;
+                GUI.Label(new Rect(x+21,y+361,782,25),PlanMessage.Length>0?PlanMessage:"Cities reopen paused. F5 opens Save and F9 opens Load.",darkText);
+            }
+            return PlanningAction.None;
+        }
+    }
+}

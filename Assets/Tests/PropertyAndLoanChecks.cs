@@ -35,7 +35,7 @@ namespace CityFoundry
             var factory = Add(BuildTool.Industrial, -10);
             factory.Grow(10);
             budget.Assess(lots);
-            Check(home.Value.IndustryPenalty == 15 && home.Value.Assessed == 1200 && factory.Value.IndustryPenalty == 0, "Industrial proximity");
+            Check(home.Value.IndustryPenalty == 15 && home.Value.NoisePenalty == 3 && home.Value.Assessed == 1164 && factory.Value.IndustryPenalty == 0, "Industrial proximity");
             home.Supply = Supply.Power;
             budget.Assess(lots);
             Check(home.Value.ServicePenalty == 16 && budget.Revenue(BuildTool.Residential) == 120, "Service shortfall excludes income");

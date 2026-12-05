@@ -76,6 +76,13 @@ namespace CityFoundry
             }
         }
 
+        // Opaque map materials reserve zero vertex alpha for powered windows after dusk.
+        public static Color WindowTint(int rgb,BuildingLot lot)
+        {
+            Color color=Tint(rgb);
+            if ((lot.Supply&Supply.Power)!=0) color.a=0;
+            return color;
+        }
         public static Color Tint(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
     }
 }

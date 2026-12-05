@@ -14,6 +14,24 @@ namespace CityFoundry
             if (!lot.Completed) return;
             switch (lot.Use)
             {
+                case BuildTool.WindTurbine:
+                    Drum(mesh,lot.Center,.28f,.17f,.45f,Tint(0x919e96));
+                    Drum(mesh,lot.Center,.12f,.45f,4.30f,Tint(0xd2d5c7));
+                    Box(mesh,lot,-.18f,.18f,-.38f,.42f,4.10f,4.53f,Tint(0xc3d1c5));
+                    break;
+                case BuildTool.SolarArray:
+                    for (int row=0;row<3;row++)
+                    {
+                        float z=-2.5f+row*1.8f;
+                        Box(mesh,lot,-w*.62f,w*.62f,z+.38f,z+.65f,.17f,.58f,Tint(0x7f8a80));
+                        for (int col=0;col<3;col++)
+                        {
+                            float left=w*(-.93f+col*.62f);
+                            mesh.Quad(lot.ModelPoint(left,z,.49f),lot.ModelPoint(left,z+1.42f,.88f),
+                                lot.ModelPoint(left+w*.58f,z+1.42f,.88f),lot.ModelPoint(left+w*.58f,z,.49f),Tint((row+col)%2==0?0x405e80:0x4e7190));
+                        }
+                    }
+                    break;
                 case BuildTool.Power:
                     Box(mesh, lot, -w*.83f, w*.85f, -.3f, 2.45f, .17f, 1.85f, Tint(0x697a73));
                     for (int i = -1; i <= 1; i++)

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal sealed class CityLand
+    internal sealed partial class CityLand
     {
         public const int Count = 13;
         public const int Band = 17;

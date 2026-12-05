@@ -8,15 +8,16 @@ namespace CityFoundry
         readonly MapMesh buildings, outlines, pointer;
         readonly LotZoning lots;
         readonly CityPollution pollution;
+        readonly CityDistricts districts;
         BuildingLot cursor;
         public int HomesInRange { get; private set; }
         static readonly Color Outline = Tint(0x51816a), Highlight = Tint(0x286f58);
         static readonly int[] Roofs = { 0xa85d47, 0x485e6b, 0x748267, 0xb37851 };
         static readonly int[] Walls = { 0xe6d9b8, 0xd9e1cd, 0xf0dcc3 };
 
-        public ZoneDrawing(Transform parent, Material material, LotZoning lots, CityPollution pollution)
+        public ZoneDrawing(Transform parent, Material material, LotZoning lots, CityPollution pollution, CityDistricts districts=null)
         {
-            this.lots = lots;
+            this.lots = lots; this.districts=districts;
             this.pollution = pollution;
             buildings = new MapMesh(parent, "Zoned lots and buildings", material);
             outlines = new MapMesh(parent, "Available zoning cells", material);
@@ -42,7 +43,7 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool != BuildTool.ReplaceRoad && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool!=BuildTool.Walkway && tool != BuildTool.Bulldoze && tool != BuildTool.ReplaceRoad && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available)
                     if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
             if (CitySanitation.IsView(tool))
@@ -51,7 +52,7 @@ namespace CityFoundry
                         Border(outlines,lot,Tint(lot.Trash > 0 ? 0xbc684a : 0x46866b),.24f,.21f);
             if (tool == BuildTool.Education || CityEducation.IsSchool(tool))
                 foreach (var lot in zoning.Marked)
-                    if (lot.Completed && lot.Use == BuildTool.Residential && (tool == BuildTool.Education || lot.StudentLevel == tool))
+                    if (lot.Completed && UrbanDensity.IsHome(lot.Use) && (tool == BuildTool.Education || lot.StudentLevel == tool))
                         Border(outlines, lot, Tint(lot.Campus != null ? 0x28775e : 0xb64d36), .27f, .21f);
             if (CitySafety.IsStation(tool))
                 foreach (var lot in zoning.Marked)
@@ -76,7 +77,7 @@ namespace CityFoundry
         // Stamp small ground tiles below the pavement so streets and buildings stay legible.
         void DrawPollution(MapMesh mesh, BuildingLot candidate = null, BuildTool use = BuildTool.Road)
         {
-            var profile = CityPollution.Profile(use);
+            var profile = CityPollution.Regulated(CityPollution.Profile(use), candidate==null ? LocalPolicy.None : districts?.AtPolicy(candidate.Center) ?? LocalPolicy.None);
             int x0 = RoadNetwork.MinX, x1 = RoadNetwork.MaxX, z0 = RoadNetwork.MinZ, z1 = RoadNetwork.MaxZ;
             const float step = RoadNetwork.Spacing;
             if (candidate != null)
@@ -104,7 +105,8 @@ namespace CityFoundry
             pointer.Clear();
             cursor = lot;
             HomesInRange = 0;
-            if (tool == BuildTool.Pollution && lot != null)
+            if (tool==BuildTool.Bulldoze && lot!=null) Border(pointer,lot,Tint(0xd2634c),.45f,.26f);
+            else if (tool == BuildTool.Pollution && lot != null)
                 Border(pointer, lot, Tint(0xfff0be), .21f, .26f);
             else if (tool == BuildTool.Values && lot?.Value.Base > 0)
                 Border(pointer, lot, Tint(0xfff0be), .19f, .25f);
@@ -114,13 +116,13 @@ namespace CityFoundry
                     Ground(pointer, lot.Path, lot.Path.HalfWidth, lot.Path.HalfDepth, .072f, Highlight);
                 Ground(pointer, lot, lot.HalfWidth, lot.HalfDepth, .07f, ZoneColor(tool, Tint(0x97c997)));
                 Border(pointer, lot, Highlight, .18f, .085f);
-                var profile = CityPollution.Profile(tool);
+                var profile = CityPollution.Regulated(CityPollution.Profile(tool),districts?.AtPolicy(lot.Center) ?? LocalPolicy.None);
                 if (profile.Radius > 0)
                 {
                     DrawPollution(pointer, lot, tool);
                     foreach (var home in lots.Marked)
                     {
-                        if (home.Use != BuildTool.Residential) continue;
+                        if (!UrbanDensity.IsHome(home.Use)) continue;
                         float added = profile.At(lot.Center, home.Center);
                         if (added <= 0) continue;
                         HomesInRange++;
@@ -180,10 +182,10 @@ namespace CityFoundry
 
         static Color ZoneColor(BuildTool use, Color residential) => use switch
         {
-            BuildTool.Commercial => Tint(0x64a9c3), BuildTool.Office => Tint(0x76aaa3), BuildTool.OfficeTower => Tint(0x777fac),
+            BuildTool.Apartments => Tint(0x53a374), BuildTool.ShoppingCenter => Tint(0x398399), BuildTool.Commercial => Tint(0x64a9c3), BuildTool.Office => Tint(0x76aaa3), BuildTool.OfficeTower => Tint(0x777fac),
             BuildTool.Industrial => Tint(0xd6ad60), BuildTool.Farm => Tint(0xa8bd68), BuildTool.Logging => Tint(0x7aa386),
             BuildTool.Mine => Tint(0xa4a5b0), BuildTool.OilField => Tint(0x9d8975),
-            BuildTool.Power => Tint(0xe2ba50), BuildTool.Water => Tint(0x67afd4),
+            BuildTool.WindTurbine => Tint(0x8faf9c), BuildTool.SolarArray => Tint(0x728ba0), BuildTool.Power => Tint(0xe2ba50), BuildTool.Water => Tint(0x67afd4),
             BuildTool.Sewage => Tint(0xad94bf),
             BuildTool.Park => Tint(0x739c61),
             _ => residential
@@ -214,6 +216,13 @@ namespace CityFoundry
             {
                 WorkplaceDrawing.Draw(buildings, lot, ZoneColor(lot.Use, Outline));
                 if (lot.Completed && lot.Path!=null) DrawDriveway(lot);
+            }
+            if (lot.Level>=2 && lot.Completed && CityBudget.IsZone(lot.Use))
+            {
+                float w=lot.HalfWidth;
+                WorkplaceDrawing.Box(buildings,lot,-w*.85f,-w*.46f,2.47f,2.84f,.11f,.38f,Tint(0xaf936e));
+                WorkplaceDrawing.Box(buildings,lot,-w*.86f,-w*.45f,2.43f,2.86f,.38f,.78f,Tint(0x63906c));
+                if (lot.Level==3) WorkplaceDrawing.Box(buildings,lot,w*.30f,w*.83f,2.44f,2.86f,.12f,.83f,Tint(0x83a876));
             }
         }
 
@@ -382,7 +391,7 @@ namespace CityFoundry
             buildings.Strip(lot.Point(0, -lot.HalfDepth, .08f), lot.Point(0, setback-z, .08f), .78f, Tint(0xddcfb5));
             if (!lot.Completed) return;
 
-            float eave = 2.05f + (lot.Style % 2) * .42f, ridge = eave + 1.3f;
+            float eave = 2.05f + (lot.Style % 2) * .42f + (lot.Level-1)*.48f, ridge = eave + 1.3f;
             Color wall = Tint(Walls[lot.Style % Walls.Length]), roof = Tint(Roofs[lot.Style % Roofs.Length]);
             Vector3 P(float u, float v, float h) => lot.Point(u+shift, v+setback, h);
             buildings.Quad(P(-x,-z,.09f), P(x,-z,.09f), P(x,-z,eave), P(-x,-z,eave), wall);
@@ -393,7 +402,7 @@ namespace CityFoundry
                 buildings.Quad(P(edge,-z,.09f), P(edge,z,.09f), P(edge,z,eave), P(edge,-z,eave), wall * .82f);
                 buildings.Triangle(P(edge,-z,eave), P(edge,z,eave), P(edge,0,ridge), wall * .88f);
                 float trim = edge + side * .018f;
-                buildings.Quad(P(trim,-.4f,.82f), P(trim,.4f,.82f), P(trim,.4f,1.48f), P(trim,-.4f,1.48f), Tint(0x65868a));
+                buildings.Quad(P(trim,-.4f,.82f), P(trim,.4f,.82f), P(trim,.4f,1.48f), P(trim,-.4f,1.48f), WindowTint(0x65868a,lot));
             }
             float rx = Mathf.Min(x + .12f, lot.HalfWidth - .025f), rz = z + .13f;
             buildings.Quad(P(-rx,-rz,eave-.1f), P(rx,-rz,eave-.1f), P(rx,0,ridge), P(-rx,0,ridge), roof);
@@ -415,7 +424,7 @@ namespace CityFoundry
                     P(u+.11f,.47f,top+.01f), P(u-.11f,.47f,top+.01f), Tint(0x695b50));
             }
 
-            Color door = Tint(0x58635d), glass = Tint(0x729798);
+            Color door = Tint(0x58635d), glass = WindowTint(0x729798,lot);
             void Front(float left, float right, float low, float high, Color color) =>
                 buildings.Quad(P(left,-z-.022f,low), P(right,-z-.022f,low), P(right,-z-.022f,high), P(left,-z-.022f,high), color);
             Front(-.25f, .25f, .09f, 1.38f, door);

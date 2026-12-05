@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal sealed class CityBudget
+    internal sealed partial class CityBudget
     {
         public const int MonthSeconds = 30, MaxRate = 20;
         public long Cash { get; private set; } = 50000;
@@ -15,11 +15,20 @@ namespace CityFoundry
         public int SecondsLeft => (int)Math.Ceiling(MonthSeconds - elapsed);
         public bool CanUndo => purchases.Count > 0;
 
+        public readonly CityDistricts Districts=new();
+        public readonly CityFunding Funding=new();
+        public CityTourism Tourism=new();
+        public int BusUpkeep { get; set; }
+        public int PendingFares { get; private set; }
+        public int LastFares { get; private set; }
+        public void CollectFare(int fare) => PendingFares+=fare;
+        public int OperatingExpenses => Upkeep + Districts.MonthlyCost + BusUpkeep + Funding.Adjustment(BusUpkeep);
         public readonly CityTrade Trade = new();
-        readonly Stack<(BuildTool tool, int cost, int upkeep)> purchases = new();
+        readonly Stack<(BuildTool tool, int cost, int upkeep, BuildTool account)> purchases = new();
         readonly int[] rates = { 10, 10, 10 };
         readonly long[] taxBase = new long[3];
         public readonly CityPollution Pollution = new();
+        public readonly CityQuality Quality=new();
         readonly List<Vector3> parks = new();
         readonly List<int> loanBalances = new();
         public const int LoanAmount = 5000, Installment = 500, InterestPercent = 1;
@@ -30,12 +39,12 @@ namespace CityFoundry
         public int Payoff => loanBalances.Count == 0 ? 0 : loanBalances[0];
         public int MonthlyInterest => Debt * InterestPercent / 100;
         public int MonthlyPrincipal => loanBalances.Count * Installment;
-        public int ProjectedNet => MonthlyTax - Upkeep - MonthlyInterest - MonthlyPrincipal;
+        public int ProjectedNet => MonthlyTax - OperatingExpenses - MonthlyInterest - MonthlyPrincipal;
         double elapsed, accrued;
 
         public static readonly BuildTool[] Sectors = { BuildTool.Residential, BuildTool.Commercial, BuildTool.Industrial };
-        static int Sector(BuildTool tool) => (int)(Offices.IsOffice(tool) ? BuildTool.Commercial : CityTrade.IsSource(tool) ? BuildTool.Industrial : tool) - (int)BuildTool.Residential;
-        public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || Offices.IsOffice(tool) || CityTrade.IsSource(tool);
+        static int Sector(BuildTool tool) => (int)(UrbanDensity.IsHome(tool) ? BuildTool.Residential : UrbanDensity.IsRetail(tool) || Offices.IsOffice(tool) ? BuildTool.Commercial : CityTrade.IsSource(tool) ? BuildTool.Industrial : tool) - (int)BuildTool.Residential;
+        public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || tool==BuildTool.Apartments || tool==BuildTool.ShoppingCenter || Offices.IsOffice(tool) || CityTrade.IsSource(tool);
         public static string Money(long amount) => (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N0", CultureInfo.InvariantCulture);
 
         public static int UnitPrice(BuildTool tool, RoadType road = RoadType.Street) => tool switch
@@ -46,14 +55,15 @@ namespace CityFoundry
                 RoadType.Collector => 75, RoadType.Boulevard => 100, RoadType.Arterial => 135, RoadType.Expressway => 160,
                 _ => throw new ArgumentOutOfRangeException(nameof(road))
             },
+            BuildTool.Apartments => 750, BuildTool.ShoppingCenter => 1100,
             BuildTool.Residential => 180, BuildTool.Commercial => 350, BuildTool.Industrial => 550,
-            BuildTool.Power => 3500, BuildTool.Water => 1750, BuildTool.Sewage => 2250,
+            BuildTool.WindTurbine => 950, BuildTool.SolarArray => 1450, BuildTool.Power => 3500, BuildTool.Water => 1750, BuildTool.Sewage => 2250,
             BuildTool.Farm => 650, BuildTool.Logging => 850, BuildTool.Mine => 1400, BuildTool.OilField => 2000,
             BuildTool.Office => 1400, BuildTool.OfficeTower => 4800,
             BuildTool.Landfill => 1500, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
             _ when CityProjects.IsProject(tool) => CityProjects.For(tool).Cost,
-            BuildTool.Line => 8, BuildTool.Trench => 12, BuildTool.Park => 1000,
+            BuildTool.Walkway => CityWalkways.Price, BuildTool.Line => 8, BuildTool.Trench => 12, BuildTool.Park => 1000,
             BuildTool.Firehouse => 4500, BuildTool.Police => 3500, BuildTool.Clinic => 4000, BuildTool.Cemetery => 2000,
             BuildTool.Elementary => 2500, BuildTool.Middle => 3500, BuildTool.High => 5000, BuildTool.College => 8000,
             _ => throw new ArgumentOutOfRangeException(nameof(tool))
@@ -95,7 +105,8 @@ namespace CityFoundry
             if (price <= 0 || price > Cash || !place()) return false;
             Cash -= price;
             Upkeep += upkeep;
-            purchases.Push((tool, price, upkeep));
+            Funding.Register(tool,upkeep);
+            purchases.Push((tool, price, upkeep, tool));
             return true;
         }
 
@@ -107,6 +118,7 @@ namespace CityFoundry
             purchases.Pop();
             Cash += purchase.cost;
             Upkeep -= purchase.upkeep;
+            Funding.Register(purchase.account,-purchase.upkeep);
         }
 
         public void Assess(IReadOnlyList<BuildingLot> lots)
@@ -114,7 +126,9 @@ namespace CityFoundry
             Array.Clear(taxBase, 0, taxBase.Length);
             CitySize = 0;
             parks.Clear();
+            Districts.Assign(lots);
             Pollution.Rebuild(lots);
+            Quality.Survey(lots);
             foreach (var lot in lots)
             {
                 if (!lot.Completed) continue;
@@ -125,13 +139,17 @@ namespace CityFoundry
                 if (!lot.Completed || !IsZone(lot.Use)) continue;
                 CitySize++;
                 lot.Pollution = Pollution.At(lot.Center);
+                lot.Noise=Quality.NoiseAt(lot.Center);
                 lot.Value = PropertyValue.Calculate(lot, parks);
+                Quality.Evaluate(lot,Rate(lot.Use));
                 if (lot.Supply == Supply.All && lot.Incident == Incident.None && !lot.FreightIdle)
                 {
                     int taxable = Offices.IsOffice(lot.Use) ? lot.Value.Assessed * lot.Employees / Offices.Seats(lot.Use) : lot.Value.Assessed;
                     taxBase[Sector(lot.Use)] += taxable;
                 }
             }
+            Districts.Summarize(lots);
+            Quality.Finish();
         }
 
         public bool Borrow()
@@ -170,7 +188,7 @@ namespace CityFoundry
             while (seconds > 0)
             {
                 double step = Math.Min(seconds, MonthSeconds - elapsed);
-                accrued += (MonthlyTax - Upkeep - MonthlyInterest) * step / MonthSeconds;
+                accrued += (MonthlyTax - OperatingExpenses - MonthlyInterest) * step / MonthSeconds;
                 elapsed += step;
                 seconds -= step;
                 if (elapsed < MonthSeconds) break;
@@ -183,11 +201,13 @@ namespace CityFoundry
                     if (loanBalances[i] == 0) loanBalances.RemoveAt(i);
                 }
                 Debt -= principal;
-                LastNet -= principal;
+                LastFares=PendingFares; PendingFares=0;
+                LastNet += LastFares+Tourism.Settle()-principal;
                 if (lots != null)
                 {
                     LastNet += Trade.Settle(Month, Cash + LastNet, lots, streets);
                     Assess(lots);
+                    if (CityQuality.Advance(lots)) Assess(lots);
                 }
                 Cash += LastNet;
                 elapsed = 0;

@@ -3,9 +3,10 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal sealed class CitySanitation
+    internal sealed partial class CitySanitation
     {
         public const int CycleSeconds = 10, DumpStorage = 360, DumpIntake = 24, BurnRate = 32, UnlockSize = 24;
+        internal CityFunding Funding=new();
         public int Waiting { get; private set; }
         public int Stored { get; private set; }
         public int Capacity { get; private set; }
@@ -18,7 +19,7 @@ namespace CityFoundry
         public static bool IsFacility(BuildTool use) => use == BuildTool.Landfill || use == BuildTool.Incinerator;
         public static bool IsView(BuildTool tool) => tool == BuildTool.Sanitation || IsFacility(tool);
         static int Output(BuildTool use) => use switch {
-            BuildTool.Residential => 1, BuildTool.Commercial or BuildTool.Office => 2, BuildTool.OfficeTower => 5, BuildTool.Industrial or BuildTool.Mine or BuildTool.OilField => 3, BuildTool.Farm or BuildTool.Logging => 1, _ => 0
+            BuildTool.Apartments => 4, BuildTool.ShoppingCenter => 6, BuildTool.Residential => 1, BuildTool.Commercial or BuildTool.Office => 2, BuildTool.OfficeTower => 5, BuildTool.Industrial or BuildTool.Mine or BuildTool.OilField => 3, BuildTool.Farm or BuildTool.Logging => 1, _ => 0
         };
         public static bool Online(BuildingLot lot) => lot.Completed && lot.StreetDistrict != 0 &&
             (lot.Use == BuildTool.Landfill || (lot.Use == BuildTool.Incinerator && (lot.Supply & Supply.Power) != 0));
@@ -52,7 +53,17 @@ namespace CityFoundry
         {
             Burned = Collected = 0;
             foreach (var lot in lots)
-                if (lot.Completed) lot.Trash += Output(lot.Use);
+                if (lot.Completed)
+                {
+                    int bins=Output(lot.Use);
+                    if ((lot.Policies & LocalPolicy.Recycling)!=0)
+                    {
+                        bins+=lot.RecyclingRemainder;
+                        lot.RecyclingRemainder=bins%2;
+                        bins/=2;
+                    }
+                    lot.Trash+=bins;
+                }
             if (lots.Count == 0) return;
             // Burn incoming waste first. Spare furnace capacity can reclaim space at a connected dump.
             CollectAt(BuildTool.Incinerator, lots);
@@ -66,7 +77,7 @@ namespace CityFoundry
             {
                 if (facility.Use != use || !Online(facility)) continue;
                 bool burns = use == BuildTool.Incinerator;
-                int free = burns ? BurnRate : Mathf.Min(DumpIntake, DumpStorage - facility.Trash);
+                int free = burns ? Funding.Capacity(Department.Sanitation,BurnRate) : Mathf.Min(Funding.Capacity(Department.Sanitation,DumpIntake), DumpStorage - facility.Trash);
                 for (int i = 0; i < lots.Count && free > 0; i++)
                 {
                     var lot = lots[(firstPickup+i) % lots.Count];
@@ -101,15 +112,15 @@ namespace CityFoundry
                 producers[i].Trash += dump.Trash / producers.Count + (i < dump.Trash % producers.Count ? 1 : 0);
         }
 
-        public static string Describe(BuildingLot lot)
+        public static string Describe(BuildingLot lot,int burnRate=BurnRate)
         {
             if (lot == null || !lot.Zoned) return "Hover over a property to inspect its garbage.";
             if (!lot.Completed) return "Under construction";
             if (lot.Use == BuildTool.Landfill)
                 return $"Landfill · {lot.Trash}/{DumpStorage} bins · " + (lot.Trash == DumpStorage ? "Full" : Online(lot) ? "Collecting" : "Needs road access");
             if (lot.Use == BuildTool.Incinerator)
-                return Online(lot) ? $"Incinerator online · {BurnRate} bins per collection" : "Incinerator offline · needs road access and electricity";
-            return CityBudget.IsZone(lot.Use) ? $"{lot.Trash} bins waiting · {Output(lot.Use)} generated per collection" : "No garbage pickup at this site";
+                return Online(lot) ? $"Incinerator online · {burnRate} bins per collection" : "Incinerator offline · needs road access and electricity";
+            return CityBudget.IsZone(lot.Use) ? $"{lot.Trash} bins waiting · {Output(lot.Use)} base bins per collection{((lot.Policies & LocalPolicy.Recycling)!=0 ? " · Recycling" : "")}" : "No garbage pickup at this site";
         }
     }
 }

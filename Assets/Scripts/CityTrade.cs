@@ -5,7 +5,7 @@ namespace CityFoundry
 {
     internal enum Cargo { Crops, Timber, Ore, Crude, Goods }
 
-    internal sealed class CityTrade
+    internal sealed partial class CityTrade
     {
         public static readonly BuildTool[] IndustryTools = { BuildTool.Industrial, BuildTool.Farm, BuildTool.Logging, BuildTool.Mine, BuildTool.OilField };
         public static readonly string[] IndustryNames = { "Factory", "Farm", "Logging camp", "Mine", "Oil field" };
@@ -43,7 +43,7 @@ namespace CityFoundry
             Market interstate = null;
             foreach (var lot in lots)
             {
-                if (!lot.Completed || (!IsIndustry(lot.Use) && lot.Use != BuildTool.Commercial)) continue;
+                if (!lot.Completed || (!IsIndustry(lot.Use) && !UrbanDensity.IsRetail(lot.Use))) continue;
                 lot.FreightIdle = false;
                 if (lot.Supply != Supply.All || lot.Incident != Incident.None || lot.StreetDistrict == 0)
                 {
@@ -88,8 +88,11 @@ namespace CityFoundry
                 var finishedStock = AvailableStock(market.Factories);
                 foreach (var shop in market.Shops)
                 {
-                    if (TakeLocal(finishedStock)) continue;
-                    if (!market.First.InterstateFreight || !Import(Cargo.Goods, funds)) RecordIdle(shop);
+                    for (int unit=0;unit<UrbanDensity.Shops(shop.Use);unit++)
+                    {
+                        if (TakeLocal(finishedStock) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
+                        RecordIdle(shop); break;
+                    }
                 }
                 CloseStock(market.Sources, market.First.InterstateFreight);
                 CloseStock(market.Factories, market.First.InterstateFreight);
@@ -102,7 +105,7 @@ namespace CityFoundry
             lot.FreightIdle = true;
             if (IsSource(lot.Use)) IdleSources++;
             if (lot.Use == BuildTool.Industrial) IdleFactories++;
-            if (lot.Use == BuildTool.Commercial) IdleShops++;
+            if (UrbanDensity.IsRetail(lot.Use)) IdleShops++;
         }
 
         void Produce(BuildingLot lot, int amount)

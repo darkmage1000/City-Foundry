@@ -49,6 +49,7 @@ namespace CityFoundry
             if (!FitsSurvey(next.Start,next.End,type)) return "The new width needs owned, dry land";
             bool wider = next.Profile.Radius > before.Profile.Radius;
             if (wider && CrowdsParallelRoad(index,next)) return "The new width overlaps a parallel road";
+            if (zoning.Walkways.Conflicts(next)) return "The road would cover a walking path";
             if (wider && zoning.Rail.BlocksRoad(next)) return "The new width conflicts with the railway";
             foreach (var lot in zoning.Marked)
             {

@@ -4,7 +4,7 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal sealed class CityTraffic
+    internal sealed partial class CityTraffic
     {
         sealed class Vehicle
         {
@@ -15,28 +15,32 @@ namespace CityFoundry
             public int Next;
             public bool Local, North, Outer;
             public Vector3 Position, Heading;
-            public float Speed;
+            public float Speed,VisitWait;
+            public BuildingLot Attraction;
+            public int VisitIndex,Party;
         }
 
+        internal const int VehiclesPerHighwayLane=15, VisitingCars=7, HighwayLanes=4;
         readonly StreetRoutes streets=new();
         public StreetRoutes Streets => streets;
         readonly List<Vehicle> vehicles=new();
         int serial;
         static readonly int[] Paint={0xe6c58b,0x739aaf,0xf0e7d4,0xb76852,0x708c80,0x8794a3};
 
-        public CityTraffic(Transform root, Material material, RoadNetwork roads, LotZoning zoning)
+        public CityTraffic(Transform root, Material material, RoadNetwork roads, LotZoning zoning,CityTourism tourism=null)
         {
+            Tourism=tourism;
             streets.Rebuild(roads,zoning);
-            for(int lane=0;lane<4;lane++)
-            for(int i=0;i<15;i++)
+            for(int lane=0;lane<HighwayLanes;lane++)
+            for(int i=0;i<VehiclesPerHighwayLane;i++)
             {
                 var car=Create(root,material,vehicles.Count);
                 car.North=lane<2; car.Outer=lane%2==0;
                 Through(car);
-                car.Position=Vector3.Lerp(car.Path[0],car.Path[1],(i+.16f+lane*.18f)/15f);
+                car.Position=Vector3.Lerp(car.Path[0],car.Path[1],(i+.16f+lane*.18f)/VehiclesPerHighwayLane);
                 Pose(car); vehicles.Add(car);
             }
-            for(int i=0;i<7;i++)
+            for(int i=0;i<VisitingCars;i++)
             {
                 var car=Create(root,material,i+1);
                 car.Local=true; car.North=i%2==0; car.Outer=true;
@@ -88,7 +92,9 @@ namespace CityFoundry
             var arrival = new List<Vector3>();
             var departure = new List<Vector3>();
             int trip = serial++;
-            if (!streets.Trip(trip, arrival, departure)) { Through(car); return; }
+            car.VisitWait=0; car.VisitIndex=-1;
+            car.Attraction=Tourism!=null && trip%3==0 ? streets.TouristTrip(trip/3,arrival,departure) : null;
+            if (car.Attraction==null && !streets.Trip(trip, arrival, departure)) { Through(car); return; }
             var route = new List<Vector3>();
             car.Limits.Clear();
             void Add(Vector3 point, float speed)
@@ -106,6 +112,11 @@ namespace CityFoundry
             var centers = new List<Vector3>(arterial);
             centers.AddRange(arrival.GetRange(1, arrival.Count - 1));
             streets.AddLanes(centers,trip,Add);
+            if (car.Attraction!=null)
+            {
+                car.VisitIndex=route.Count; car.Party=1+trip/3%4;
+                Add(car.Attraction.VisitorParking,2.2f);
+            }
             System.Array.Reverse(arterial);
             for (int i = 1; i < arterial.Length; i++) departure.Add(arterial[i]);
             streets.AddLanes(departure,trip,Add);
@@ -134,26 +145,46 @@ namespace CityFoundry
             }
         }
 
+        public CityTourism Tourism {get;set;}
+        public CityBuses Buses { get; set; }
         readonly LaneTraffic lanes = new();
+        public CitySignals Signals { set=>lanes.Signals=value; }
 
         public void Step(float dt, Residents residents)
         {
             int steps = Mathf.Max(1, Mathf.CeilToInt(dt / .1f));
             for (int i=0; i<steps; i++)
             {
+                if (lanes.Signals!=null) lanes.Signals.Time+=dt/steps;
                 lanes.Clear();
-                foreach (var car in vehicles) lanes.Add(car.Position,car.Heading);
+                foreach (var car in vehicles) if (car.VisitWait<=0) lanes.Add(car.Position,car.Heading);
                 foreach (var person in residents.People)
                     if (person.OnRoad) lanes.Add(person.Car,person.CarFacing);
+                Buses?.AddTraffic(lanes);
                 MoveVehicles(dt/steps);
+                Buses?.Step(dt/steps,lanes);
                 residents.Step(dt/steps,lanes);
             }
+        }
+
+        public void Sample(TrafficSurvey sample,RoadNetwork roads,Residents residents)
+        {
+            sample.Begin(roads.Segments.Count);
+            foreach (var car in vehicles)
+                if (car.Local && car.VisitWait<=0 && car.Limits.Count>0) sample.Record(roads,car.Position,car.Speed,car.Limits[car.Next]);
+            foreach (var r in residents.People)
+                if (r.OnRoad) sample.Record(roads,r.Car,r.MovingSpeed,r.Steps[r.Next].Speed);
+            if (Buses!=null)
+                foreach (var line in Buses.Lines)
+                    if (line.Active && line.Dwell<=0) sample.Record(roads,line.Position,line.Speed,line.Legs[line.Stop][line.Next].Speed);
+            sample.Finish();
         }
 
         void MoveVehicles(float dt)
         {
             foreach(var car in vehicles)
             {
+                if (car.VisitWait>0) { car.VisitWait=Mathf.Max(0,car.VisitWait-dt); continue; }
                 float speed=car.Limits.Count > 0 ? car.Limits[car.Next] : 14f;
                 speed=lanes.Limit(car.Position,car.Heading,speed);
                 car.Speed=Mathf.MoveTowards(car.Speed,speed,dt*(speed<car.Speed ? 30 : 5));
@@ -164,6 +195,11 @@ namespace CityFoundry
                     float distance=offset.magnitude;
                     if(distance>remaining) { car.Position+=offset*(remaining/distance); break; }
                     remaining-=distance; car.Position=car.Path[car.Next++];
+                    if (car.Attraction!=null && car.Next-1==car.VisitIndex)
+                    {
+                        Tourism.Visit(car.Attraction,car.Party); car.Attraction=null;
+                        car.VisitWait=3; car.Speed=0; break;
+                    }
                     if(car.Next<car.Path.Count) continue;
                     if(car.Local) CityTrip(car); else Through(car);
                     break;

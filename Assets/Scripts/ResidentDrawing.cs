@@ -83,7 +83,7 @@ namespace CityFoundry
                 bool visible=!r.CarInGarage;
                 if (view.Car.gameObject.activeSelf!=visible) view.Car.gameObject.SetActive(visible);
                 if (visible) view.Car.SetPositionAndRotation(r.Car,Quaternion.LookRotation(r.CarFacing));
-                bool walking=r.Mode==Motion.Walking;
+                bool walking=r.Mode==Motion.Walking || r.Mode==Motion.Waiting;
                 if (view.Person.gameObject.activeSelf!=walking) view.Person.gameObject.SetActive(walking);
                 if (walking) view.Person.SetPositionAndRotation(r.Person+Vector3.up*(.045f*Mathf.Abs(Mathf.Sin(r.WalkTime*7))),Quaternion.LookRotation(r.Facing));
             }
@@ -110,7 +110,7 @@ namespace CityFoundry
             foreach (var r in residents.People)
             {
                 if (!r.CarInGarage) Candidate(r,r.Car+Vector3.up*.3f,.74f);
-                if (r.Mode==Motion.Walking) Candidate(r,r.Person+Vector3.up*.55f,.55f);
+                if (r.Mode==Motion.Walking || r.Mode==Motion.Waiting || r.Mode==Motion.Riding) Candidate(r,r.Person+Vector3.up*.55f,.55f);
             }
             if (found!=null) return found;
             return residents.AtHome(zoning.At(camera.GroundAt(mouse,2.1f))) ?? residents.AtHome(zoning.At(camera.GroundAt(mouse)));

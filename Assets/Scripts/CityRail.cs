@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal sealed class CityRail
+    internal sealed partial class CityRail
     {
         readonly List<Road> tracks = new();
         readonly List<BuildingLot> reservations = new();
@@ -63,11 +63,12 @@ namespace CityFoundry
             return false;
         }
 
-        public bool CanTrack(Vector2Int a, Vector2Int b, RoadNetwork roads, IReadOnlyList<BuildingLot> lots)
+        public bool CanTrack(Vector2Int a, Vector2Int b, RoadNetwork roads, IReadOnlyList<BuildingLot> lots,CityWalkways paths=null)
         {
             if (a == b || Align(a,b) != b || !RoadNetwork.IsBuildable(a) || !RoadNetwork.IsBuildable(b)) return false;
             var span = new Road(a, b);
             var footprint = Corridor(span);
+            if (paths?.Blocks(footprint)==true) return false;
             if (!roads.Land.CoversSpan(RoadNetwork.World(a),RoadNetwork.World(b)) || !roads.Land.AllowsFootprint(footprint)) return false;
             if (!Waterfront.DryStrip(RoadNetwork.World(a),RoadNetwork.World(b),footprint.HalfDepth)) return false;
             foreach (var lot in lots) if (footprint.Conflicts(lot)) return false;
@@ -89,10 +90,11 @@ namespace CityFoundry
             return true;
         }
 
-        public bool CanStation(Vector2Int cell, RoadNetwork roads, IReadOnlyList<BuildingLot> lots)
+        public bool CanStation(Vector2Int cell, RoadNetwork roads, IReadOnlyList<BuildingLot> lots,CityWalkways paths=null)
         {
             if (!graph.ContainsKey(cell) || stations.Contains(cell)) return false;
             var site = Platform(cell);
+            if (paths?.Blocks(site)==true) return false;
             if (!site.InsideSurvey() || !roads.Land.AllowsFootprint(site)) return false;
             foreach (var road in roads.Segments) if (site.Blocks(road)) return false;
             foreach (var lot in lots) if (site.Conflicts(lot)) return false;
@@ -180,7 +182,7 @@ namespace CityFoundry
         }
     }
 
-    internal sealed class RailShuttle
+    internal sealed partial class RailShuttle
     {
         readonly List<Vector2Int> route;
         readonly HashSet<Vector2Int> stops;
