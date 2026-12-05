@@ -9,18 +9,22 @@ namespace CityFoundry
         public readonly Vector2Int End;
 
         public readonly RoadType Type;
-        public readonly bool StarterGrant;
+        public readonly bool StarterGrant,Trees;
+        public readonly string StreetName;
+        public readonly int Pace;
+        public float Speed=>Profile.Speed*StreetDirectory.Factor(Pace);
         public RoadProfile Profile => RoadProfile.For(Type);
 
-        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false)
+        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false,string streetName=null,int pace=0,bool trees=false)
         {
+            StreetName=streetName; Pace=pace; Trees=trees && RoadProfile.For(type).Sidewalks;
             StarterGrant = starterGrant;
             Type = type;
             Start = start;
             End = end;
         }
 
-        public Road WithType(RoadType type) => new(Start, End, type, StarterGrant);
+        public Road WithType(RoadType type) => new(Start, End, type, StarterGrant,StreetName,Pace,Trees);
         public float Length => Vector2Int.Distance(Start, End) * RoadNetwork.Spacing;
     }
 
@@ -57,6 +61,7 @@ namespace CityFoundry
         public bool CanPlace(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street)
         {
             if (!FitsSurvey(start,end,type)) return false;
+            foreach (var island in islands) if (island.Blocks(new Road(start,end,type))) return false;
             foreach (Road road in segments)
             {
                 // Collinear segments may share a tip, but cannot occupy the same pavement.

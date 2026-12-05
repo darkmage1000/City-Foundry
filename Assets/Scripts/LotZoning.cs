@@ -17,12 +17,23 @@ namespace CityFoundry
         public bool Accepts(BuildTool use) => (!Waterfront.Required(use) || WaterfrontFrontage) &&
             (!CitySanitation.IsFacility(use) || (Path != null && Path.HalfDepth <= LotZoning.CellSize / 4));
         public readonly Vector3 StreetAddress;
+        internal string AddressLabel,PropertyName;
+        internal bool Preserved;
+        internal int LeisureMonths,LocalVisits,Reserve,StorageFlow;
+        internal ReserveMode StorageMode;
+        internal int WaterPollution;
+        internal float RefillPollution;
+        internal double StoredContaminant;
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);
         public float ReadyAt { get; private set; }
         public Supply Supply { get; set; }
         public PropertyValue Value { get; set; }
         public Incident Incident { get; internal set; }
         internal int IncidentTick, DispatchTick, NextRiskTick, StreetDistrict, Coverage;
+        internal Cargo WarehouseCargo=Cargo.Goods;
+        internal WarehouseMode WarehouseMode;
+        internal bool BuyReserve;
+        internal int IncomingCargo,OutgoingCargo;
         internal BuildingLot Responder;
         internal BuildTool StudentLevel, Diploma;
         internal int Level=1,GoodMonths,Noise,Happiness,Visitors;
@@ -132,7 +143,7 @@ namespace CityFoundry
         int completedCount;
         public readonly CityRail Rail = new();
         public int PeakSize { get; private set; }
-        readonly int[] completed = new int[(int)BuildTool.SolarArray + 1];
+        readonly int[] completed = new int[(int)BuildTool.Reclamation + 1];
         public bool Unlocked(BuildTool tool) => PeakSize >= CityProjects.For(tool).Milestone;
         public int Count(BuildTool use) => completed[(int)use];
 
@@ -230,6 +241,7 @@ namespace CityFoundry
         bool Fits(BuildingLot lot, RoadNetwork roads, int frontage, bool checkAvailable = true, bool coastal = false)
         {
             if (!roads.Land.AllowsFootprint(lot) || (lot.Path != null && !roads.Land.AllowsFootprint(lot.Path))) return false;
+            foreach (var island in roads.Islands) if (island.Conflicts(lot)) return false;
             if (Walkways.Blocks(lot)) return false;
             if ((!coastal && !lot.InsideSurvey()) || (lot.Path != null && !lot.Path.InsideSurvey()) || Rail.Blocks(lot)) return false;
             for (int r = 0; r < roads.Segments.Count; r++)
@@ -270,7 +282,7 @@ namespace CityFoundry
                 if (site == null || site.Center != lot.Center || site.HalfWidth != lot.HalfWidth || site.HalfDepth != lot.HalfDepth) return false;
                 lot = site;
             }
-            else if (!Renewables.Generator(use) || !Fits(lot,roads,-1,false)) return false;
+            else if ((!Renewables.Generator(use) && !UtilityReserve.IsStore(use)) || !Fits(lot,roads,-1,false)) return false;
             lot.Mark(use,now);
             marked.Add(lot);
             Survey(roads);
@@ -279,7 +291,7 @@ namespace CityFoundry
 
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
-            if (use==BuildTool.Walkway || use == BuildTool.Bulldoze || use==BuildTool.RemoveStreet || use == BuildTool.ReplaceRoad || use == BuildTool.Land || use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
+            if (use==BuildTool.Layout || use==BuildTool.Walkway || use == BuildTool.Bulldoze || use==BuildTool.RemoveStreet || use == BuildTool.ReplaceRoad || use == BuildTool.Land || use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
             if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);

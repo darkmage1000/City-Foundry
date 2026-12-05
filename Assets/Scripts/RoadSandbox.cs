@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land, ReplaceRoad, Apartments, ShoppingCenter, WindTurbine, SolarArray, Bulldoze, RemoveStreet, Walkway }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land, ReplaceRoad, Apartments, ShoppingCenter, WindTurbine, SolarArray, Bulldoze, RemoveStreet, Walkway, Warehouse, Layout, StreetEdit, Playground, SportsCourt, Plaza, Garden, Battery, WaterTower, Reclamation, ZoneBatch, Redevelop }
 
     public sealed partial class RoadSandbox : MonoBehaviour
     {
@@ -48,7 +48,7 @@ namespace CityFoundry
             if (restored)
             {
                 world=pendingCity; pendingCity=null;
-                mapCamera.Restore(pendingFocus,pendingZoom);
+                mapCamera.Restore(pendingFocus,pendingZoom,pendingYaw,pendingPitch);
             }
             else
             {
@@ -79,22 +79,24 @@ namespace CityFoundry
 
         void Update()
         {
+            CameraKeys();
             if (Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F9))
             {
-                bool save=Input.GetKeyDown(KeyCode.F5);
+                photoMode=false; bool save=Input.GetKeyDown(KeyCode.F5);
                 ChangePlan(PlanningView.Files); hud.RequestFileAction(save); return;
             }
-            bool hallKey=Input.GetKeyDown(KeyCode.Tab);
+            bool hallKey=!photoMode && Input.GetKeyDown(KeyCode.Tab);
             if (hallKey) ChangePlan(hud.Planning==PlanningView.Closed ? PlanningView.Districts : PlanningView.Closed);
-            bool planning=hud.Planning!=PlanningView.Closed || hallKey;
-            if ((!planning || hud.MapPlanning) && Input.GetKeyDown(KeyCode.Space)) clock.TogglePause();
+            bool planning=hud.Planning!=PlanningView.Closed || hallKey || photoMode;
+            if ((!planning || hud.MapPlanning || photoMode) && Input.GetKeyDown(KeyCode.Space)) clock.TogglePause();
             if (fundingRevision!=budget.Funding.Revision) { fundingRevision=budget.Funding.Revision; ApplyDistricts(); }
             float cityDelta = clock.Advance(Time.deltaTime);
+            if (zoning.Utilities.AdvanceReserves(cityDelta)) ApplyDistricts();
             residents.Night=clock.Night;
             long previousCash = budget.Cash;
             int previousMonth = budget.Month;
             budget.Advance(cityDelta, zoning.Marked, traffic.Streets);
-            if (previousMonth!=budget.Month) statistics.Record(previousMonth,budget,residents,buses,trafficSurvey);
+            if (previousMonth!=budget.Month) statistics.Record(previousMonth,budget,residents,buses,trafficSurvey,this.world);
             if (budget.Month != previousMonth && (tool == BuildTool.Pollution || tool == BuildTool.Values))
                 zoneDrawing.ShowFrontage(zoning, tool);
             if (sanitation.Advance(cityDelta, zoning.Marked))
@@ -136,7 +138,9 @@ namespace CityFoundry
                     railDrawing.DrawTrains(zoning.Rail);
                 }
             }
-            if (safety.Advance(cityDelta, zoning.Marked))
+            bool serviceChanges=this.world.Fleet.TakeChanges();
+            if (serviceChanges) { safety.Recount(zoning.Marked); sanitation.Refresh(zoning.Marked); }
+            if (safety.Advance(cityDelta, zoning.Marked) || serviceChanges)
             {
                 budget.Assess(zoning.Marked);
                 zoneDrawing.Rebuild(zoning);
@@ -144,6 +148,9 @@ namespace CityFoundry
             }
             demand.Sample(clock.Elapsed);
             UpdatePlanning(cityDelta,previousMonth);
+            if (hud.FollowingResident) TrackResident();
+            if (previousMonth!=budget.Month) AutoSaveAtMonthEnd(previousMonth);
+            if (photoMode) { mapCamera.Navigate(); return; }
             if (planning) { if (!hallKey) PlanningInput(); return; }
             if (hud.LandOpen || atlasKey)
             {
@@ -176,9 +183,11 @@ namespace CityFoundry
                 if (picked!=null)
                 {
                     SetTool(BuildTool.People);
-                    residents.Select(picked); residentDrawing.Mark(picked); return;
+                    residents.Select(picked); residentDrawing.Mark(picked); routeTick=-1; return;
                 }
             }
+            if (CityBudget.IsZone(tool) && hud.BrushMode!=ZoneBrush.Paint) { UpdateZoneBrush(world,click); return; }
+            if (tool==BuildTool.Layout) { UpdateLayout(world,click); return; }
             if (tool==BuildTool.Walkway) { UpdateWalkway(world,click); return; }
             if (tool==BuildTool.Bulldoze) { UpdateBulldozer(world,click); return; }
             if (tool==BuildTool.People) return;
@@ -211,9 +220,9 @@ namespace CityFoundry
             mapCamera.Navigate();
             if (Input.GetKeyDown(KeyCode.X)) SetTool(tool == BuildTool.ReplaceRoad ? BuildTool.Road : BuildTool.ReplaceRoad);
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) ToggleRoadMenu();
-            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
-            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
-            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad) && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad || tool==BuildTool.Layout) && Input.GetKeyDown(KeyCode.R)) ToggleRoadMenu();
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad || tool==BuildTool.Layout) && Input.GetKeyDown(KeyCode.RightBracket)) SelectRoad((RoadType)(((int)roadType + 1) % RoadProfile.Count));
+            if ((tool == BuildTool.Road || tool == BuildTool.ReplaceRoad || tool==BuildTool.Layout) && Input.GetKeyDown(KeyCode.LeftBracket)) SelectRoad((RoadType)(((int)roadType + RoadProfile.Count - 1) % RoadProfile.Count));
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetTool(BuildTool.Residential);
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetTool(BuildTool.Commercial);
             if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SetTool(BuildTool.Industrial);
@@ -320,6 +329,7 @@ namespace CityFoundry
                 {
                     anchor = hover = null;
                     zoning.Survey(roads);
+                    RefreshNetwork();
                     railDrawing.Rebuild(rail);
                     map.UpdateWoodland(roads,zoning);
                 }
@@ -360,7 +370,7 @@ namespace CityFoundry
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
             if (lot != null && !lot.Accepts(tool)) lot = null;
             bool project = CityProjects.IsProject(tool);
-            if (world.HasValue && (project || (lot == null && Renewables.Generator(tool))))
+            if (world.HasValue && (project || (lot == null && (Renewables.Generator(tool) || UtilityReserve.IsStore(tool)))))
             {
                 Vector2Int cell = RoadNetwork.Snap(world.Value);
                 if (fieldCell != cell)
@@ -376,6 +386,7 @@ namespace CityFoundry
                 zoneDrawing.Hover(lot, tool);
             }
             if (tool == BuildTool.Pollution || tool == BuildTool.Values || tool == BuildTool.Safety || tool == BuildTool.Education || tool == BuildTool.Sanitation) return;
+            if (click && LotZoning.CanUpgrade(lot,tool) && budget.Upgrade(lot,tool,zoning)) { RefreshReplacement(); return; }
             bool paint = CityBudget.IsZone(tool);
             bool placed = false;
             if (paint && world.HasValue && Input.GetMouseButton(0) && (click || strokePoint.HasValue))
@@ -427,7 +438,7 @@ namespace CityFoundry
 
         void ToggleRoadMenu()
         {
-            if (tool != BuildTool.ReplaceRoad) SetTool(BuildTool.Road);
+            if (tool != BuildTool.ReplaceRoad && tool!=BuildTool.Layout) SetTool(BuildTool.Road);
             ClearPreview();
             hud.BudgetOpen = hud.UtilityMenu = false;
             hud.RoadMenu = !hud.RoadMenu;
@@ -445,7 +456,7 @@ namespace CityFoundry
             hud.ProjectMenu = hud.RailMenu = hud.UtilityMenu = false;
             if (tool == next) return;
             tool = next;
-            if (next!=BuildTool.People) { residents.Select(null); residentDrawing.Mark(null); }
+            if (next!=BuildTool.People) { StopFollowingResident(); residents.Select(null); residentDrawing.Mark(null); }
             hud.RoadMenu = false;
             ClearPreview();
             linkDrawing.Refresh(tool,roads,zoning);
@@ -467,6 +478,20 @@ namespace CityFoundry
             map.UpdateSurvey(roads.Land);
         }
 
+        int routeTick=-1;
+        void StopFollowingResident()
+        {
+            if (!hud.FollowingResident) return;
+            hud.FollowingResident=false; civic.Clear();
+        }
+        void TrackResident()
+        {
+            var person=residents.Selected;
+            if (person==null || tool!=BuildTool.People || hud.Planning!=PlanningView.Closed || hud.LandOpen) { StopFollowingResident(); return; }
+            mapCamera.FocusAt(person.Location);
+            int tick=(int)(clock.Elapsed*4);
+            if (tick!=routeTick) { routeTick=tick; civic.ResidentJourney(person); }
+        }
         void TogglePeople() => SetTool(tool==BuildTool.People ? BuildTool.Road : BuildTool.People);
 
         void ToggleSanitation() => SetTool(CitySanitation.IsView(tool) ? BuildTool.Road : BuildTool.Sanitation);
@@ -489,6 +514,7 @@ namespace CityFoundry
 
         void ClearPreview()
         {
+            layoutHandle=null; layoutPreview=null; ResetZoneBrush();
             replacementIndex = -1;
             demolitionHint="Select a building or an empty street";
             replacementIssue = null;
@@ -513,11 +539,17 @@ namespace CityFoundry
 
         void RemoveLast(BuildTool last)
         {
+            if (last==BuildTool.StreetEdit) { roads.UndoReplacement(zoning); RefreshReplacement(); return; }
+            if (last==BuildTool.ZoneBatch || last==BuildTool.Redevelop)
+            {
+                if (last==BuildTool.ZoneBatch) zoning.UndoBatch(roads); else zoning.UndoUpgrade();
+                RefreshReplacement(); return;
+            }
+            if (last==BuildTool.Layout) { roads.UndoLayout(); zoning.Survey(roads); RefreshReplacement(); return; }
             if (last==BuildTool.Walkway) { zoning.Walkways.Undo(); zoning.Survey(roads); RefreshReplacement(); return; }
             if (last==BuildTool.Bulldoze || last==BuildTool.RemoveStreet)
             {
-                if (last==BuildTool.Walkway) { zoning.Walkways.Undo(); zoning.Survey(roads); RefreshReplacement(); return; }
-            if (last==BuildTool.Bulldoze) zoning.RestoreDemolition(roads); else roads.RestoreDemolition(zoning);
+                if (last==BuildTool.Bulldoze) zoning.RestoreDemolition(roads); else roads.RestoreDemolition(zoning);
                 RefreshReplacement(); return;
             }
             if (last == BuildTool.ReplaceRoad)
@@ -538,6 +570,7 @@ namespace CityFoundry
             {
                 zoning.Rail.Undo(last);
                 zoning.Survey(roads);
+                RefreshNetwork();
                 railDrawing.Rebuild(zoning.Rail);
             }
             else if (UtilityLinks.IsLink(last))
@@ -570,6 +603,9 @@ namespace CityFoundry
 
         string PriceLabel()
         {
+            if (CityBudget.IsZone(tool) && hud.BrushMode!=ZoneBrush.Paint) return batchSites.Count==0?"":CityBudget.Money(batchSites.Count*CityBudget.UnitPrice(tool));
+            if (LotZoning.CanUpgrade(hoverLot,tool)) return CityBudget.Money(CityBudget.UpgradeCost(hoverLot,tool));
+            if (tool==BuildTool.Layout) return layoutPreview==null ? "" : CityBudget.Money(layoutPreview.Cost);
             if (tool==BuildTool.Walkway) return linkStart.HasValue && linkHover.HasValue ? CityBudget.Money(LinkCost(linkStart.Value,linkHover.Value)) : "$8 / metre";
             if (tool==BuildTool.Bulldoze) return "No charge";
             if (tool == BuildTool.ReplaceRoad)
@@ -598,6 +634,9 @@ namespace CityFoundry
 
         string Prompt()
         {
+            if (CityBudget.IsZone(tool) && hud.BrushMode!=ZoneBrush.Paint) return ZoneBrushPrompt();
+            if (LotZoning.CanUpgrade(hoverLot,tool)) return "Click to redevelop this property at higher density";
+            if (tool==BuildTool.Layout) return LayoutPrompt();
             if (tool==BuildTool.Walkway) return pathHint;
             if (tool==BuildTool.Bulldoze) return demolitionHint;
             if (tool == BuildTool.ReplaceRoad)
@@ -619,15 +658,24 @@ namespace CityFoundry
                 int forecast = budget.Pollution.At(hoverLot.Center, true);
                 return $"{(tool==BuildTool.Apartments ? "4 apartments" : "Zone home")} · {CityPollution.Level(forecast)} pollution at full production ({forecast}/100)";
             }
+            if (Recreation.Park(tool) && hoverLot?.Zoned!=true) return $"{Recreation.Name(tool)} · recreation, local property value and events";
+            if (tool==BuildTool.Reclamation) return "Water reclamation · 180 treatment capacity · removes 91.5% of standard outfall pollution";
+            if (tool==BuildTool.Water && hoverLot?.Use==BuildTool.Water) return $"Intake · {WaterQuality.Level(hoverLot.WaterPollution)} · {100-hoverLot.WaterPollution}% water quality";
+            if (UtilityReserve.IsStore(tool))
+                return hoverLot?.Use==tool ? $"{UtilityReserve.Name(tool)} · {hoverLot.Reserve}/{UtilityReserve.Capacity(tool)} · {UtilityReserve.Status(hoverLot)}" :
+                    $"{UtilityReserve.Name(tool)} · stores {UtilityReserve.Capacity(tool)} units · connect to {(tool==BuildTool.Battery?"power":"pipes")}";
+            if (tool==BuildTool.Warehouse) return hoverLot?.Use==tool ? Warehousing.Describe(hoverLot) : "Place a warehouse by a street. A station within 18 m also connects it to freight rail.";
+            if (CityTrade.IsSource(tool) && hoverLot!=null)
+                return budget.Trade.Resources.Describe(hoverLot.Center,CityTrade.Output(tool))+$" · {zoneDrawing.HomesInRange} homes in pollution range";
             if (CityTrade.IsIndustry(tool) && hoverLot != null && !hoverLot.Zoned)
-                return $"{CityTrade.SiteName(tool)} · {CityPollution.Profile(tool).Radius} m reach · Homes in range  {zoneDrawing.HomesInRange}";
+                return $"{CityTrade.SiteName(tool)} · {CityPollution.Profile(tool).Radius} m calm-weather reach · Homes in range  {zoneDrawing.HomesInRange}";
             if (tool != BuildTool.Road && inspectionPoint.HasValue && !roads.Land.Owns(inspectionPoint.Value) &&
                 RoadNetwork.IsBuildable(RoadNetwork.Snap(inspectionPoint.Value)))
                 return "Outside city land · U opens the parcel map";
             if (tool==BuildTool.WindTurbine && inspectionPoint.HasValue)
-                return $"Wind turbine · {budget.Funding.Capacity(Department.Electricity,Renewables.Wind(hoverLot?.Center ?? fieldSite?.Center ?? inspectionPoint.Value))} power units at this site · connect with streets or a line";
+                return $"Wind turbine · {budget.Funding.Capacity(Department.Electricity,zoning.Utilities.WindAt(hoverLot?.Center ?? fieldSite?.Center ?? inspectionPoint.Value))} power units at this site · connect with streets or a line";
             if (tool==BuildTool.WindTurbine) return "Point at a site to preview its wind output";
-            if (tool==BuildTool.SolarArray) return $"Solar array · {budget.Funding.Capacity(Department.Electricity,zoning.Utilities.SolarOutput)}/{budget.Funding.Capacity(Department.Electricity,Renewables.SolarPeak)} units now · no generation after sunset";
+            if (tool==BuildTool.SolarArray) return $"Solar array · {budget.Funding.Capacity(Department.Electricity,zoning.Utilities.SolarNow)}/{budget.Funding.Capacity(Department.Electricity,(Renewables.SolarPeak*zoning.Utilities.Weather.Solar+50)/100)} units now · no generation after sunset";
             if (hoverLot?.Completed==true && CityTourism.Attraction(hoverLot.Use))
                 return hoverLot.VisitorAccess ? $"{CityTourism.Name(hoverLot.Use)} · {hoverLot.Visitors} visitors · {CityBudget.Money(CityTourism.Admission(hoverLot.Use))} admission" : $"{CityTourism.Name(hoverLot.Use)} · Connect a nearby street to the interstate for visitors";
             if (tool == BuildTool.People) return "Click a resident, a household car, or a home";
@@ -695,9 +743,19 @@ namespace CityFoundry
 
         void OnGUI()
         {
-            if (roadDrawing == null) return;
+            if (roadDrawing == null || capturingPhoto) return;
+            DrawToast(); if (photoMode) return;
             if (hud.Planning!=PlanningView.Closed)
             {
+                if (hud.Planning==PlanningView.Ruler)
+                {
+                    var e=Event.current;
+                    var pixel=new Vector3(e.mousePosition.x,Screen.height-e.mousePosition.y,0);
+                    bool inside=pixel.x>=0 && pixel.y>=0 && pixel.x<Screen.width && pixel.y<Screen.height;
+                    Vector3? point=inside && !hud.PlanCovers(pixel)?mapCamera.GroundAt(pixel):null;
+                    if (e.type==EventType.Repaint || e.type==EventType.MouseDown)
+                        SurveyDistance(point,e.type==EventType.MouseDown && e.button==0);
+                }
                 HandlePlan(hud.DrawPlanning(budget.Districts,buses,statistics,trafficSurvey,budget,residents,clock,draftStops.Count));
                 return;
             }
@@ -716,10 +774,19 @@ namespace CityFoundry
                 case RoadHud.Action.DemandBuild: ClearPreview(); SetTool(hud.DemandTool); break;
                 case RoadHud.Action.People: TogglePeople(); break;
                 case RoadHud.Action.NextResident:
-                    residents.NextResident(); residentDrawing.Mark(residents.Selected);
+                    residents.NextResident(); residentDrawing.Mark(residents.Selected); routeTick=-1;
                     if (residents.Selected!=null) mapCamera.FocusAt(residents.Selected.Location);
                     break;
+                case RoadHud.Action.FindWork:
+                    StopFollowingResident();
+                    if (residents.Selected?.Work!=null) mapCamera.FocusAt(residents.Selected.Work.Center);
+                    break;
+                case RoadHud.Action.FollowResident:
+                    if (hud.FollowingResident) StopFollowingResident();
+                    else if (residents.Selected!=null) { hud.FollowingResident=true; routeTick=-1; TrackResident(); }
+                    break;
                 case RoadHud.Action.FindHome:
+                    StopFollowingResident();
                     if (residents.Selected!=null) mapCamera.FocusAt(residents.Selected.Home.Center);
                     break;
                 case RoadHud.Action.FindPerson:
@@ -741,6 +808,18 @@ namespace CityFoundry
                 case RoadHud.Action.Road: ToggleRoadMenu(); break;
                 case RoadHud.Action.Walkway: hud.RoadMenu=false; SetTool(BuildTool.Walkway); break;
                 case RoadHud.Action.Bulldoze: hud.RoadMenu=false; SetTool(BuildTool.Bulldoze); break;
+                case RoadHud.Action.ZoneBrush: ClearPreview(); break;
+                case RoadHud.Action.Reclamation: SetTool(BuildTool.Reclamation); break;
+                case RoadHud.Action.Battery: SetTool(BuildTool.Battery); break;
+                case RoadHud.Action.WaterTower: SetTool(BuildTool.WaterTower); break;
+                case RoadHud.Action.Reserves: ChangePlan(PlanningView.Reserves); break;
+                case RoadHud.Action.Leisure: SetTool(hud.LeisureTool); break;
+                case RoadHud.Action.RailDesk: ChangePlan(PlanningView.RailDesk); break;
+                case RoadHud.Action.Calendar: ChangePlan(PlanningView.Calendar); break;
+                case RoadHud.Action.StreetDirectory: hud.RoadMenu=false; ChangePlan(PlanningView.Street); break;
+                case RoadHud.Action.Layout:
+                    hud.RoadMenu=false; SetTool(BuildTool.Layout); ClearPreview(); break;
+                case RoadHud.Action.ScaleLayout: ClearLayoutHover(); break;
                 case RoadHud.Action.NewRoad: SetTool(BuildTool.Road); hud.RoadMenu = true; break;
                 case RoadHud.Action.ReplaceRoad: SetTool(BuildTool.ReplaceRoad); hud.RoadMenu = true; break;
                 case RoadHud.Action.ChooseRoad: SelectRoad(hud.ChosenRoad); break;
@@ -774,6 +853,6 @@ namespace CityFoundry
             }
         }
 
-        void OnDestroy() { Shader.SetGlobalFloat(NightTint,0); civic?.Dispose(); hud.Dispose(); residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { Shader.SetGlobalFloat(NightTint,0); civic?.Dispose(); sky?.Dispose(); fleetDrawing?.Dispose(); hud.Dispose(); residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

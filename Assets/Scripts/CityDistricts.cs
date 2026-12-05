@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CityFoundry
 {
     [Flags]
-    internal enum LocalPolicy { None=0, Recycling=1, WaterMeters=2, AirFilters=4, SmokeAlarms=8, FreeFares=16 }
+    internal enum LocalPolicy { None=0, Recycling=1, WaterMeters=2, AirFilters=4, SmokeAlarms=8, FreeFares=16, Insulation=32, HealthOutreach=64, HousingRelief=128 }
 
     internal sealed partial class CityDistricts
     {
@@ -14,17 +14,21 @@ namespace CityFoundry
             public string Name;
             public LocalPolicy Policies;
             public int Cells, Homes, JobsFilled, Properties, TotalValue, MonthlyCost;
+            public readonly long[] Taxable=new long[3];
+            public int ServedHomes, HappinessSum, Incidents, WaitingBins, PendingProjects;
             public District(string name) { Name=name; }
         }
 
         public const int Limit=8, CellSize=4;
         public static readonly int[] Colors={0x86c298,0x729fce,0xe5b865,0xba95ce,0xe08e70,0x62b5b4,0xc6c56f,0xcc8da2};
-        public static readonly LocalPolicy[] Policies={LocalPolicy.Recycling,LocalPolicy.WaterMeters,LocalPolicy.AirFilters,LocalPolicy.SmokeAlarms,LocalPolicy.FreeFares};
-        public static readonly string[] PolicyNames={"Recycling collection","Water meters","Industrial air filters","Home smoke alarms","Free bus travel"};
-        public static readonly string[] Effects={"Half the garbage from zoned lots","Save one water and sewer unit on lots using 2+","Cut industrial emissions by 40%","Halve the fire risk in homes","Waive the $2 fare for trips starting here"};
+        public static readonly LocalPolicy[] Policies={LocalPolicy.Recycling,LocalPolicy.WaterMeters,LocalPolicy.AirFilters,LocalPolicy.SmokeAlarms,LocalPolicy.FreeFares,
+            LocalPolicy.Insulation,LocalPolicy.HealthOutreach,LocalPolicy.HousingRelief};
+        public static readonly string[] PolicyNames={"Recycling collection","Water meters","Industrial air filters","Home smoke alarms","Free transit","Home insulation","Clinic outreach","Housing tax relief"};
+        public static readonly string[] Effects={"Half the garbage from zoned lots","Save one water and sewer unit on lots using 2+","Cut industrial emissions by 40%","Halve the fire risk in homes","Waive bus and rail fares for trips starting here",
+            "Avoid extra residential power use in heat or cold","Reduce illness risk at home by 35%","Reduce the taxable value of homes by 20%"};
         // Charged per completed, eligible property each simulation month.
         public static int Rate(LocalPolicy policy) => policy switch {
-            LocalPolicy.Recycling=>3, LocalPolicy.WaterMeters=>2, LocalPolicy.AirFilters=>12, LocalPolicy.SmokeAlarms=>2, _=>0
+            LocalPolicy.Recycling=>3, LocalPolicy.WaterMeters=>2, LocalPolicy.AirFilters=>12, LocalPolicy.SmokeAlarms=>2, LocalPolicy.Insulation=>4, LocalPolicy.HealthOutreach=>5, _=>0
         };
         readonly List<District> districts=new();
         readonly Dictionary<Vector2Int,int> cells=new();
@@ -104,19 +108,31 @@ namespace CityFoundry
         public void Summarize(IReadOnlyList<BuildingLot> lots)
         {
             MonthlyCost=0;
-            foreach (var d in districts) d.Homes=d.JobsFilled=d.Properties=d.TotalValue=d.MonthlyCost=0;
+            foreach (var d in districts)
+            {
+                d.Homes=d.JobsFilled=d.Properties=d.TotalValue=d.MonthlyCost=0;
+                d.ServedHomes=d.HappinessSum=d.Incidents=d.WaitingBins=d.PendingProjects=0;
+                Array.Clear(d.Taxable,0,d.Taxable.Length);
+            }
             foreach (var lot in lots)
             {
-                if (!lot.Completed || !CityBudget.IsZone(lot.Use)) continue;
                 int id=At(lot.Center); if (id<0) continue;
                 var d=districts[id];
+                if (!lot.Completed) { d.PendingProjects++; continue; }
+                if (!CityBudget.IsZone(lot.Use)) continue;
+                int homes=UrbanDensity.Homes(lot.Use);
+                if (lot.Supply==Supply.All) d.ServedHomes+=homes;
+                d.HappinessSum+=homes*lot.Happiness;
+                d.WaitingBins+=lot.Trash;
+                if (lot.Incident!=Incident.None) d.Incidents++;
+                d.Taxable[CityBudget.Sector(lot.Use)]+=CityBudget.TaxableAssessment(lot);
                 d.Properties++; d.TotalValue+=lot.Value.Assessed; d.JobsFilled+=lot.Employees;
                 d.Homes+=UrbanDensity.Homes(lot.Use);
                 foreach (var p in Policies)
                 {
                     if ((d.Policies&p)==0) continue;
                     if (p==LocalPolicy.AirFilters && !CityTrade.IsIndustry(lot.Use)) continue;
-                    if (p==LocalPolicy.SmokeAlarms && !UrbanDensity.IsHome(lot.Use)) continue;
+                    if ((p==LocalPolicy.SmokeAlarms || p==LocalPolicy.Insulation || p==LocalPolicy.HealthOutreach) && homes==0) continue;
                     if (p==LocalPolicy.WaterMeters && CityServices.Units(lot.Use)<2) continue;
                     d.MonthlyCost+=Rate(p);
                 }

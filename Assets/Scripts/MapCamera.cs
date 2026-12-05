@@ -6,7 +6,9 @@ namespace CityFoundry
     public sealed class MapCamera : MonoBehaviour
     {
         Vector3 focus = new(-61f, 0, 1f);
-        float zoom = 48f;
+        float zoom = 48f,yaw=14,pitch=57;
+        internal float Yaw=>yaw;
+        internal float Pitch=>pitch;
         Camera view;
         Vector3 dragAnchor;
         bool dragging;
@@ -24,7 +26,7 @@ namespace CityFoundry
 
         internal Vector3 Focus=>focus;
         internal float Zoom=>zoom;
-        internal void Restore(Vector3 point,float size) { focus=point; zoom=Mathf.Clamp(size,13,78); ApplyPose(); }
+        internal void Restore(Vector3 point,float size,float heading=14,float tilt=57) { focus=point; zoom=Mathf.Clamp(size,13,78); yaw=Mathf.Repeat(heading,360); pitch=Mathf.Clamp(tilt,35,82); ApplyPose(); }
 
         public Vector3 ScreenPoint(Vector3 world) => view.WorldToScreenPoint(world);
 
@@ -33,6 +35,8 @@ namespace CityFoundry
             Ray ray = view.ScreenPointToRay(screen);
             return ray.origin + ray.direction * ((height-ray.origin.y) / ray.direction.y);
         }
+
+        internal void FaceNorth() { yaw=0; pitch=57; ApplyPose(); }
 
         public void FocusAt(Vector3 point)
         {
@@ -44,7 +48,7 @@ namespace CityFoundry
         {
             focus.x = Mathf.Clamp(focus.x, RoadNetwork.MinX * RoadNetwork.Spacing, RoadNetwork.MaxX * RoadNetwork.Spacing);
             focus.z = Mathf.Clamp(focus.z, RoadNetwork.MinZ * RoadNetwork.Spacing, RoadNetwork.MaxZ * RoadNetwork.Spacing);
-            transform.rotation = Quaternion.Euler(57, 14, 0);
+            transform.rotation = Quaternion.Euler(pitch, yaw, 0);
             transform.position = focus - transform.forward * 180;
             view.orthographicSize = zoom;
         }
@@ -53,6 +57,12 @@ namespace CityFoundry
         internal void Navigate()
         {
             Vector3 mouse = Input.mousePosition;
+            float turn=(Input.GetKey(KeyCode.Period)?1:0)-(Input.GetKey(KeyCode.Comma)?1:0);
+            float tilt=(Input.GetKey(KeyCode.PageUp)?1:0)-(Input.GetKey(KeyCode.PageDown)?1:0);
+            yaw=Mathf.Repeat(yaw+turn*70*Time.unscaledDeltaTime,360);
+            pitch=Mathf.Clamp(pitch+tilt*42*Time.unscaledDeltaTime,35,82);
+            if (Input.GetKeyDown(KeyCode.Home)) FaceNorth();
+            if (turn!=0 || tilt!=0) ApplyPose();
             float scroll = Input.mouseScrollDelta.y;
             if (scroll != 0) ZoomAt(mouse, scroll);
             if (Held(KeyCode.Equals, KeyCode.KeypadPlus) || Held(KeyCode.Minus, KeyCode.KeypadMinus))

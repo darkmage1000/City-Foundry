@@ -52,7 +52,7 @@ namespace CityFoundry
                     if (Offices.IsOffice(lot.Use)) plannedOffices++;
                     if (Renewables.Generator(lot.Use)) powerSites++;
                     if (lot.Use==BuildTool.Water) waterSites++;
-                    if (lot.Use==BuildTool.Sewage) sewageSites++;
+                    if (WaterQuality.Treats(lot.Use)) sewageSites++;
                     continue;
                 }
                 var d=At(lot.StreetDistrict);
@@ -95,8 +95,10 @@ namespace CityFoundry
                 access && officeSeekers+towerSeekers>0 ? "Connect streets" : tower ? "Zone high-rises" : "Zone offices",
                 access && officeSeekers+towerSeekers>0 ? BuildTool.Road : tower ? BuildTool.OfficeTower : BuildTool.Office);
             Utility(Need.Power,zoning.Utilities.Power,BuildTool.Power,BuildTool.Line,0,powerSites);
-            Utility(Need.Water,zoning.Utilities.Water,BuildTool.Water,BuildTool.Trench,zoning.Count(BuildTool.Water)*CityServices.WaterCapacity,waterSites);
-            Utility(Need.Sewage,zoning.Utilities.Sewage,BuildTool.Sewage,BuildTool.Trench,zoning.Count(BuildTool.Sewage)*CityServices.TreatmentCapacity,sewageSites);
+            if (zoning.Utilities.Quality.ExposedHomes>0 && zoning.Utilities.Water.Served==zoning.Utilities.Water.Demand)
+                Set(Need.Water,85,$"{zoning.Utilities.Quality.ExposedHomes} homes draw contaminated water. Place intakes upstream or upgrade sewage treatment.","Build reclamation",BuildTool.Reclamation);
+            else Utility(Need.Water,zoning.Utilities.Water,BuildTool.Water,BuildTool.Trench,zoning.Count(BuildTool.Water)*CityServices.WaterCapacity,waterSites);
+            Utility(Need.Sewage,zoning.Utilities.Sewage,BuildTool.Sewage,BuildTool.Trench,zoning.Count(BuildTool.Sewage)*CityServices.TreatmentCapacity+zoning.Count(BuildTool.Reclamation)*WaterQuality.ReclaimedCapacity,sewageSites);
             if (newPriority>=0) { NewCount=rising; NoticeVersion++; }
             Active=0; int best=-1;
             for(int i=0;i<Count;i++)

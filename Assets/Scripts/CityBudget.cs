@@ -19,10 +19,12 @@ namespace CityFoundry
         public readonly CityFunding Funding=new();
         public CityTourism Tourism=new();
         public int BusUpkeep { get; set; }
+        public int RailUpkeep {get;set;}
+        public int TransitUpkeep=>BusUpkeep+RailUpkeep;
         public int PendingFares { get; private set; }
         public int LastFares { get; private set; }
         public void CollectFare(int fare) => PendingFares+=fare;
-        public int OperatingExpenses => Upkeep + Districts.MonthlyCost + BusUpkeep + Funding.Adjustment(BusUpkeep);
+        public int OperatingExpenses => Upkeep + Districts.MonthlyCost + TransitUpkeep + Funding.Adjustment(TransitUpkeep);
         public readonly CityTrade Trade = new();
         readonly Stack<(BuildTool tool, int cost, int upkeep, BuildTool account)> purchases = new();
         readonly int[] rates = { 10, 10, 10 };
@@ -43,7 +45,7 @@ namespace CityFoundry
         double elapsed, accrued;
 
         public static readonly BuildTool[] Sectors = { BuildTool.Residential, BuildTool.Commercial, BuildTool.Industrial };
-        static int Sector(BuildTool tool) => (int)(UrbanDensity.IsHome(tool) ? BuildTool.Residential : UrbanDensity.IsRetail(tool) || Offices.IsOffice(tool) ? BuildTool.Commercial : CityTrade.IsSource(tool) ? BuildTool.Industrial : tool) - (int)BuildTool.Residential;
+        internal static int Sector(BuildTool tool) => (int)(UrbanDensity.IsHome(tool) ? BuildTool.Residential : UrbanDensity.IsRetail(tool) || Offices.IsOffice(tool) ? BuildTool.Commercial : CityTrade.IsSource(tool) ? BuildTool.Industrial : tool) - (int)BuildTool.Residential;
         public static bool IsZone(BuildTool tool) => (tool >= BuildTool.Residential && tool <= BuildTool.Industrial) || tool==BuildTool.Apartments || tool==BuildTool.ShoppingCenter || Offices.IsOffice(tool) || CityTrade.IsSource(tool);
         public static string Money(long amount) => (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString("N0", CultureInfo.InvariantCulture);
 
@@ -55,7 +57,9 @@ namespace CityFoundry
                 RoadType.Collector => 75, RoadType.Boulevard => 100, RoadType.Arterial => 135, RoadType.Expressway => 160,
                 _ => throw new ArgumentOutOfRangeException(nameof(road))
             },
-            BuildTool.Apartments => 750, BuildTool.ShoppingCenter => 1100,
+            BuildTool.Reclamation=>4600, BuildTool.Battery=>1800, BuildTool.WaterTower=>1400,
+            BuildTool.Playground=>650, BuildTool.SportsCourt=>1150, BuildTool.Plaza=>1600, BuildTool.Garden=>2100,
+            BuildTool.Warehouse => 1350, BuildTool.Apartments => 750, BuildTool.ShoppingCenter => 1100,
             BuildTool.Residential => 180, BuildTool.Commercial => 350, BuildTool.Industrial => 550,
             BuildTool.WindTurbine => 950, BuildTool.SolarArray => 1450, BuildTool.Power => 3500, BuildTool.Water => 1750, BuildTool.Sewage => 2250,
             BuildTool.Farm => 650, BuildTool.Logging => 850, BuildTool.Mine => 1400, BuildTool.OilField => 2000,
@@ -82,11 +86,11 @@ namespace CityFoundry
 
         public static int Maintenance(int price) => (price+99)/100;
 
-        static int RoadUpkeep(Road road)
+        internal static int RoadUpkeep(Road road)
         {
             int upkeep = Maintenance(QuoteSpan(BuildTool.Road,road.Length,road.Type));
             int grant = road.StarterGrant ? Maintenance(QuoteSpan(BuildTool.Road,road.Length,RoadType.Street)) : 0;
-            return Math.Max(0,upkeep-grant);
+            return Math.Max(0,upkeep-grant)+(road.Trees?Maintenance(PlantingPrice(road)):0);
         }
 
         public bool ReplaceRoad(RoadNetwork roads, int index, RoadType type, LotZoning zoning)
@@ -121,6 +125,15 @@ namespace CityFoundry
             Funding.Register(purchase.account,-purchase.upkeep);
         }
 
+        internal static int TaxableAssessment(BuildingLot lot)
+        {
+            if (lot.Supply!=Supply.All || lot.Incident!=Incident.None || lot.FreightIdle) return 0;
+            int value=lot.Value.Assessed;
+            if (Offices.IsOffice(lot.Use)) return value*lot.Employees/Offices.Seats(lot.Use);
+            if (UrbanDensity.IsHome(lot.Use) && (lot.Policies&LocalPolicy.HousingRelief)!=0) return value*4/5;
+            return value;
+        }
+
         public void Assess(IReadOnlyList<BuildingLot> lots)
         {
             Array.Clear(taxBase, 0, taxBase.Length);
@@ -132,7 +145,7 @@ namespace CityFoundry
             foreach (var lot in lots)
             {
                 if (!lot.Completed) continue;
-                if (lot.Use == BuildTool.Park) parks.Add(lot.Center);
+                if (Recreation.Park(lot.Use)) parks.Add(lot.Center);
             }
             foreach (var lot in lots)
             {
@@ -142,11 +155,7 @@ namespace CityFoundry
                 lot.Noise=Quality.NoiseAt(lot.Center);
                 lot.Value = PropertyValue.Calculate(lot, parks);
                 Quality.Evaluate(lot,Rate(lot.Use));
-                if (lot.Supply == Supply.All && lot.Incident == Incident.None && !lot.FreightIdle)
-                {
-                    int taxable = Offices.IsOffice(lot.Use) ? lot.Value.Assessed * lot.Employees / Offices.Seats(lot.Use) : lot.Value.Assessed;
-                    taxBase[Sector(lot.Use)] += taxable;
-                }
+                taxBase[Sector(lot.Use)]+=TaxableAssessment(lot);
             }
             Districts.Summarize(lots);
             Quality.Finish();
@@ -202,10 +211,11 @@ namespace CityFoundry
                 }
                 Debt -= principal;
                 LastFares=PendingFares; PendingFares=0;
-                LastNet += LastFares+Tourism.Settle()-principal;
+                LastNet += LastFares+Tourism.Settle()+Events.Settle(Month+1)-principal;
                 if (lots != null)
                 {
                     LastNet += Trade.Settle(Month, Cash + LastNet, lots, streets);
+                    foreach (var lot in lots) if (lot.LeisureMonths>0) lot.LeisureMonths--;
                     Assess(lots);
                     if (CityQuality.Advance(lots)) Assess(lots);
                 }

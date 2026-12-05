@@ -9,7 +9,9 @@ namespace CityFoundry
         sealed class BusView { public Transform Body; public MapMesh Mesh; }
         readonly Transform root, lampsRoot;
         readonly Material material;
-        readonly MapMesh overlay, pointer, stops, lamps,rotors,paths,signals;
+        readonly MapMesh overlay, pointer, stops, lamps,rotors,paths,signals,festival,waterPlume;
+        int waterRevision=-1;
+        BuildingLot festivalSite;
         readonly List<BuildingLot> turbines=new();
         public void Turbines(IReadOnlyList<BuildingLot> lots,float time)
         {
@@ -27,6 +29,8 @@ namespace CityFoundry
         public CivicDrawing(Transform root,Material material)
         {
             this.root=root; this.material=material;
+            waterPlume=new MapMesh(root,"Coastal discharge",material);
+            festival=new MapMesh(root,"Festival decorations",material);
             signals=new MapMesh(root,"Intersection lights",material);
             paths=new MapMesh(root,"Pedestrian paths",material);
             rotors=new MapMesh(root,"Wind rotors",material);
@@ -64,7 +68,7 @@ namespace CityFoundry
             }
             pointer.Apply();
         }
-        public void Paths(CityWalkways network)
+        public void Paths(CityWalkways network,FootRoutes feet)
         {
             paths.Clear();
             foreach (var path in network.Paths)
@@ -75,6 +79,8 @@ namespace CityFoundry
                 paths.Strip(path.A+up,path.B+up,.79f,Tint(0xd4c39b));
                 paths.Disc(path.A+up,.39f,Tint(0xd4c39b),10); paths.Disc(path.B+up,.39f,Tint(0xd4c39b),10);
             }
+            foreach (var entry in feet.Platforms.Values)
+                paths.Strip(entry.A+Vector3.up*.13f,entry.B+Vector3.up*.13f,.67f,Tint(0xc8b799));
             paths.Apply();
         }
         public void StopPointer(Vector3? p)
@@ -138,6 +144,70 @@ namespace CityFoundry
             foreach (var p in draft) overlay.Disc(p+Vector3.up*.30f,1f,Tint(0xf7c664));
             overlay.Apply();
         }
+        public void Shore(WaterQuality water,bool force=false)
+        {
+            if (!force && waterRevision==water.Revision) return;
+            waterRevision=water.Revision; waterPlume.Clear();
+            if (water.Outlets.Count>0)
+                for (int z=RoadNetwork.MinZ*4-10;z<RoadNetwork.MaxZ*4+40;z+=3)
+                for (int off=0;off<21;off+=3)
+                {
+                    float amount=water.Sample(z+1.5f,off+1.5f); if (amount<2) continue;
+                    float a=Waterfront.BankX(z)+.3f+off,b=Waterfront.BankX(z+3)+.3f+off;
+                    var tint=Color.Lerp(Tint(0x77afb1),Tint(0x8b7757),Mathf.Clamp01(amount/70f));
+                    waterPlume.Quad(new(a,.021f,z),new(b,.021f,z+3),new(b+3,.021f,z+3),new(a+3,.021f,z),tint);
+                }
+            waterPlume.Apply();
+        }
+        public void WaterMap(WaterQuality water,IReadOnlyList<BuildingLot> sites)
+        {
+            Shore(water); overlay.Clear();
+            for (int z=RoadNetwork.MinZ*4;z<RoadNetwork.MaxZ*4;z+=4)
+            {
+                float level=water.Sample(z); var color=Tint(level>=45?0xc47354:level>=20?0xe2ad65:level>=8?0xb8bd7c:0x6caba6);
+                var a=new Vector3(Waterfront.BankX(z)+3,.09f,z); var b=new Vector3(Waterfront.BankX(z+4)+3,.09f,z+4);
+                overlay.Strip(a,b,3.2f,color);
+                if (z%20==0)
+                {
+                    var p=a+Vector3.right*4; overlay.Triangle(p+Vector3.forward*1.5f,p-Vector3.forward+Vector3.left*.65f,p-Vector3.forward+Vector3.right*.65f,Tint(0xdbede2));
+                }
+            }
+            foreach (var site in sites)
+            {
+                if (site.Use!=BuildTool.Water && !WaterQuality.Treats(site.Use) && site.WaterPollution<20) continue;
+                var c=Tint(WaterQuality.Treats(site.Use)?0xc08577:site.WaterPollution>=20?0xdd9a68:0x71b3b4);
+                overlay.Disc(site.Center+Vector3.up*.23f,Mathf.Max(1.8f,site.HalfWidth),c,12);
+            }
+            overlay.Apply();
+        }
+        public void RailMap(CityRail rail,FootRoutes feet)
+        {
+            overlay.Clear();
+            foreach (var span in rail.Tracks) overlay.Strip(RoadNetwork.World(span.Start,.31f),RoadNetwork.World(span.End,.31f),.64f,Tint(0xe9ac63));
+            foreach (var cell in rail.Stations)
+            {
+                bool linked=feet.Platforms.TryGetValue(cell,out var walk);
+                var c=Tint(linked?0x65b996:0xc98376);
+                if (linked) overlay.Strip(walk.A+Vector3.up*.24f,walk.B+Vector3.up*.24f,.53f,c);
+                overlay.Disc(RoadNetwork.World(cell,.29f),2f,c,16);
+            }
+            overlay.Apply();
+        }
+        public void Resources(NaturalResources resources,Cargo cargo)
+        {
+            overlay.Clear(); float step=RoadNetwork.Spacing;
+            for (int x=RoadNetwork.MinX;x<RoadNetwork.MaxX;x++)
+            for (int z=RoadNetwork.MinZ;z<RoadNetwork.MaxZ;z++)
+            {
+                var p=new Vector3((x+.5f)*step,.062f,(z+.5f)*step);
+                if (p.x+step/2>Waterfront.BankX(p.z)) continue;
+                int grade=NaturalResources.Grade(p,cargo); if (grade==0) continue;
+                var color=Color.Lerp(Tint(0xc4c8a4),Tint(NaturalResources.Colors[(int)cargo]),.20f+.008f*grade);
+                if (NaturalResources.Finite(cargo) && resources.Remaining(p,cargo)==0) color=Tint(0x706c63);
+                Tile(overlay,p,step*.47f,color);
+            }
+            overlay.Apply();
+        }
         public void Quality(PlanningView view,CityQuality quality,CityLand land,IReadOnlyList<BuildingLot> lots)
         {
             overlay.Clear();
@@ -155,11 +225,120 @@ namespace CityFoundry
             }
             else foreach (var lot in lots)
             {
-                if (!lot.Completed || !CityBudget.IsZone(lot.Use)) continue;
-                var color=view==PlanningView.Happiness ? CityQuality.Shade(lot.Happiness) : Tint(lot.Level==1?0xdab87e:lot.Level==2?0x70af99:0x6b91c5);
-                float w=lot.HalfWidth-.06f,d=lot.HalfDepth-.06f;
-                var a=lot.Point(-w,-d,.26f); var b=lot.Point(w,-d,.26f); var c=lot.Point(w,d,.26f); var f=lot.Point(-w,d,.26f);
-                overlay.Strip(a,b,.42f,color); overlay.Strip(b,c,.42f,color); overlay.Strip(c,f,.42f,color); overlay.Strip(f,a,.42f,color);
+                if (view!=PlanningView.PropertyMap && (!lot.Completed || !CityBudget.IsZone(lot.Use))) continue;
+                var color=view==PlanningView.PropertyMap ? Tint(PropertyRegister.Color(lot)) : view==PlanningView.Happiness ? CityQuality.Shade(lot.Happiness) : Tint(lot.Level==1?0xdab87e:lot.Level==2?0x70af99:0x6b91c5);
+                Outline(lot,color);
+            }
+            overlay.Apply();
+        }
+        void Outline(BuildingLot lot,Color color)
+        {
+            float w=lot.HalfWidth-.06f,d=lot.HalfDepth-.06f;
+            var a=lot.Point(-w,-d,.26f); var b=lot.Point(w,-d,.26f); var c=lot.Point(w,d,.26f); var f=lot.Point(-w,d,.26f);
+            overlay.Strip(a,b,.42f,color); overlay.Strip(b,c,.42f,color); overlay.Strip(c,f,.42f,color); overlay.Strip(f,a,.42f,color);
+        }
+        public void Measure(Vector3? start,Vector3? end)
+        {
+            overlay.Clear(); var tint=Tint(0xf6c77c);
+            if (start.HasValue)
+            {
+                var a=start.Value+Vector3.up*.34f;
+                overlay.Disc(a,.8f,tint,12);
+                if (end.HasValue)
+                {
+                    var b=end.Value+Vector3.up*.34f; float length=Vector3.Distance(a,b);
+                    if (length>.01f)
+                    {
+                        var direction=(b-a)/length; var side=Vector3.Cross(Vector3.up,direction);
+                        overlay.Strip(a,b,.25f,tint);
+                        for (int i=10;i<length;i+=10)
+                        {
+                            var p=a+direction*i; float size=i%50==0?.88f:.48f;
+                            overlay.Strip(p-side*size,p+side*size,.18f,tint);
+                        }
+                    }
+                    overlay.Disc(b,.8f,tint,12);
+                }
+            }
+            overlay.Apply();
+        }
+        public void Plume(CityPollution forecast,bool full,CityLand land,IReadOnlyList<BuildingLot> sites)
+        {
+            overlay.Clear();
+            for (int x=RoadNetwork.MinX;x<RoadNetwork.MaxX;x++)
+            for (int z=RoadNetwork.MinZ;z<RoadNetwork.MaxZ;z++)
+            {
+                var p=CityDistricts.Center(new Vector2Int(x,z));
+                if (!land.Owns(p) || p.x>Waterfront.BankX(p.z)) continue;
+                int dose=forecast.At(p,full); if (dose<1) continue;
+                Tile(overlay,p+Vector3.up*.07f,1.87f,CityPollution.ColorFor(dose));
+            }
+            foreach (var s in sites)
+            {
+                if (!CityTrade.IsIndustry(s.Use)) continue;
+                var p=s.Center+Vector3.up*.36f; var axis=forecast.Weather.Downwind;
+                if (axis!=Vector3.zero)
+                {
+                    var end=p+axis*5.5f; var side=Vector3.Cross(Vector3.up,axis);
+                    overlay.Strip(p,end,.26f,Tint(0xfbf3ce));
+                    overlay.Triangle(end+axis*.9f,end-axis*.7f+side*.8f,end-axis*.7f-side*.8f,Tint(0xfbf3ce));
+                }
+                Outline(s,Tint(0x875644));
+            }
+            overlay.Apply();
+        }
+        public void Coverage(ServiceCoverage survey)
+        {
+            overlay.Clear();
+            foreach (var site in survey.Access) Outline(site.Key,Tint(site.Value?0x75c398:0xe08f72));
+            foreach (var site in survey.Providers)
+            {
+                var color=Tint(site.Value?0x80c6ed:0xc3999e);
+                Outline(site.Key,color); overlay.Disc(site.Key.Center+Vector3.up*.35f,site.Key.HalfWidth*1.27f,color,12);
+            }
+            overlay.Apply();
+        }
+        public void Festival(CityEvents events)
+        {
+            var site=events.Live?events.Venue:null; if (festivalSite==site) return;
+            festivalSite=site; festival.Clear();
+            if (site!=null) RecreationDrawing.Bunting(festival,site);
+            festival.Apply();
+        }
+        public void CrewRoute(MunicipalFleet.Unit u)
+        {
+            overlay.Clear();
+            if (u!=null)
+            {
+                var color=Tint(MunicipalFleet.Color(u.Home.Use));
+                var from=u.Position; from.y=.28f;
+                for (int i=u.Next;i<u.Path.Count && u.Phase!=CrewPhase.Working;i++)
+                {
+                    var to=u.Path[i].Point; to.y=.28f;
+                    if ((to-from).sqrMagnitude>.001f) overlay.Strip(from,to,.5f,color);
+                    from=to;
+                }
+                overlay.Disc(u.To.Center+Vector3.up*.22f,1.7f,color,12);
+                overlay.Disc(u.Position+Vector3.up*.045f,1.65f,color,16);
+            }
+            overlay.Apply();
+        }
+        public void ResidentJourney(Resident person)
+        {
+            overlay.Clear();
+            var from=person.Location; from.y=.29f;
+            if (person.Target!=null) Outline(person.Target,Tint(0xf4c56f));
+            for (int i=person.Next;i<person.Steps.Count;i++)
+            {
+                var step=person.Steps[i]; var to=step.Point; to.y=.29f;
+                if ((from-to).sqrMagnitude>.002f) overlay.Strip(from,to,.28f,Tint(step.Mode==Motion.Driving?0x77c8d4:0xf1c980));
+                from=to;
+            }
+            var ticket=person.Ticket;
+            if (ticket!=null && ticket.Stage!=RideStage.Cancelled)
+            {
+                var stop=ticket.Arrival+Vector3.up*.3f;
+                overlay.Disc(stop,1.15f,Tint(0xdfa956),12);
             }
             overlay.Apply();
         }
@@ -241,7 +420,7 @@ namespace CityFoundry
         }
         public void Dispose()
         {
-            signals.Dispose(); paths.Dispose(); rotors.Dispose(); overlay.Dispose(); pointer.Dispose(); stops.Dispose(); lamps.Dispose();
+            signals.Dispose(); festival.Dispose(); waterPlume.Dispose(); paths.Dispose(); rotors.Dispose(); overlay.Dispose(); pointer.Dispose(); stops.Dispose(); lamps.Dispose();
             foreach (var v in vehicles.Values) v.Mesh.Dispose();
         }
     }

@@ -23,7 +23,7 @@ namespace CityFoundry
         public readonly string Name;
         public readonly BuildingLot Home;
         public BuildingLot Work, Site, Target, CarSite;
-        public BusRide Ticket;
+        public TransitRide Ticket;
         public Errand Purpose;
         public Motion Mode;
         public Vector3 Car, Person, CarFacing, Facing;
@@ -33,7 +33,7 @@ namespace CityFoundry
         public bool Traveling => Ticket!=null || Next < Steps.Count;
         public bool OnRoad => Next<Steps.Count && Mode==Motion.Driving && Steps[Next].Speed>=3;
         public Vector3 Location => Mode == Motion.Driving ? Car : Person;
-        public string Address => Home.Use==BuildTool.Apartments ? $"Apartment {Unit+1} · Block {100+Id-Unit}" : $"House {100 + Id}";
+        public string Address => Home.AddressLabel==null ? (Home.Use==BuildTool.Apartments ? $"Apartment {Unit+1} · Block {100+Id-Unit}" : $"House {100+Id}") : (Home.Use==BuildTool.Apartments?$"Apt {Unit+1}, ":"")+Home.AddressLabel;
         public bool CarInGarage => (CarSite!=null && UrbanDensity.Garage(CarSite.Use)) || (CarSite==null && UrbanDensity.Garage(Site.Use) && (!Traveling || Next==0)) ||
             (Target!=null && UrbanDensity.Garage(Target.Use) && Next==Steps.Count-1 && Mode==Motion.Walking);
         public string Occupation => Work?.Use switch
@@ -48,11 +48,11 @@ namespace CityFoundry
             {
                 if (Ticket!=null)
                 {
-                    if (Ticket.Stage==RideStage.Waiting) return "Waiting for "+Ticket.Line.Name;
-                    if (Ticket.Stage==RideStage.Riding) return "Riding "+Ticket.Line.Name;
-                    return "Walking to the bus stop";
+                    if (Ticket.Stage==RideStage.Waiting) return "Waiting for "+Ticket.ServiceName;
+                    if (Ticket.Stage==RideStage.Riding) return "Riding "+Ticket.ServiceName;
+                    return Ticket.Train==null?"Walking to the bus stop":"Walking to the rail station";
                 }
-                if (Purpose==Errand.Park && Ticket==null) return Traveling ? "Walking to the park" : "Visiting the park";
+                if (Purpose==Errand.Park && Ticket==null) return Traveling ? "Heading to "+(Target!=null?Recreation.Name(Target.Use):"the park") : Site.Use==BuildTool.Park?"Visiting the park":"Visiting "+Recreation.Name(Site.Use);
                 if (Traveling && CarSite!=null && Target!=null && Purpose!=Errand.Walk) return "Walking to "+(Purpose==Errand.Home ? "home" : Purpose==Errand.Work ? "work" : "the shop");
                 if (Purpose == Errand.Walk) return "Walking around the neighborhood";
                 if (Traveling)
@@ -91,6 +91,7 @@ namespace CityFoundry
         public Resident Selected { get; private set; }
         int serial, siteSerial;
         StreetRoutes routes;
+        public PassengerRail Rail;
         public CityBuses Buses { get; set; }
         public bool Night { get; set; }
 
@@ -119,10 +120,13 @@ namespace CityFoundry
         {
             routes=graph;
             var current = new HashSet<BuildingLot>(zoning.Marked);
+            var occupancy=new Dictionary<BuildingLot,int>();
             for (int i=people.Count-1; i>=0; i--)
             {
                 var r=people[i];
-                if (!current.Contains(r.Home)) { CityBuses.Abandon(r.Ticket); households.Remove(r.Home); people.RemoveAt(i); if (Selected==r) Selected=null; continue; }
+                if (!current.Contains(r.Home) || r.Unit>=UrbanDensity.Homes(r.Home.Use))
+                { CityBuses.Abandon(r.Ticket); if (r.Unit==0) households.Remove(r.Home); people.RemoveAt(i); if (Selected==r) Selected=null; continue; }
+                occupancy.TryGetValue(r.Home,out int count); occupancy[r.Home]=count+1;
                 if (!current.Contains(r.Site) || (r.Target!=null && !current.Contains(r.Target)) ||
                     (removedRoad && (r.Traveling || (r.Site!=r.Home && !CanCommute(r.Home,r.Site)))))
                     r.ResetHome();
@@ -131,21 +135,19 @@ namespace CityFoundry
             foreach (var lot in zoning.Marked)
             {
                 if (!lot.Completed) continue;
-                if (lot.Use==BuildTool.Park) parks.Add(lot);
+                if (Recreation.Park(lot.Use)) parks.Add(lot);
                 if (UrbanDensity.IsRetail(lot.Use) || CityTrade.IsIndustry(lot.Use) || Offices.IsOffice(lot.Use))
                 {
                     jobs.Add(lot);
                     if (!sites.ContainsKey(lot)) sites.Add(lot,++siteSerial);
                 }
                 if (!UrbanDensity.IsHome(lot.Use)) continue;
-                if (!households.ContainsKey(lot))
+                occupancy.TryGetValue(lot,out int housed);
+                for (int unit=housed;unit<UrbanDensity.Homes(lot.Use);unit++)
                 {
-                    for (int unit=0;unit<UrbanDensity.Homes(lot.Use);unit++)
-                    {
-                        var r=new Resident(++serial,lot) { Unit=unit };
-                        people.Add(r);
-                        if (unit==0) households.Add(lot,r);
-                    }
+                    var r=new Resident(++serial,lot) { Unit=unit };
+                    people.Add(r);
+                    if (unit==0) households.Add(lot,r);
                 }
                 foreach (var road in roads.Segments)
                 {
@@ -203,21 +205,34 @@ namespace CityFoundry
             return -1;
         }
 
-        bool CanCommute(BuildingLot a,BuildingLot b)=>routes.RoundTrip(a,b) || routes.Walkable(a,b) || (Buses?.FindRide(a,b,routes,false)!=null && Buses.FindRide(b,a,routes,false)!=null);
+        bool CanCommute(BuildingLot a,BuildingLot b)=>routes.RoundTrip(a,b) || routes.Walkable(a,b) || (FindTransit(a,b,false)!=null && FindTransit(b,a,false)!=null);
 
+        TransitRide FindTransit(BuildingLot from,BuildingLot to,bool reserve)
+        {
+            var bus=Buses?.FindRide(from,to,routes,false);
+            var train=Rail?.Find(from,to,routes);
+            bool chooseRail=train!=null && (bus==null || CityBuses.WalkLength(train.Approach)+CityBuses.WalkLength(train.Exit)
+                +(train.Free?0:Rail.TicketPrice) <= CityBuses.WalkLength(bus.Approach)+CityBuses.WalkLength(bus.Exit)+(bus.Free?0:Buses.TicketPrice)+5f);
+            var ride=chooseRail?train:bus;
+            if (reserve && ride!=null)
+            {
+                if (chooseRail) Rail.Register(ride); else ride.Line.Tickets.Add(ride);
+            }
+            return ride;
+        }
         bool Drive(Resident r,BuildingLot to,Errand purpose)
         {
             if (to==null) return false;
             if (r.CarSite==r.Home)
             {
-                bool park=purpose==Errand.Park || r.Site.Use==BuildTool.Park;
+                bool park=purpose==Errand.Park || Recreation.Park(r.Site.Use);
                 var foot=routes.Feet.Path(r.Site.StreetAddress,to.StreetAddress,!park,65);
                 if (foot!=null) { r.Target=to; r.Purpose=purpose; StartStreetWalk(r,foot,to); return true; }
-                if (purpose==Errand.Park) return false;
+
             }
-            if (Buses!=null && r.CarSite==r.Home)
+            if ((Buses!=null || Rail!=null) && r.CarSite==r.Home)
             {
-                var ride=Buses.FindRide(r.Site,to,routes);
+                var ride=FindTransit(r.Site,to,true);
                 if (ride!=null)
                 {
                     r.Ticket=ride; r.Target=to; r.Purpose=purpose; r.Bay=0;
@@ -233,7 +248,7 @@ namespace CityFoundry
                     return true;
                 }
             }
-            if (!routes.RoundTrip(r.Site,to)) return false;
+            if (purpose==Errand.Park || !routes.RoundTrip(r.Site,to)) return false;
             int bay = to==r.Home ? 0 : FreeBay(to);
             if (bay<0) return false;
             var centers=routes.LocalPath(r.Site,to);
@@ -287,6 +302,7 @@ namespace CityFoundry
                 if (!Drive(r,r.Home,Errand.Home)) r.ResetHome();
                 return;
             }
+            if (Events?.Interested(r.Id)==true && Recreation.Park(Events.Venue.Use) && Drive(r,Events.Venue,Errand.Park)) return;
             if (Night) { r.Wait=4+r.Id%7; return; }
             int choice=r.Routine++%3;
             if (choice==0 && Drive(r,r.Work,Errand.Work)) return;
@@ -297,10 +313,11 @@ namespace CityFoundry
                     if (UrbanDensity.IsRetail(shop.Use) && !shop.FreightIdle && Drive(r,shop,Errand.Shop)) return;
                 }
             if (choice==2)
-                foreach (var park in parks) if (Drive(r,park,Errand.Park)) return;
+                for (int i=0;i<parks.Count;i++) if (Drive(r,parks[(r.Id+r.Routine+i)%parks.Count],Errand.Park)) return;
             Walk(r);
         }
 
+        public CityEvents Events;
         public void Step(float seconds, LaneTraffic lanes=null)
         {
             foreach (var r in people)
@@ -313,10 +330,10 @@ namespace CityFoundry
                         var ride=r.Ticket;
                         if (ride.Stage==RideStage.Cancelled) { r.ResetHome(); break; }
                         if (ride.Stage==RideStage.Waiting) { r.Mode=Motion.Waiting; break; }
-                        if (ride.Stage==RideStage.Riding) { r.Mode=Motion.Riding; r.Person=ride.Line.Position; break; }
+                        if (ride.Stage==RideStage.Riding) { r.Mode=Motion.Riding; r.Person=ride.Position; break; }
                         if (ride.Stage==RideStage.Exit)
                         {
-                            r.Person=ride.Line.Stops[ride.To]+Vector3.up*.18f;
+                            r.Person=ride.Arrival+Vector3.up*.18f;
                             StartStreetWalk(r,ride.Exit,r.Target);
                             r.Ticket=null;
                         }
@@ -355,6 +372,7 @@ namespace CityFoundry
                             r.Ticket.Stage=RideStage.Waiting; r.Mode=Motion.Waiting; break;
                         }
                         r.Site=r.Target;
+                        if (r.Purpose==Errand.Park && Recreation.Park(r.Site.Use)) { r.Site.LocalVisits++; r.Home.LeisureMonths=2; Events?.Admit(r.Site,1,r.Id); }
                         if (r.CarSite==null) r.CarSite=r.Site;
                         r.SiteBay=r.Bay; r.Target=null; r.Mode=Motion.Inside;
                         r.CarFacing=ParkedHeading(r.Site);

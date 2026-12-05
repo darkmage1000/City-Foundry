@@ -22,11 +22,13 @@ Shader "City Foundry/Map Colors"
             struct Fragment { float4 position : SV_POSITION; fixed4 color : COLOR; };
 
             float _FoundryNight;
+            float _FoundryOvercast;
             Fragment vert(Vertex v)
             {
                 Fragment result;
                 result.position = UnityObjectToClipPos(v.position);
                 result.color = v.color;
+                result.color.rgb *= lerp(float3(1,1,1),float3(.78,.84,.92),_FoundryOvercast);
                 result.color.rgb *= lerp(float3(1,1,1),float3(.40,.52,.72),_FoundryNight);
                 float window = 1.0 - step(.01, v.color.a);
                 result.color.rgb = lerp(result.color.rgb, float3(.97,.78,.47), window * _FoundryNight * .86);

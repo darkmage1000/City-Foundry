@@ -20,7 +20,7 @@ namespace CityFoundry
             var road=segments[index];
             retired.Push((index,road)); segments.RemoveAt(index); TotalLength-=road.Length;
             foreach (var lot in zones.Marked) if (lot.FrontageRoad>index) lot.FrontageRoad--;
-            zones.Survey(this);
+            RefreshIslands(); zones.Survey(this);
             return true;
         }
         internal void RestoreDemolition(LotZoning zones)
@@ -28,7 +28,7 @@ namespace CityFoundry
             var entry=retired.Pop();
             foreach (var lot in zones.Marked) if (lot.FrontageRoad>=entry.index) lot.FrontageRoad++;
             segments.Insert(entry.index,entry.road); TotalLength+=entry.road.Length;
-            zones.Survey(this);
+            RefreshIslands(); zones.Survey(this);
         }
     }
     internal sealed partial class LotZoning
@@ -36,7 +36,7 @@ namespace CityFoundry
         readonly Stack<(int index,BuildingLot lot)> retired=new();
         internal bool Demolish(BuildingLot lot,RoadNetwork roads)
         {
-            int index=marked.IndexOf(lot); if (index<0) return false;
+            int index=marked.IndexOf(lot); if (index<0 || lot.Preserved) return false;
             if (lot.Use==BuildTool.Landfill)
             {
                 CitySanitation.ReturnStoredWaste(lot,marked);
@@ -91,7 +91,7 @@ namespace CityFoundry
             roadDrawing.Preview(null,null,false);
             if (lot!=null)
             {
-                demolitionHint=$"Clear {lot.Use} · Z restores the building";
+                demolitionHint=lot.Preserved?"Protected property · release its designation in the property register":$"Clear {PropertyRegister.Name(lot.Use)} · Z restores the building";
                 if (click && budget.Demolish(lot,roads,zoning)) RefreshReplacement();
                 return;
             }

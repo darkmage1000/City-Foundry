@@ -50,16 +50,38 @@ namespace CityFoundry
         {
             public int Number, Population, Employed, Qualified, Tax, Expenses, Trips, Flow,Visitors,Happiness;
             public long Cash, Net, Trade;
+            public int RailTrips, ResolvedCalls, BinsDelivered, FreightUnits, StoredPower, StoredWater, ExposedHomes;
         }
         readonly List<Month> months=new();
-        int lastBoardings;
+        int lastBoardings, lastRail, lastCalls, lastBins, lastFreight;
         public IReadOnlyList<Month> Months=>months;
-        public void Record(int number,CityBudget budget,Residents residents,CityBuses buses,TrafficSurvey traffic)
+        public void Record(int number,CityBudget budget,Residents residents,CityBuses buses,TrafficSurvey traffic,CitySave.World world=null)
         {
             if (months.Count>0 && months[^1].Number>=number) return;
             var m=new Month { Number=number, Population=residents.People.Count, Tax=budget.MonthlyTax, Expenses=budget.OperatingExpenses,
                 Cash=budget.Cash, Net=budget.LastNet, Trade=budget.Trade.ExportIncome-budget.Trade.ImportCost,
                 Trips=buses.Boardings-lastBoardings, Flow=traffic.Flow,Visitors=budget.Tourism.lastGuests,Happiness=budget.Quality.Average };
+            if (world!=null)
+            {
+                int freight=0;
+                foreach (int units in world.RailCargo.Delivered) freight+=units;
+                int Delta(int current,ref int previous)
+                {
+                    int change=Mathf.Max(0,current-previous);
+                    previous=current;
+                    return change;
+                }
+                m.RailTrips=Delta(world.RailPeople.Boardings,ref lastRail);
+                m.ResolvedCalls=Delta(world.Fleet.Resolved,ref lastCalls);
+                m.BinsDelivered=Delta(world.Fleet.BinsDelivered,ref lastBins);
+                m.FreightUnits=Delta(freight,ref lastFreight);
+                foreach (var lot in world.Zoning.Marked)
+                {
+                    if (lot.Use==BuildTool.Battery) m.StoredPower+=lot.Reserve;
+                    if (lot.Use==BuildTool.WaterTower) m.StoredWater+=lot.Reserve;
+                }
+                m.ExposedHomes=world.Zoning.Utilities.Quality.ExposedHomes;
+            }
             foreach (var r in residents.People)
             {
                 if (r.Work!=null) m.Employed++;

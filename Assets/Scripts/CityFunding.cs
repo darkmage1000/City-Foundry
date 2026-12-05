@@ -6,7 +6,7 @@ namespace CityFoundry
     internal enum Department { Electricity, Water, Sanitation, Emergency, Schools, Transit }
     internal sealed class CityFunding
     {
-        public static readonly string[] Names={"Electricity","Water & sewage","Sanitation","Emergency services","Schools","Bus operations"};
+        public static readonly string[] Names={"Electricity","Water & sewage","Sanitation","Emergency services","Schools","Public transport"};
         readonly int[] rates={100,100,100,100,100,100};
         readonly int[] baseCosts=new int[6];
         public int Revision {get;private set;}
@@ -26,8 +26,8 @@ namespace CityFoundry
         public int Capacity(Department d,int baseline)=>Mathf.RoundToInt(baseline*OutputPercent(d)/100f);
         static Department? Group(BuildTool use)
         {
-            if (Renewables.Generator(use) || use==BuildTool.Line) return Department.Electricity;
-            if (use==BuildTool.Water || use==BuildTool.Sewage || use==BuildTool.Trench) return Department.Water;
+            if (use==BuildTool.Battery || Renewables.Generator(use) || use==BuildTool.Line) return Department.Electricity;
+            if (use==BuildTool.WaterTower || use==BuildTool.Water || WaterQuality.Treats(use) || use==BuildTool.Trench) return Department.Water;
             if (CitySanitation.IsFacility(use)) return Department.Sanitation;
             if (CitySafety.IsStation(use)) return Department.Emergency;
             if (CityEducation.IsSchool(use)) return Department.Schools;

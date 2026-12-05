@@ -35,7 +35,7 @@ namespace CityFoundry
             foreach (var segment in saved)
             {
                 var r=segment.Road;
-                if ((int)r.Type<0 || (int)r.Type>=RoadProfile.Count || !FitsSurvey(r.Start,r.End,r.Type))
+                if ((int)r.Type<0 || (int)r.Type>=RoadProfile.Count || r.Pace< -1 || r.Pace>1 || !FitsSurvey(r.Start,r.End,r.Type))
                     throw new ArgumentException("Invalid street");
                 segments.Add(r); TotalLength+=r.Length;
             }
@@ -53,16 +53,20 @@ namespace CityFoundry
             center=Center,along=Along,back=Back,address=StreetAddress,remote=Remote,waterfront=WaterfrontFrontage,
             frontage=FrontageRoad,width=HalfWidth,depth=HalfDepth,hasPath=Path!=null,pathCenter=Path?.Center??default,
             pathWidth=Path?.HalfWidth??0,pathDepth=Path?.HalfDepth??0,use=Use,complete=Completed,ready=ReadyAt,
+            propertyName=PropertyName,preserved=Preserved,storedContaminant=StoredContaminant,reserve=Reserve,storageMode=StorageMode,leisureMonths=LeisureMonths,localVisits=LocalVisits,cargo=WarehouseCargo,warehouseMode=WarehouseMode,buyReserve=BuyReserve,
             level=Level,goodMonths=GoodMonths,visitors=Visitors,trash=Trash,recycling=RecyclingRemainder,incident=Incident,incidentTick=IncidentTick,dispatchTick=DispatchTick,
             nextRisk=NextRiskTick,responder=Responder!=null && ids.TryGetValue(Responder,out int id)?id:-1,
             school=StudentLevel,diploma=Diploma,attendance=Attendance,stock=FreightStock,freightIdle=FreightIdle
         };
         internal static BuildingLot Restore(CitySave.Lot s)
         {
-            if (s.width<=0 || s.depth<=0 || (int)s.use<1 || (int)s.use>(int)BuildTool.SolarArray)
+            if (s.width<=0 || s.depth<=0 || (int)s.use<1 || ((int)s.use>(int)BuildTool.SolarArray && s.use!=BuildTool.Warehouse && !Recreation.Park(s.use) && !UtilityReserve.IsStore(s.use) && s.use!=BuildTool.Reclamation))
                 throw new ArgumentException("Invalid building");
+            if (UtilityReserve.IsStore(s.use) && (s.reserve<0 || s.reserve>UtilityReserve.Capacity(s.use) || (uint)s.storageMode>2)) throw new ArgumentException("Invalid utility reserve");
+            if (s.use==BuildTool.Warehouse && ((uint)s.cargo>4 || (uint)s.warehouseMode>3 || s.stock<0 || s.stock>Warehousing.Capacity)) throw new ArgumentException("Invalid warehouse");
             var path=s.hasPath ? new BuildingLot(s.pathCenter,s.along,s.back,s.pathWidth,halfDepth:s.pathDepth) : null;
             return new BuildingLot(s.center,s.along,s.back,s.width,s.remote,s.address,s.depth,path,s.waterfront,s.frontage) {
+                PropertyName=s.propertyName,Preserved=s.preserved,StoredContaminant=s.storedContaminant,Reserve=s.reserve,StorageMode=s.storageMode,LeisureMonths=s.leisureMonths,LocalVisits=s.localVisits,WarehouseCargo=s.cargo,WarehouseMode=s.warehouseMode,BuyReserve=s.buyReserve,
                 Level=Mathf.Clamp(s.level,1,3),GoodMonths=s.goodMonths,Visitors=s.visitors,Use=s.use,Completed=s.complete,ReadyAt=s.ready,Trash=s.trash,RecyclingRemainder=s.recycling,Incident=s.incident,
                 IncidentTick=s.incidentTick,DispatchTick=s.dispatchTick,NextRiskTick=s.nextRisk,StudentLevel=s.school,
                 Diploma=s.diploma,Attendance=s.attendance,FreightStock=s.stock,FreightIdle=s.freightIdle };

@@ -21,7 +21,7 @@ namespace CityFoundry
                 if (ToolButton(new Rect(x+265,y,30,24),"+",false)) budget.Funding.Change(d,1);
                 string output=d==Department.Transit ? (4+(.08f*(100-budget.Funding.Rate(d)))).ToString("0")+"s wait" : budget.Funding.OutputPercent(d)+"%";
                 GUI.Label(new Rect(x+326,y+1,80,23),output,darkText);
-                GUI.Label(new Rect(x+411,y+1,79,23),CityBudget.Money(budget.Funding.Charge(d,budget.BusUpkeep)),darkText);
+                GUI.Label(new Rect(x+411,y+1,79,23),CityBudget.Money(budget.Funding.Charge(d,budget.TransitUpkeep)),darkText);
             }
             GUI.Label(new Rect(x,r.y+191,487,22),"Funding changes capacity, coverage, school seats and bus layovers.",darkSmall);
             GUI.Label(new Rect(x,r.y+210,487,20),$"All operating expenses   {CityBudget.Money(budget.OperatingExpenses)}/month",darkText);

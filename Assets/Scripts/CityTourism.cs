@@ -7,11 +7,11 @@ namespace CityFoundry
     internal sealed class CityTourism
     {
         public int pendingGuests,pendingIncome,lastGuests,lastIncome,totalGuests;
-        public static bool Attraction(BuildTool use)=>use==BuildTool.Park || CityProjects.IsProject(use);
+        public static bool Attraction(BuildTool use)=>Recreation.Park(use) || CityProjects.IsProject(use);
         public static int Admission(BuildTool use)=>use switch {
-            BuildTool.Statue=>2, BuildTool.Dock=>4, BuildTool.Museum=>8, BuildTool.Stadium=>12,
+            BuildTool.Garden=>4, BuildTool.SportsCourt=>2, BuildTool.Statue=>2, BuildTool.Dock=>4, BuildTool.Museum=>8, BuildTool.Stadium=>12,
             BuildTool.Airport=>6, BuildTool.LaunchPad=>15, _=>0 };
-        public static string Name(BuildTool use)=>use==BuildTool.Park ? "Pocket park" : CityProjects.For(use).Name;
+        public static string Name(BuildTool use)=>Recreation.Name(use);
         public void Visit(BuildingLot site,int party)
         {
             if (party<=0 || site==null || !site.Completed || !site.VisitorAccess || !Attraction(site.Use)) return;

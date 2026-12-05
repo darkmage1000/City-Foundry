@@ -6,6 +6,8 @@ namespace CityFoundry
     internal sealed partial class CitySanitation
     {
         public const int CycleSeconds = 10, DumpStorage = 360, DumpIntake = 24, BurnRate = 32, UnlockSize = 24;
+        internal MunicipalFleet Fleet;
+        internal void RecordPickup(BuildingLot site,int bins) { if (CityBudget.IsZone(site.Use)) Collected+=bins; }
         internal CityFunding Funding=new();
         public int Waiting { get; private set; }
         public int Stored { get; private set; }
@@ -65,6 +67,16 @@ namespace CityFoundry
                     lot.Trash+=bins;
                 }
             if (lots.Count == 0) return;
+            if (Fleet!=null)
+            {
+                foreach (var facility in lots)
+                {
+                    if (facility.Use!=BuildTool.Incinerator || !Online(facility)) continue;
+                    int bins=Mathf.Min(facility.Trash,Funding.Capacity(Department.Sanitation,BurnRate));
+                    facility.Trash-=bins; Burned+=bins;
+                }
+                return;
+            }
             // Burn incoming waste first. Spare furnace capacity can reclaim space at a connected dump.
             CollectAt(BuildTool.Incinerator, lots);
             CollectAt(BuildTool.Landfill, lots);

@@ -63,6 +63,11 @@ namespace CityFoundry
                 Check(p.Peak > lastPeak && p.Radius > lastRadius && p.At(Vector3.zero, Vector3.right*p.Radius) == 0, "Distinct industrial footprints");
                 lastPeak = p.Peak; lastRadius = p.Radius;
             }
+            city.Pollution.Weather=CoastalWeather.At(3);
+            city.Assess(sites);
+            var downwind=oil.Center+Vector3.left*40; var upwind=oil.Center+Vector3.right*40;
+            Check(city.Pollution.At(downwind)>0 && city.Pollution.At(upwind)==0,"Coastal wind moves mine emissions beyond their calm radius downwind");
+            Check(city.Pollution.At(downwind)==Mathf.RoundToInt(city.Pollution.Forecast(preview,oil.Center,downwind)),"Placement and the operating plume agree under wind");
             sites.Clear();
             city.Assess(sites);
             Check(city.Pollution.At(farm.Center) == 0, "Cleared sites leave no stale map data");

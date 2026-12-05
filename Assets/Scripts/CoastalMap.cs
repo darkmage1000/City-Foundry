@@ -76,6 +76,8 @@ namespace CityFoundry
                 new(nextRight, 0, z + 2), new(right, 0, z), color);
         }
 
+        public void ShowGrid(bool visible)=>survey.Visible=visible;
+
         public void UpdateSurvey(CityLand holdings)
         {
             survey.Clear();
@@ -136,7 +138,7 @@ namespace CityFoundry
             foreach (Tree tree in trees)
             {
                 if (Interstate.ClearsTree(tree.Point) || RoadTouches(tree.Point, roads) || zoning.ClearsTree(tree.Point)) continue;
-                DrawTree(tree);
+                DrawTree(woodland,tree.Point,tree.Size,tree.Species);
             }
             woodland.Apply();
         }
@@ -153,28 +155,26 @@ namespace CityFoundry
             return false;
         }
 
-        void DrawTree(Tree tree)
+        internal static void DrawTree(MapMesh woodland,Vector3 p,float h,int species)
         {
-            Vector3 p = tree.Point;
-            float h = tree.Size;
             woodland.Disc(p + new Vector3(.47f, .001f, .22f) * h, 1.12f * h, Tint(0x8eaa89), 7);
-            Cone(p, .17f * h, 2.6f * h, 0x857d61, 5);
-            if (tree.Species < 3)
+            Cone(woodland,p, .17f * h, 2.6f * h, 0x857d61, 5);
+            if (species < 3)
             {
-                int green = tree.Species == 0 ? 0x4a7863 : tree.Species == 1 ? 0x59866c : 0x658e6b;
-                Cone(p + Vector3.up * .7f * h, 1.25f * h, 2.65f * h, green, 7);
-                Cone(p + Vector3.up * 1.65f * h, .88f * h, 2.3f * h, green, 7);
+                int green = species == 0 ? 0x4a7863 : species == 1 ? 0x59866c : 0x658e6b;
+                Cone(woodland,p + Vector3.up * .7f * h, 1.25f * h, 2.65f * h, green, 7);
+                Cone(woodland,p + Vector3.up * 1.65f * h, .88f * h, 2.3f * h, green, 7);
             }
             else
             {
-                int green = tree.Species == 3 ? 0x86a668 : 0x789967;
+                int green = species == 3 ? 0x86a668 : 0x789967;
                 Vector3 middle = p + Vector3.up * 2.25f * h;
-                Cone(middle, 1.27f * h, 1.25f * h, green, 8);
-                Cone(middle, 1.27f * h, -.95f * h, green, 8);
+                Cone(woodland,middle, 1.27f * h, 1.25f * h, green, 8);
+                Cone(woodland,middle, 1.27f * h, -.95f * h, green, 8);
             }
         }
 
-        void Cone(Vector3 p, float radius, float height, int rgb, int sides)
+        static void Cone(MapMesh woodland,Vector3 p, float radius, float height, int rgb, int sides)
         {
             Color baseColor = Tint(rgb);
             float phase = p.x * .44f;

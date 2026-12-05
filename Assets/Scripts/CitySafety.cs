@@ -9,6 +9,7 @@ namespace CityFoundry
     internal sealed partial class CitySafety
     {
         public const float Reach = 36;
+        internal MunicipalFleet Fleet;
         internal CityFunding Funding=new();
         public float Radius=>Reach*Funding.OutputPercent(Department.Emergency)/100f;
         const int TickSeconds = 5;
@@ -33,7 +34,7 @@ namespace CityFoundry
             Incident.Death => "Awaiting deathcare", Incident.Repairs => "Fire damage under repair",
             Incident.None => "No active incident", _ => kind.ToString()
         };
-        static BuildTool Needed(Incident kind) => kind switch {
+        internal static BuildTool Needed(Incident kind) => kind switch {
             Incident.Fire => BuildTool.Firehouse, Incident.Crime => BuildTool.Police,
             Incident.Illness => BuildTool.Clinic, Incident.Death => BuildTool.Cemetery, _ => BuildTool.Road
         };
@@ -57,7 +58,8 @@ namespace CityFoundry
                 if (!lot.Completed || !CityBudget.IsZone(lot.Use)) continue;
                 lot.Coverage = 0;
                 foreach (var station in stations)
-                    if (station.StreetDistrict == lot.StreetDistrict && (station.Center - lot.Center).sqrMagnitude <= Radius * Radius)
+                    if (station.StreetDistrict == lot.StreetDistrict && (station.Center - lot.Center).sqrMagnitude <= Radius * Radius &&
+                        (Fleet==null || Fleet.Connected(station,lot)))
                         lot.Coverage |= 1 << (station.Use - BuildTool.Firehouse);
                 if (lot.Responder != null && (!stations.Contains(lot.Responder) || !Covers(lot.Responder, lot)))
                     lot.Responder = null;
@@ -65,7 +67,7 @@ namespace CityFoundry
             Recount(lots);
         }
 
-        void Recount(IReadOnlyList<BuildingLot> lots)
+        internal void Recount(IReadOnlyList<BuildingLot> lots)
         {
             Array.Clear(counts, 0, counts.Length);
             Active = 0;
@@ -82,6 +84,7 @@ namespace CityFoundry
             {
                 if (!lot.Completed) return Name(lot.Use) + " under construction";
                 if (lot.StreetDistrict == 0) return Name(lot.Use) + " needs street access";
+                if (Online(lot) && Fleet!=null) return $"{Name(lot.Use)} · {Fleet.Assigned(lot)}/1 crew dispatched · {Radius:0} m reach";
                 if (Online(lot)) return $"{Name(lot.Use)} online · one crew · {Radius:0} m reach";
                 return $"{Name(lot.Use)} offline · needs {Required(lot.Use) & ~lot.Supply}";
             }
@@ -95,7 +98,8 @@ namespace CityFoundry
             }
             if (lot.Incident == Incident.None || lot.Incident == Incident.Repairs) return Label(lot.Incident);
             string service = Name(Needed(lot.Incident));
-            string response = lot.Responder != null ? service + " responding" :
+            var crew=Fleet?.Responding(lot);
+            string response = crew!=null ? $"{MunicipalFleet.Name(crew.Home.Use)} #{crew.Id} · {crew.Job}" : lot.Responder != null ? service + " responding" :
                 HasCover(lot, Needed(lot.Incident)) ? "Waiting for a free crew" : "Needs " + service.ToLowerInvariant() + " coverage";
             return Label(lot.Incident) + " · " + response;
         }
@@ -116,8 +120,9 @@ namespace CityFoundry
             if ((lot.Supply & Supply.Water) == 0) fire *= 2;
             double crime = UrbanDensity.IsRetail(lot.Use) ? .018 : .008;
             double illness = home ? ((lot.Supply & (Supply.Water | Supply.Sewage)) == (Supply.Water | Supply.Sewage) ? .009 : .035) : 0;
-            if (home) illness += .0006 * lot.Pollution + .00035 * Math.Max(0,lot.Noise-35);
+            if (home) illness += .0007*lot.WaterPollution + .0006 * lot.Pollution + .00035 * Math.Max(0,lot.Noise-35);
             if (home && (lot.Policies & LocalPolicy.SmokeAlarms)!=0) fire *= .5;
+            if (home && (lot.Policies & LocalPolicy.HealthOutreach)!=0) illness *= .65;
             if (HasCover(lot, BuildTool.Firehouse)) fire *= .3;
             if (HasCover(lot, BuildTool.Police)) crime *= .3;
             if (HasCover(lot, BuildTool.Clinic)) illness *= .3;
@@ -158,7 +163,8 @@ namespace CityFoundry
                     var kind = NewIncident(lot);
                     if (kind != Incident.None) SetIncident(lot, kind);
                 }
-                else if (lot.Responder != null)
+                else if (lot.Responder!=null && Fleet?.Responding(lot)?.Phase==CrewPhase.Working) continue;
+                else if (lot.Responder!=null && Fleet==null)
                 {
                     if (tick - lot.DispatchTick >= (Funding.Rate(Department.Emergency)<100?3:2)) SetIncident(lot, Incident.None);
                     else busy.Add(lot.Responder);
@@ -171,6 +177,7 @@ namespace CityFoundry
                 changed |= before != lot.Incident;
                 if (Needed(lot.Incident) != BuildTool.Road && lot.Responder == null) calls.Add(lot);
             }
+            if (Fleet!=null) return changed;
             // Oldest pending call has first choice of the nearest available matching crew.
             calls.Sort((a,b) => a.IncidentTick.CompareTo(b.IncidentTick));
             foreach (var lot in calls)

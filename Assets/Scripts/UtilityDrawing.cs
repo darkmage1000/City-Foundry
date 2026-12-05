@@ -14,6 +14,23 @@ namespace CityFoundry
             if (!lot.Completed) return;
             switch (lot.Use)
             {
+                case BuildTool.Battery:
+                    for (int i=0;i<3;i++)
+                    {
+                        float z=-2.45f+i*1.65f;
+                        Box(mesh,lot,-w*.8f,w*.8f,z,z+1.14f,.17f,1.55f,Tint(0x738e89));
+                        Box(mesh,lot,-w*.85f,w*.85f,z-.04f,z+1.19f,1.55f,1.68f,Tint(0xbed0ba));
+                        for (int j=0;j<4;j++) Box(mesh,lot,-w*.68f+j*w*.36f,-w*.52f+j*w*.36f,z-.025f,z,.70f,1.28f,Tint(0x465c58));
+                    }
+                    break;
+                case BuildTool.WaterTower:
+                    float tankRadius=Mathf.Min(w*.86f,lot.HalfDepth*.7f);
+                    for (int s=-1;s<=1;s+=2) for (int j=-1;j<=1;j+=2)
+                        Box(mesh,lot,s*tankRadius*.6f-.08f,s*tankRadius*.6f+.08f,j*1.2f-.09f,j*1.2f+.09f,.17f,2.84f,Tint(0x748a81));
+                    Drum(mesh,lot.Center,tankRadius,2.66f,4.02f,Tint(0x7aa8ac));
+                    Drum(mesh,lot.Center,tankRadius*1.04f,3.94f,4.13f,Tint(0xe6d7af));
+                    Drum(mesh,lot.Center,tankRadius*.85f,4.13f,4.34f,Tint(0xa0bfba));
+                    break;
                 case BuildTool.WindTurbine:
                     Drum(mesh,lot.Center,.28f,.17f,.45f,Tint(0x919e96));
                     Drum(mesh,lot.Center,.12f,.45f,4.30f,Tint(0xd2d5c7));
@@ -50,6 +67,7 @@ namespace CityFoundry
                     Drum(mesh,tower,radius*1.04f,4.14f,4.34f,Tint(0xc1d9d4));
                     Box(mesh,lot,-w*.63f,w*.63f,-2.45f,-1.06f,.17f,1.02f,Tint(0x6c969d));
                     break;
+                case BuildTool.Reclamation:
                 case BuildTool.Sewage:
                     float tank = Mathf.Min(w*.75f, lot.HalfDepth * .40f);
                     foreach (float z in BasinCenters)
@@ -59,6 +77,11 @@ namespace CityFoundry
                         mesh.Disc(center+Vector3.up*.86f,tank*.84f,Tint(0x557e79));
                         mesh.Strip(lot.ModelPoint(-tank,z,.9f),lot.ModelPoint(tank,z,.9f),.15f,Tint(0xd2c7a9));
                         Drum(mesh,center,.17f,.86f,1.03f,Tint(0x657472));
+                    }
+                    if (lot.Use==BuildTool.Reclamation)
+                    {
+                        Box(mesh,lot,-w*.9f,w*.9f,-.64f,.62f,.17f,1.42f,Tint(0x6a9e96));
+                        Box(mesh,lot,-w*.96f,w*.96f,-.74f,.73f,1.42f,1.55f,Tint(0xd8ddb9));
                     }
                     break;
             }

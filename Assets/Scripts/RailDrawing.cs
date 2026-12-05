@@ -54,6 +54,14 @@ namespace CityFoundry
                 var car = new BuildingLot(train.Position,train.Direction,Vector3.Cross(Vector3.up,train.Direction),1.54f,halfDepth:.62f);
                 WorkplaceDrawing.Box(vehicles,car,-1.52f,1.52f,-3.1f,3.1f,.29f,.56f,Tint(0x394749));
                 WorkplaceDrawing.Box(vehicles,car,-1.54f,1.54f,-3.12f,3.12f,.56f,1.28f,Tint(0xd47848));
+                var shipment=rail.Freight?.Aboard(train);
+                if (shipment!=null)
+                {
+                    var wagon=new BuildingLot(train.TrailingPosition(3.35f),train.TrailingDirection(3.35f),Vector3.Cross(Vector3.up,train.TrailingDirection(3.35f)),1.45f,halfDepth:.61f);
+                    WorkplaceDrawing.Box(vehicles,wagon,-1.43f,1.43f,-3.05f,3.05f,.30f,.58f,Tint(0x465253));
+                    WorkplaceDrawing.Box(vehicles,wagon,-1.31f,1.31f,-2.77f,2.77f,.58f,1.34f,Tint(Warehousing.Colors[(int)shipment.Type]));
+                    for (int r=0;r<6;r++) WorkplaceDrawing.Box(vehicles,wagon,-1.2f+r*.46f,-1.17f+r*.46f,-2.8f,2.8f,.60f,1.37f,Tint(0xe0ceb0));
+                }
                 for (int i=0; i<4; i++)
                     WorkplaceDrawing.Box(vehicles,car,-1.35f+i*.70f,-.88f+i*.70f,-3.15f,3.15f,.82f,1.19f,Tint(0x38596a));
                 WorkplaceDrawing.Box(vehicles,car,-1.45f,1.45f,-3.06f,3.06f,1.28f,1.4f,Tint(0xffe3a2));

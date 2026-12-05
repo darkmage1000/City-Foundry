@@ -6,9 +6,55 @@ namespace CityFoundry
 {
     internal static class ExampleTown
     {
+        public static CitySave.World Freight()
+        {
+            var w=Create(); w.Views.name="Cedar Junction"; var z=w.Zoning; var roads=w.Roads; var rail=z.Rail;
+            // Select a clear east-side corridor with street frontage near both terminals.
+            foreach (int row in new[]{3,-3,4,-4,5,-5})
+            {
+                var a=new Vector2Int(2,row); var b=new Vector2Int(15,row);
+                if (!rail.CanTrack(a,b,roads,z.Marked,z.Walkways)) continue;
+                var preview=new CityRail(); preview.PlaceTrack(a,b,roads,z.Marked);
+                var candidates=Enumerable.Range(a.x,b.x-a.x+1).Select(x=>new Vector2Int(x,row))
+                    .Where(cell=>preview.CanStation(cell,roads,z.Marked,z.Walkways)).ToArray();
+                if (candidates.Length<2 || candidates[^1].x-candidates[0].x<8) continue;
+                var first=candidates[0]; var last=candidates[^1];
+                bool Buy(BuildTool tool,int cost,Func<bool> place)=>w.Budget.Purchase(tool,cost,place);
+                if (!Buy(BuildTool.Track,CityBudget.QuoteSpan(BuildTool.Track,new Road(a,b).Length),()=>rail.PlaceTrack(a,b,roads,z.Marked))) break;
+                foreach (var cell in new[]{first,last})
+                    if (!Buy(BuildTool.RailStation,CityBudget.UnitPrice(BuildTool.RailStation),()=>rail.PlaceStation(cell,roads,z.Marked))) throw new InvalidOperationException("Freight platform site");
+                z.Survey(roads);
+                BuildingLot Place(Vector2Int cell,WarehouseMode mode)
+                {
+                    var site=z.Available.Where(l=>l.Accepts(BuildTool.Warehouse)).OrderBy(l=>(l.Center-RoadNetwork.World(cell)).sqrMagnitude).First();
+                    if (Vector3.Distance(site.Center,RoadNetwork.World(cell))>Warehousing.RailReach ||
+                        !Buy(BuildTool.Warehouse,CityBudget.UnitPrice(BuildTool.Warehouse),()=>z.Mark(site,BuildTool.Warehouse,0))) throw new InvalidOperationException("Freight warehouse site");
+                    site.WarehouseCargo=Cargo.Crops; site.WarehouseMode=mode; return site;
+                }
+                var source=Place(first,WarehouseMode.Ship); Place(last,WarehouseMode.Receive);
+                source.FreightStock=12; source.PropertyName="Cedar Grain Exchange";
+                w.Views.places[1]=new CityViews.Bookmark {name="Goods yard",set=true,focus=RoadNetwork.World(last),zoom=20,yaw=32,pitch=46};
+                w.Views.places[2]=new CityViews.Bookmark {name="Harbor overlook",set=true,focus=new Vector3(59,0,16),zoom=34,yaw=302,pitch=49};
+                // The junction grew around its goods yard. Homes and retail also give the train passenger traffic.
+                BuildingLot Nearby(BuildTool use,Vector3 point)
+                {
+                    var site=z.Available.Where(l=>l.Accepts(use)).OrderBy(l=>(l.Center-point).sqrMagnitude).FirstOrDefault();
+                    return site!=null && Buy(use,CityBudget.UnitPrice(use),()=>z.Mark(site,use,0))?site:null;
+                }
+                Nearby(BuildTool.Residential,RoadNetwork.World(first)); Nearby(BuildTool.Residential,RoadNetwork.World(first));
+                Nearby(BuildTool.Commercial,RoadNetwork.World(last)); Nearby(BuildTool.Plaza,RoadNetwork.World(last));
+                Nearby(BuildTool.Battery,new Vector3(43,0,-5)); Nearby(BuildTool.WaterTower,new Vector3(63,0,-5));
+                z.Grow(15); var streets=new StreetRoutes(); w.Buses.Attach(streets); streets.Rebuild(roads,z);
+                w.RailPeople.Bind(rail,streets.Feet); w.People.Refresh(z,roads,streets,false); w.RailCargo.Bind(rail,z.Marked);
+                w.Budget.Assess(z.Marked); w.Demand.Assess(z,w.People);
+                return w;
+            }
+            throw new InvalidOperationException("No clear freight corridor");
+        }
+
         public static CitySave.World Create()
         {
-            var city=new CitySave.World();
+            var city=new CitySave.World(); city.Views.name="Juniper Square";
             var roads=city.Roads; var zones=city.Zoning; var budget=city.Budget;
             roads.Place(Interstate.Gate,Interstate.StarterEnd,starterGrant:true);
             void Street(int x1,int z1,int x2,int z2,RoadType type=RoadType.Street)
@@ -34,7 +80,7 @@ namespace CityFoundry
             Place(BuildTool.Water,74,27); Place(BuildTool.Sewage,78,43);
             Place(BuildTool.WindTurbine,61,5); Place(BuildTool.SolarArray,46,5);
             Place(BuildTool.Landfill,32,-4); Place(BuildTool.Industrial,38,4); Place(BuildTool.Farm,20,-4);
-            var market=Place(BuildTool.ShoppingCenter,-6,4);
+            var market=Place(BuildTool.ShoppingCenter,-6,4); market.PropertyName="Juniper Market";
             Place(BuildTool.Commercial,-14,-4); Place(BuildTool.Commercial,-17,-4);
             var apartments=Place(BuildTool.Apartments,-38,16);
             Place(BuildTool.Apartments,-32,16);

@@ -27,7 +27,27 @@ namespace CityFoundry
                 RoundedStrip(built, start, end, profile.Pavement, Tint(profile.Surface));
                 MarkRoad(road, roads, start, end);
             }
+            foreach (var island in roads.Islands) DrawIsland(island);
             built.Apply();
+        }
+
+        void DrawIsland(BuildingLot site)
+        {
+            var p=site.Center+Vector3.up*.085f;
+            built.Disc(p,site.HalfWidth*1.25f,Tint(0xc6bc9e),24);
+            built.Disc(p+Vector3.up*.02f,site.HalfWidth*1.14f,Tint(0x8baa74),24);
+            built.Disc(p+Vector3.up*.035f,site.HalfWidth*.57f,Tint(0xe0b66e),18);
+            built.Disc(p+Vector3.up*.05f,site.HalfWidth*.32f,Tint(0x6c9471),15);
+        }
+        public void LayoutPreview(RoadLayout plan,Vector2Int? start,Vector2Int? handle,Vector2Int? cursor,bool valid)
+        {
+            preview.Clear(); var tint=Tint(valid?0x6fae98:0xd39175);
+            if (plan!=null)
+                foreach (var r in plan.Segments)
+                    RoundedStrip(preview,RoadNetwork.World(r.Start,.19f),RoadNetwork.World(r.End,.19f),r.Profile.Pavement,tint);
+            if (handle.HasValue && start.HasValue) preview.Strip(RoadNetwork.World(start.Value,.20f),RoadNetwork.World(handle.Value,.20f),.21f,Tint(0xeaab67));
+            if (start.HasValue) Pin(start.Value,Tint(0x276e62)); if (handle.HasValue) Pin(handle.Value,Tint(0xd49850));
+            if (cursor.HasValue) Pin(cursor.Value,tint); preview.Apply();
         }
 
         static void Sidewalks(MapMesh mesh, Vector3 start, Vector3 end, RoadProfile profile)
@@ -52,7 +72,7 @@ namespace CityFoundry
 
         void MarkRoad(Road road, RoadNetwork roads, Vector3 start, Vector3 end)
         {
-            if (road.Type == RoadType.Alley) return;
+            if (road.Type == RoadType.Alley && !road.Trees) return;
             var profile = road.Profile;
             Vector3 forward = (end - start).normalized, side = Vector3.Cross(Vector3.up, forward);
             start.y = .15f;
@@ -83,6 +103,16 @@ namespace CityFoundry
                     continue;
                 }
                 int index = Mathf.RoundToInt((d - .5f) / 1.5f);
+                if (road.Trees && index%5==2 && d>3 && d<road.Length-3)
+                {
+                    float offset=profile.Pavement*.5f+profile.Verge*.65f;
+                    for (int sign=-1;sign<=1;sign+=2)
+                    {
+                        var tree=(a+b)*.5f+side*(offset*sign);
+                        CoastalMap.DrawTree(built,tree,.69f,3+(index/5)%2);
+                    }
+                }
+                if (road.Type==RoadType.Alley) continue;
                 if (profile.Median > 0)
                     built.Strip(a, b, profile.Median, Tint(road.Type == RoadType.Boulevard ? 0x829d6a : 0xb8b89e));
                 if (index % 2 == 0)

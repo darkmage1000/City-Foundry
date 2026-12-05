@@ -11,6 +11,8 @@ namespace CityFoundry
         readonly List<Color32> colors = new();
         readonly List<int> indices = new();
         readonly Mesh mesh;
+        readonly MeshRenderer renderer;
+        public bool Visible { set { if (renderer.enabled!=value) renderer.enabled=value; } }
 
         public MapMesh(Transform parent, string name, Material material)
         {
@@ -18,7 +20,7 @@ namespace CityFoundry
             obj.transform.SetParent(parent, false);
             mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = obj.AddComponent<MeshRenderer>();
+            renderer = obj.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;

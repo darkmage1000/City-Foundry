@@ -93,7 +93,8 @@ namespace CityFoundry
             var departure = new List<Vector3>();
             int trip = serial++;
             car.VisitWait=0; car.VisitIndex=-1;
-            car.Attraction=Tourism!=null && trip%3==0 ? streets.TouristTrip(trip/3,arrival,departure) : null;
+            bool advertised=Events?.Promote(trip)==true;
+            car.Attraction=Tourism!=null && (advertised || trip%3==0) ? streets.TouristTrip(trip/3,arrival,departure,advertised?Events.Venue:null) : null;
             if (car.Attraction==null && !streets.Trip(trip, arrival, departure)) { Through(car); return; }
             var route = new List<Vector3>();
             car.Limits.Clear();
@@ -146,8 +147,11 @@ namespace CityFoundry
         }
 
         public CityTourism Tourism {get;set;}
+        public CityEvents Events;
+        public MunicipalFleet Services;
         public CityBuses Buses { get; set; }
         readonly LaneTraffic lanes = new();
+        public int WeatherSpeed { set=>lanes.WeatherSpeed=value; }
         public CitySignals Signals { set=>lanes.Signals=value; }
 
         public void Step(float dt, Residents residents)
@@ -160,9 +164,11 @@ namespace CityFoundry
                 foreach (var car in vehicles) if (car.VisitWait<=0) lanes.Add(car.Position,car.Heading);
                 foreach (var person in residents.People)
                     if (person.OnRoad) lanes.Add(person.Car,person.CarFacing);
+                Services?.AddTraffic(lanes);
                 Buses?.AddTraffic(lanes);
                 MoveVehicles(dt/steps);
                 Buses?.Step(dt/steps,lanes);
+                Services?.Step(dt/steps,lanes);
                 residents.Step(dt/steps,lanes);
             }
         }
@@ -177,6 +183,9 @@ namespace CityFoundry
             if (Buses!=null)
                 foreach (var line in Buses.Lines)
                     if (line.Active && line.Dwell<=0) sample.Record(roads,line.Position,line.Speed,line.Legs[line.Stop][line.Next].Speed);
+            if (Services!=null)
+                foreach (var u in Services.Units)
+                    if (u.Phase!=CrewPhase.Working) sample.Record(roads,u.Position,u.Speed,u.Path[u.Next].Speed);
             sample.Finish();
         }
 
@@ -197,7 +206,7 @@ namespace CityFoundry
                     remaining-=distance; car.Position=car.Path[car.Next++];
                     if (car.Attraction!=null && car.Next-1==car.VisitIndex)
                     {
-                        Tourism.Visit(car.Attraction,car.Party); car.Attraction=null;
+                        Tourism.Visit(car.Attraction,car.Party); Events?.Admit(car.Attraction,car.Party); car.Attraction=null;
                         car.VisitWait=3; car.Speed=0; break;
                     }
                     if(car.Next<car.Path.Count) continue;

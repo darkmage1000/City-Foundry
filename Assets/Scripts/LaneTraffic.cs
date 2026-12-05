@@ -21,9 +21,11 @@ namespace CityFoundry
             if (occupants.Count==0) active.Add(occupants);
             occupants.Add((position,heading));
         }
+        public int WeatherSpeed=100;
         public CitySignals Signals;
         public float Limit(Vector3 position,Vector3 heading,float speed)
         {
+            speed*=WeatherSpeed*.01f;
             if (Signals!=null) speed=Signals.Limit(position,heading,speed);
             var key=Cell(position);
             for (int x=-1;x<=1;x++)

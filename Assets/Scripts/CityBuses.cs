@@ -4,9 +4,15 @@ using UnityEngine;
 namespace CityFoundry
 {
     internal enum RideStage { Approach, Waiting, Riding, Exit, Cancelled }
-    internal sealed class BusRide
+    internal sealed class TransitRide
     {
         public CityBuses.Line Line;
+        public PassengerRail Rail;
+        public RailShuttle Train;
+        public Vector2Int Board,Alight;
+        public string ServiceName=>Train!=null ? "the train" : Line.Name;
+        public Vector3 Position=>Train!=null ? Train.Position : Line.Position;
+        public Vector3 Arrival=>Train!=null ? RoadNetwork.World(Alight) : Line.Stops[To];
         public int From, To;
         public List<Vector3> Approach, Exit;
         public RideStage Stage;
@@ -26,7 +32,7 @@ namespace CityFoundry
             public bool Active=>Enabled && Connected;
             public readonly List<Vector3> Stops=new();
             public readonly List<List<JourneyStep>> Legs=new();
-            public readonly List<BusRide> Tickets=new();
+            public readonly List<TransitRide> Tickets=new();
             public Vector3 Position, Heading=Vector3.forward;
             public float Dwell=1, Speed;
             public int Riders { get; internal set; }
@@ -37,6 +43,7 @@ namespace CityFoundry
         readonly List<Vector3> graphStops=new();
         public IReadOnlyList<Line> Lines=>lines;
         public bool Contains(Line line)=>lines.Contains(line);
+        public int TicketPrice=Fare;
         public int Boardings { get; private set; }
         int serial;
         readonly CityBudget budget;
@@ -161,18 +168,18 @@ namespace CityFoundry
             budget.BusUpkeep=active*MonthlyCost;
         }
 
-        static float WalkLength(List<Vector3> path)
+        internal static float WalkLength(List<Vector3> path)
         {
             if (path==null) return float.PositiveInfinity;
             float distance=0;
             for (int i=1;i<path.Count;i++) distance+=Vector3.Distance(path[i-1],path[i]);
             return distance;
         }
-        public BusRide FindRide(BuildingLot origin,BuildingLot destination,StreetRoutes routes,bool reserve=true)
+        public TransitRide FindRide(BuildingLot origin,BuildingLot destination,StreetRoutes routes,bool reserve=true)
         {
             if (destination==null || (origin.Center-destination.Center).sqrMagnitude<100) return null;
             float best=2*WalkRadius+1;
-            BusRide ride=null;
+            TransitRide ride=null;
             foreach (var line in lines)
             {
                 if (!line.Active) continue;
@@ -189,7 +196,7 @@ namespace CityFoundry
                         float to=WalkLength(exit)+Vector3.Distance(destination.Center,destination.StreetAddress);
                         if (to>WalkRadius || from+to>=best) continue;
                         best=from+to;
-                        ride=new BusRide { Line=line,From=i,To=j,Approach=walk,Exit=exit,
+                        ride=new TransitRide { Line=line,From=i,To=j,Approach=walk,Exit=exit,
                             Free=(origin.Policies & LocalPolicy.FreeFares)!=0 };
                     }
                 }
@@ -197,9 +204,10 @@ namespace CityFoundry
             if (reserve && ride!=null) ride.Line.Tickets.Add(ride);
             return ride;
         }
-        public static void Abandon(BusRide ride)
+        public static void Abandon(TransitRide ride)
         {
             if (ride==null) return;
+            if (ride.Rail!=null) { ride.Rail.Cancel(ride); return; }
             if (ride.Stage==RideStage.Riding) ride.Line.Riders--;
             ride.Line.Tickets.Remove(ride); ride.Stage=RideStage.Cancelled;
         }
@@ -217,7 +225,7 @@ namespace CityFoundry
                 if (line.Riders>=Capacity) break;
                 if (t.Stage!=RideStage.Waiting || t.From!=line.Stop) continue;
                 t.Stage=RideStage.Riding; line.Riders++; line.Boardings++; Boardings++;
-                if (!t.Free) budget.CollectFare(Fare);
+                if (!t.Free) budget.CollectFare(TicketPrice);
             }
         }
         public float TerminusWait=>Mathf.Max(0,(150-budget.Funding.Rate(Department.Transit))*.08f);

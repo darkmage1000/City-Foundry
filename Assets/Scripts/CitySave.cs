@@ -10,13 +10,23 @@ namespace CityFoundry
         public int version=1;
         public string savedUtc;
         public Vector3 focus;
-        public float zoom;
+        public float zoom,yaw,pitch;
+        public bool hasAngles;
+        public CityViews views;
         public double time;
         public int speed;
         public int[] parcels;
         public RoadData[] roads,tracks;
+        public RoadNetwork.LayoutRecord[] layouts;
+        public int[] zoneBatches;
+        public LotZoning.Conversion[] conversions;
         public Vector2Int[] stations,signals;
         public TrainData[] trains;
+        public CityCharter.Saved charter;
+        public CityEvents.Snapshot events;
+        public RailFreight.Saved railFreight;
+        public NaturalResources.Drawdown[] resources;
+        public MunicipalFleet.Snapshot dispatch;
         public int arrivals,peakSize;
         public Replacement[] replacements,removedRoads;
         public RemovedLot[] removedLots;
@@ -31,7 +41,10 @@ namespace CityFoundry
         public CityTourism tourism;
         public CityTraffic.Fleet vehicles;
         public bool hasVehicles;
+        public bool hasTransitPricing;
+        public int railTrips,railBoardings,busFare,railFare;
         public int busSerial,boardings,personSerial,workSerial,previousBoardings;
+        public int previousRail,previousCalls,previousBins,previousFreight;
         public Line[] routes;
         public Citizen[] citizens;
         public Workplace[] workplaces;
@@ -41,9 +54,9 @@ namespace CityFoundry
 
         [Serializable] internal struct RoadData
         {
-            public Vector2Int start,end; public RoadType type; public bool grant;
-            public RoadData(Road r) { start=r.Start; end=r.End; type=r.Type; grant=r.StarterGrant; }
-            public Road Road=>new(start,end,type,grant);
+            public Vector2Int start,end; public RoadType type; public bool grant,trees; public string name; public int pace;
+            public RoadData(Road r) { start=r.Start; end=r.End; type=r.Type; grant=r.StarterGrant; name=r.StreetName; pace=r.Pace; trees=r.Trees; }
+            public Road Road=>new(start,end,type,grant,name,pace,trees);
         }
         [Serializable] internal struct TrainData { public int index; public float distance,dwell; }
         [Serializable] internal struct RemovedLot { public int index; public Lot lot; }
@@ -56,11 +69,17 @@ namespace CityFoundry
         [Serializable] internal sealed class Lot
         {
             public Vector3 center,along,back,address,pathCenter;
-            public bool remote,waterfront,hasPath,complete,freightIdle;
-            public int level,goodMonths,visitors;
+            public bool remote,waterfront,hasPath,complete,freightIdle,preserved;
+            public string propertyName;
+            public int level,goodMonths,visitors,leisureMonths,localVisits,reserve;
+            public ReserveMode storageMode;
+            public double storedContaminant;
             public int frontage,trash,recycling,incidentTick,dispatchTick,nextRisk,responder,stock;
             public float width,depth,pathDepth,pathWidth,ready;
             public BuildTool use,school,diploma;
+            public Cargo cargo;
+            public WarehouseMode warehouseMode;
+            public bool buyReserve;
             public Incident incident;
             public double attendance;
         }
@@ -78,7 +97,7 @@ namespace CityFoundry
         [Serializable] internal struct Brush { public Cell[] cells; }
         [Serializable] internal sealed class ServiceState
         {
-            public double schoolTime,schoolCredit,safetyTime,garbageTime;
+            public double schoolTime,schoolCredit,safetyTime,garbageTime,reserveTime;
             public int term,nextSchool,graduates,tick,deaths,pickup,collected,burned;
         }
         [Serializable] internal sealed class Freight
@@ -103,6 +122,9 @@ namespace CityFoundry
         }
         [Serializable] internal sealed class Ticket
         {
+            public bool railway;
+            public int train;
+            public Vector2Int board,alight;
             public int line,from,to; public bool free; public RideStage stage;
             public Vector3[] approach,exit;
         }
@@ -121,12 +143,17 @@ namespace CityFoundry
         internal sealed class World
         {
             public readonly RoadNetwork Roads=new();
+            public CityViews Views=new();
+            public readonly CityCharter Charter=new();
             public readonly CitySignals Signals=new();
             public readonly LotZoning Zoning=new();
             public readonly CityBudget Budget=new();
             public readonly CityClock Clock=new();
             public readonly CitySafety Safety=new();
             public readonly CitySanitation Sanitation=new();
+            public readonly RailFreight RailCargo=new();
+            public readonly PassengerRail RailPeople;
+            public readonly MunicipalFleet Fleet;
             public readonly CityEducation Education=new();
             public readonly Residents People=new();
             public readonly CityStatistics Statistics=new();
@@ -136,17 +163,29 @@ namespace CityFoundry
             public World()
             {
                 Buses=new CityBuses(Budget);
+                RailPeople=new PassengerRail(Budget); People.Rail=RailPeople;
+                Fleet=new MunicipalFleet(Safety,Sanitation);
+                Budget.Trade.Resources=new NaturalResources();
+                People.Events=Budget.Quality.Events=Budget.Events;
                 Zoning.Utilities.Funding=Education.Funding=Safety.Funding=Sanitation.Funding=Budget.Funding;
             }
-            public CitySave Capture(Vector3 focus,float zoom,CityTraffic traffic=null)
+            public CitySave Capture(Vector3 focus,float zoom,CityTraffic traffic=null,float yaw=14,float pitch=57)
             {
-                var data=new CitySave {savedUtc=DateTime.UtcNow.ToString("o"),focus=focus,zoom=zoom,time=Clock.Elapsed,speed=Clock.Speed,
+                var data=new CitySave {savedUtc=DateTime.UtcNow.ToString("o"),focus=focus,zoom=zoom,yaw=yaw,pitch=pitch,hasAngles=true,views=JsonUtility.FromJson<CityViews>(JsonUtility.ToJson(Views)),time=Clock.Elapsed,speed=Clock.Speed,
                     finances=Budget.Save(),freight=Budget.Trade.Save(),tourism=Budget.Tourism.Copy(),services=new ServiceState(),signals=Signals.Save()};
+                data.services.reserveTime=Zoning.Utilities.ReserveClock;
                 Education.Save(data.services); Sanitation.Save(data.services); Safety.Save(data.services);
                 var ids=Zoning.Marked.Select((lot,i)=>(lot,i)).ToDictionary(p=>p.lot,p=>p.i);
+                data.hasTransitPricing=true; data.busFare=Buses.TicketPrice; data.railFare=RailPeople.TicketPrice;
+                data.railTrips=RailPeople.Completions; data.railBoardings=RailPeople.Boardings;
+                data.charter=Charter.Save();
+                data.events=Budget.Events.Save(ids);
+                data.railFreight=RailCargo.Save(Zoning.Rail,ids);
+                data.resources=Budget.Trade.Resources.Save();
+                data.dispatch=Fleet.Save(ids);
                 data.vehicles=traffic?.Save(ids)??SavedVehicles; data.hasVehicles=data.vehicles!=null;
-                Roads.Save(data); Zoning.Save(data,ids); Budget.Districts.Save(data);
-                Buses.Save(data); People.Save(data,ids,Buses); Statistics.Save(data); Demand.Save(data);
+                Roads.SaveLayouts(data); Roads.Save(data); Zoning.Save(data,ids); Zoning.SaveOrders(data); Budget.Districts.Save(data);
+                Buses.Save(data); People.Save(data,ids,Buses,Zoning.Rail); Statistics.Save(data); Demand.Save(data);
                 return data;
             }
         }
@@ -157,20 +196,33 @@ namespace CityFoundry
                 time<0 || double.IsNaN(time) || double.IsInfinity(time) || parcels.Length>=CityLand.Count || routes.Length>CityBuses.MaxLines)
                 throw new ArgumentException("Invalid city file");
             var w=new World();
+            w.Budget.Trade.Resources.Restore(resources);
+            w.Views=views??new CityViews(); w.Views.Normalize();
+            w.Charter.Restore(charter);
             w.Clock.Restore(time,speed); w.Signals.Restore(signals); w.Signals.Time=time;
             if (hasVehicles) { vehicles.Validate(lots.Length); w.SavedVehicles=vehicles; }
             w.Roads.Land.Restore(parcels);
             w.Roads.Restore(roads,replacements,removedRoads);
-            w.Zoning.Restore(this,w.Roads);
+            w.Roads.RestoreLayouts(layouts);
+            w.Zoning.Restore(this,w.Roads); w.Zoning.RestoreOrders(this);
             w.Budget.Restore(finances); w.Budget.Trade.Restore(freight); w.Budget.Tourism=tourism?.Copy()??new CityTourism();
+            w.Budget.Events.Restore(events,w.Budget.Month,w.Zoning.Marked);
             w.Budget.Districts.Restore(this);
             w.Budget.Districts.Assign(w.Zoning.Marked);
+            w.Budget.Pollution.Weather=w.Zoning.Utilities.Weather=w.Budget.Trade.Resources.Weather=CoastalWeather.At(w.Budget.Month);
             w.Zoning.Utilities.SolarOutput=Renewables.Solar(w.Clock.Hour);
             var streets=new StreetRoutes();
             w.Buses.Restore(this,w.Roads,w.Zoning,streets);
+            w.RailPeople.Bind(w.Zoning.Rail,streets.Feet);
+            if (hasTransitPricing) { w.Buses.TicketPrice=Mathf.Clamp(busFare,0,8); w.RailPeople.TicketPrice=Mathf.Clamp(railFare,0,8); }
+            w.RailPeople.Completions=railTrips; w.RailPeople.Boardings=railBoardings;
             w.People.Buses=w.Buses; w.People.Night=w.Clock.Night;
             w.People.Restore(this,w.Zoning,w.Roads,streets,w.Buses);
+            w.Zoning.Utilities.ReserveClock=services.reserveTime;
             w.Education.Restore(services,w.Zoning.Marked);
+            w.RailCargo.Restore(railFreight,w.Zoning.Rail,w.Zoning.Marked);
+            w.Fleet.Restore(dispatch,streets,w.Zoning.Marked);
+            w.Safety.Fleet=w.Sanitation.Fleet=w.Fleet;
             w.Safety.Restore(services,w.Zoning.Marked);
             w.Sanitation.Restore(services,w.Zoning.Marked);
             w.Budget.Quality.Bind(w.Roads,null);

@@ -11,6 +11,7 @@ namespace CityFoundry
         public static readonly string[] IndustryNames = { "Factory", "Farm", "Logging camp", "Mine", "Oil field" };
         public static readonly string[] CargoNames = { "Crops", "Timber", "Ore", "Crude oil", "Finished goods" };
         const int StorageCapacity = 12;
+        internal NaturalResources Resources;
         static readonly int[] BuyPrice = { 90, 90, 90, 90, 70 };
         static readonly int[] SellPrice = { 38, 38, 38, 38, 42 };
         public readonly int[] Made = new int[5], Local = new int[5], Imported = new int[5], Exported = new int[5], Stored = new int[5];
@@ -29,13 +30,14 @@ namespace CityFoundry
         sealed class Market
         {
             public readonly BuildingLot First;
-            public readonly List<BuildingLot> Sources = new(), Factories = new(), Shops = new();
+            public readonly List<BuildingLot> Sources = new(), Factories = new(), Shops = new(), Warehouses=new();
             public Market(BuildingLot first) { First = first; }
         }
 
         public long Settle(int month, long funds, IReadOnlyList<BuildingLot> lots, StreetRoutes streets)
         {
             Month = month;
+            if (Resources!=null) Resources.Weather=CoastalWeather.At(month);
             foreach (var counts in new[] { Made, Local, Imported, Exported, Stored }) Array.Clear(counts, 0, counts.Length);
             ImportCost = ExportIncome = 0;
             IdleSources = IdleFactories = IdleShops = 0;
@@ -43,12 +45,12 @@ namespace CityFoundry
             Market interstate = null;
             foreach (var lot in lots)
             {
-                if (!lot.Completed || (!IsIndustry(lot.Use) && !UrbanDensity.IsRetail(lot.Use))) continue;
+                if (!lot.Completed || (!IsIndustry(lot.Use) && !UrbanDensity.IsRetail(lot.Use) && lot.Use!=BuildTool.Warehouse)) continue;
                 lot.FreightIdle = false;
-                if (lot.Supply != Supply.All || lot.Incident != Incident.None || lot.StreetDistrict == 0)
+                if ((lot.Use==BuildTool.Warehouse ? !Warehousing.Online(lot) : lot.Supply!=Supply.All) || lot.Incident != Incident.None || lot.StreetDistrict == 0)
                 {
                     RecordIdle(lot);
-                    Stored[(int)Output(lot.Use)] += lot.FreightStock;
+                    Stored[(int)(lot.Use==BuildTool.Warehouse?lot.WarehouseCargo:Output(lot.Use))] += lot.FreightStock;
                     continue;
                 }
                 Market market = lot.InterstateFreight ? interstate : markets.Find(m =>
@@ -62,9 +64,11 @@ namespace CityFoundry
                 if (IsSource(lot.Use))
                 {
                     market.Sources.Add(lot);
-                    if (lot.FreightStock == StorageCapacity) RecordIdle(lot);
-                    else Produce(lot, 3);
+                    int amount=Resources?.Harvest(lot,StorageCapacity-lot.FreightStock)??Math.Min(3,StorageCapacity-lot.FreightStock);
+                    if (amount==0) RecordIdle(lot);
+                    else Produce(lot,amount);
                 }
+                else if (lot.Use==BuildTool.Warehouse) market.Warehouses.Add(lot);
                 else if (lot.Use == BuildTool.Industrial) market.Factories.Add(lot);
                 else market.Shops.Add(lot);
             }
@@ -79,7 +83,7 @@ namespace CityFoundry
                         RecordIdle(factory);
                         continue;
                     }
-                    bool fed = TakeLocal(rawStock);
+                    bool fed = TakeLocal(rawStock) || TakeStored(market,false);
                     if (!fed && market.First.InterstateFreight)
                         fed = Import((Cargo)((month - 1 + factory.Style) % 4), funds);
                     if (fed) Produce(factory, 2);
@@ -90,14 +94,55 @@ namespace CityFoundry
                 {
                     for (int unit=0;unit<UrbanDensity.Shops(shop.Use);unit++)
                     {
-                        if (TakeLocal(finishedStock) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
+                        if (TakeLocal(finishedStock) || TakeStored(market,true) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
                         RecordIdle(shop); break;
                     }
                 }
+                StoreSurplus(market,funds);
                 CloseStock(market.Sources, market.First.InterstateFreight);
                 CloseStock(market.Factories, market.First.InterstateFreight);
             }
             return ExportIncome - ImportCost;
+        }
+
+        bool TakeStored(Market market,bool finished)
+        {
+            foreach (var site in market.Warehouses)
+            {
+                if (site.FreightStock==0 || site.WarehouseMode==WarehouseMode.Ship || (site.WarehouseCargo==Cargo.Goods)!=finished) continue;
+                site.FreightStock--; Local[(int)site.WarehouseCargo]++; return true;
+            }
+            return false;
+        }
+        void StoreSurplus(Market market,long funds)
+        {
+            foreach (var site in market.Warehouses)
+            {
+                int item=(int)site.WarehouseCargo;
+                if (site.WarehouseMode==WarehouseMode.Liquidate && market.First.InterstateFreight)
+                {
+                    Exported[item]+=site.FreightStock; ExportIncome+=(long)site.FreightStock*SellPrice[item]; site.FreightStock=0;
+                }
+                else if (site.WarehouseMode!=WarehouseMode.Liquidate)
+                {
+                    int limit=site.WarehouseMode==WarehouseMode.Buffer?Warehousing.Capacity/2:Warehousing.Capacity;
+                    int free=Math.Min(Warehousing.Space(site),limit-site.FreightStock);
+                    var producers=site.WarehouseCargo==Cargo.Goods?market.Factories:market.Sources;
+                    foreach (var producer in producers)
+                    {
+                        if (free<=0) break;
+                        if (Output(producer.Use)!=site.WarehouseCargo) continue;
+                        int count=Math.Min(free,producer.FreightStock);
+                        producer.FreightStock-=count; site.FreightStock+=count; free-=count;
+                    }
+                    if (site.BuyReserve && market.First.InterstateFreight)
+                    {
+                        for (int i=0;i<Math.Min(4,free);i++)
+                            if (Import(site.WarehouseCargo,funds)) site.FreightStock++; else break;
+                    }
+                }
+                Stored[item]+=site.FreightStock;
+            }
         }
 
         void RecordIdle(BuildingLot lot)

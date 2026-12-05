@@ -36,11 +36,12 @@ namespace CityFoundry
     }
     internal sealed partial class Residents
     {
-        internal void Save(CitySave data,Dictionary<BuildingLot,int> ids,CityBuses buses)
+        internal void Save(CitySave data,Dictionary<BuildingLot,int> ids,CityBuses buses,CityRail rail)
         {
             data.personSerial=serial; data.workSerial=siteSerial;
             data.workplaces=sites.Select(p=>new CitySave.Workplace {lot=ids[p.Key],id=p.Value}).ToArray();
             int Lot(BuildingLot lot)=>lot!=null && ids.TryGetValue(lot,out int id) ? id : -1;
+            var trainIds=rail.Trains.ToList();
             var lineIds=buses.Lines.Select((line,i)=>(line,i)).ToDictionary(p=>p.line,p=>p.i);
             data.citizens=new CitySave.Citizen[people.Count];
             for (int i=0;i<people.Count;i++)
@@ -53,7 +54,8 @@ namespace CityFoundry
                     speed=p.MovingSpeed,steps=p.Steps.Select(s=>new CitySave.Step(s)).ToArray(),hasTicket=p.Ticket!=null };
                 if (!c.hasTicket) continue;
                 var t=p.Ticket;
-                c.ticket=new CitySave.Ticket {line=lineIds.TryGetValue(t.Line,out int line)?line:-1,from=t.From,to=t.To,free=t.Free,
+                c.ticket=new CitySave.Ticket {railway=t.Train!=null,train=t.Train==null?-1:trainIds.IndexOf(t.Train),board=t.Board,alight=t.Alight,
+                    line=t.Line!=null && lineIds.TryGetValue(t.Line,out int line)?line:-1,from=t.From,to=t.To,free=t.Free,
                     stage=t.Stage,approach=t.Approach.ToArray(),exit=t.Exit.ToArray()};
             }
         }
@@ -76,10 +78,21 @@ namespace CityFoundry
                 {
                     var t=c.ticket;
                     var line=t.line<0 ? null : buses.Lines[t.line];
-                    if (line==null || !line.Active || t.stage==RideStage.Cancelled) p.ResetHome();
+                    if (t.railway)
+                    {
+                        if ((uint)t.train>=zoning.Rail.Trains.Count || t.stage==RideStage.Cancelled) p.ResetHome();
+                        else
+                        {
+                            var train=zoning.Rail.Trains[t.train];
+                            if (!train.Serves(t.board) || !train.Serves(t.alight)) throw new ArgumentException("Invalid rail ticket");
+                            p.Ticket=new TransitRide {Train=train,Rail=Rail,Board=t.board,Alight=t.alight,Free=t.free,Stage=t.stage,Approach=t.approach.ToList(),Exit=t.exit.ToList()};
+                            if (t.stage!=RideStage.Exit) Rail.Register(p.Ticket);
+                        }
+                    }
+                    else if (line==null || !line.Active || t.stage==RideStage.Cancelled) p.ResetHome();
                     else
                     {
-                        p.Ticket=new BusRide {Line=line,From=t.from,To=t.to,Free=t.free,Stage=t.stage,Approach=t.approach.ToList(),Exit=t.exit.ToList()};
+                        p.Ticket=new TransitRide {Line=line,From=t.from,To=t.to,Free=t.free,Stage=t.stage,Approach=t.approach.ToList(),Exit=t.exit.ToList()};
                         if (t.stage!=RideStage.Exit) line.Tickets.Add(p.Ticket);
                         if (t.stage==RideStage.Riding) line.Riders++;
                     }

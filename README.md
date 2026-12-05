@@ -1,6 +1,6 @@
 # City Foundry
 
-A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Each lot has its own construction charge and undo step. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
+A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Individual painting charges per lot. The block and rectangle brushes quote the whole order and undo it together. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
 
 Zoning extends up to four cells deep on each side of a street. Interior lots share narrow access paths to the curb, where they receive utilities and attract traffic. Hover over an empty lot to see its path. Cells fit around corners, road widths, and existing buildings. Expressways carry through traffic and offer no zoning. Open **City services** on the build bar for utilities, pocket parks, and property values.
 
@@ -12,6 +12,26 @@ Open **Tab → City files → Example · Juniper Square** for a playable town wi
 
 **City files** has three local save slots. **F5** opens Save and **F9** opens Load. Choosing an occupied slot asks for confirmation. Saves include residents and their journeys, roads, utilities, railways, bus lines, finances, city history and purchase undo. Loading restores the camera and pauses the clock. Each occupied slot retains its previous save as a recovery copy.
 
+## Try Cedar Junction
+
+Open **Tab → City files → Example · Cedar Junction** for a working freight town. It starts paused. Press **F2** to see the goods yard, then choose **4×** and open **City hall → Freight**. Two warehouses trade crops by train. **Statistics → Operations → Goods by rail** records deliveries as they reach the receiving warehouse.
+
+| What to try | Where to find it |
+| --- | --- |
+| Follow a crew from its depot to a call and back. Send a practice run or empty a landfill into a connected incinerator. | **City hall → Dispatch** |
+| Find properties missing fire, police, health, deathcare, school or refuse service. | **Dispatch → Service coverage → Find gap** |
+| Inspect local soil, woodland, ore and crude oil. Mines and oil fields draw down shared deposits. Warehouses each hold 36 units of one cargo, and rail wagons carry up to eight. | **City hall → Freight** |
+| Follow commuter trains, inspect station access and set bus or rail fares from $0 to $8. Residents can walk to a platform, commute by train and walk home after the return trip. | **Transit → Rail services & fares** |
+| Build a curve, a grid or a one-way roundabout. Name a street, change its posted speed, reverse a one-way street or plant sidewalk trees for $6 per metre. | **Roads** and **Statistics → Street directory** |
+| Paint a facing block or a rectangle of lots with one quoted cost and undo. Select apartments, a shopping center or a high-rise office over its lower-density counterpart to redevelop it in place. | **Housing**, **Business** or **Industrial** zoning palettes |
+| Search for a property by name, address, type or district. Inspect its services, rename it, protect it from bulldozing or locate it on the land use map. | **Neighborhoods → Property register** |
+| Track each district’s projected taxes and policy expenses. Housing relief reduces the taxable assessment of homes. Insulation reduces weather-related power demand, and clinic outreach lowers illness risk. | **Districts → Accounts** or **Households** |
+| Book a public event, set the ticket price and see who attends. The forecast shows how each month affects wind, solar power, crops and road speeds. | **City hall → City calendar** |
+| Store surplus power in batteries and clean or contaminated water in towers. Choose automatic, charge-only or discharge-only operation. Place water intakes upstream or use advanced reclamation. | **City services → Utility reserves → Water quality** |
+| Claim one-time grants and revisit dated notices. | **City hall → City charter** or **Grants** |
+
+**City files → Name & autosaves** lets you rename the city, enable an autosave every one, three or six months and pause the simulation when opening City Hall. Each city has its own recovery save and backup. **Camera & viewpoints** holds three named views. Use **Shift+F1–F3** to store, **F1–F3** to recall, comma and period to rotate, Page Up and Page Down to tilt, and Home to face north. The compass shows the camera bearing. Click it to restore north-up. **F10** hides the interface and construction grid. In photo mode **L** cycles through city time, daylight, dusk and night for the picture. **F12** writes a clean PNG beside the city saves, in the **Photos** folder.
+
 ## City hall and growth
 
 | Feature | Where to find it | How it affects the city |
@@ -21,13 +41,15 @@ Open **Tab → City files → Example · Juniper Square** for a playable town wi
 | Walking paths | **Roads → Walking path** | Join streets and other paths for $8 per metre. Pedestrians can cross streets, walk to bus stops and visit parks. A walking shortcut of up to 65 m between street addresses can make a job accessible even across separate road networks. |
 | Traffic lights | **Tab → Statistics & traffic → Inspect traffic on the map** | Street colors compare actual speeds to target speeds. Click a marked junction to install or remove signals. Approaches take turns and vehicles stop at red lights. |
 | Density | **Housing → Apartments** and **Business → Shopping center** | $750 builds four apartments with individual residents. $1,100 builds a shopping center with three retail jobs and demand for three units of finished goods per month. |
-| Renewable power | **City services** | A $950 turbine produces 22–60 units depending on its site. A $1,450 solar array produces up to 80 units at midday and shuts down at night. Both connect to the existing electricity network. These figures assume standard funding. |
+| Renewable power | **City services** | A $950 turbine produces 22–60 units depending on its site. A $1,450 solar array produces up to 80 units at midday and shuts down at night. Both connect to the existing electricity network. These figures assume standard funding and mild weather. |
 | Service budgets | **B → Services** | Set six department budgets from 50% to 150%. Funding changes generating capacity, water and sewage capacity, collection rates, emergency coverage, school seats and bus layovers. |
 | Neighborhood conditions | **Tab → Neighborhoods** | Inspect noise, happiness or building levels on the map. Loud roads and industrial sites affect nearby homes. Three consecutive qualifying months earn level 2 and a 12% assessment bonus. Five more at 80% happiness earn level 3 and 25%. Properties need full services and uninterrupted operation. |
 | Tourism | **Tab → Statistics & traffic** | Tourist vehicles travel from the interstate to reachable parks and landmarks. Parks are free. Landmarks earn admission per arriving visitor, with receipts settled monthly. |
 | Demolition | **Delete** or **Roads → Bulldoze** | Clear an individual building or an empty street without a fee. Clear dependent buildings before removing their street. **Z** restores a demolition, including after a save and load. |
 
 The clock drives daylight, evening street lighting, solar production and overnight resident routines. Statistics keep the last 24 settled months of population, net income, bus boardings, traffic flow, treasury, tourist arrivals and happiness. The **Economy** chart group adds jobs, educational qualifications, tax projections, operating costs and net trade. Point at a bar to read its month and value.
+
+Use **Statistics → Survey distance & bearing** to measure any two map points in metres. Switch grid snapping off for a precise shoreline or building measurement. The survey draws ticks every 10 metres and works while paused.
 
 ## Landmarks and railways
 
@@ -52,7 +74,7 @@ Choose **Build station** and click two different points on connected track. Each
 
 Each house has a named resident and a household car. Apartment buildings have four residents and garage parking. Residents can work at a reachable shop, factory or office, drive to shops, walk around their neighborhood and return home. Paved city streets have sidewalks. Local trips follow traffic direction and require a legal return route. The city clock controls both cars and people.
 
-Press **I** or choose **People**, then click a resident, their car or their house. The card shows their name, house number, occupation, workplace and current task. **Home** centers the house, **Locate** finds the resident, and **Next** selects another resident. You can also pick a household directly while the road tool is idle. Hold **Shift** to start a road at the pointer instead.
+Press **I** or choose **People**, then click a resident, their car or their house. The card shows their name, house number, occupation, workplace and current task. **Home** centers the house, **Locate** finds the resident, and **Next** selects another resident. **Follow journey** tracks their car, walking route or transit ride. **Workplace** centers their current job. You can also pick a household directly while the road tool is idle. Hold **Shift** to start a road at the pointer instead.
 
 ## Offices and high-rises
 
@@ -133,7 +155,7 @@ Choose a facility under **City services** and click a zoning cell. Each complete
 | Clinic (C) | $4,000 | Power, water and sewage | Reduces illness risk and treats sick households |
 | Cemetery (M) | $2,000 | Street access | Provides deathcare and reopens the affected home |
 
-Factories have higher fire risk, shops have higher crime risk, and homes missing clean water or sewage service have higher illness risk. Operational fire, police and medical coverage each reduce their matching risk by 70%. An unattended fire causes damage after 35 simulation seconds and the property spends 45 seconds under repair. Unresolved crime clears after 40 seconds. After 45 seconds untreated illness can lead to recovery or death. Homes can also report a natural death. Deathcare needs a cemetery crew, and the city retains the historical death count after service.
+Factories have higher fire risk, shops have higher crime risk, and homes missing clean water or sewage service have higher illness risk. Operational fire, police and medical coverage each reduce their matching risk by 70%. A fire causes damage if the crew has not arrived after 35 simulation seconds and the property spends 45 seconds under repair. Unresolved crime clears after 40 seconds. After 45 seconds untreated illness can lead to recovery or death. Homes can also report a natural death. Deathcare needs a cemetery crew, and the city retains the historical death count after service.
 
 ## Roads
 
@@ -195,7 +217,7 @@ Press **K** or choose **Industrial → Pollution** to inspect current exposure. 
 
 Before zoning industry, hover over a roadside lot. The dashed boundary shows the site's reach, the colored tiles show cumulative pollution at full production, and the toolbar counts homes inside the boundary, including zoned homes awaiting construction. The residential tool also forecasts pollution at a proposed home. Planning works while the city is paused.
 
-| Site | Peak pollution out of 100 | Reach |
+| Site | Peak pollution out of 100 | Calm-weather reach |
 | --- | ---: | ---: |
 | Farm | 15 | 12 m |
 | Logging camp | 35 | 18 m |
@@ -203,11 +225,11 @@ Before zoning industry, hover over a roadside lot. The dashed boundary shows the
 | Mine | 85 | 34 m |
 | Oil field | 100 | 40 m |
 
-Exposure falls with distance and caps at 100. A completed site that lacks utilities, has an incident, or was idle at its last freight settlement emits at one quarter of its normal rate. Removing a site removes its contribution immediately.
+Coastal winds stretch emissions downwind and shorten their reach upwind. The placement preview and affected-home count follow the current forecast. **City calendar → Pollution forecast map** compares the next three months at current output or full production. Arrows show which way each plume travels. Exposure falls with distance and caps at 100. A completed site that lacks utilities, has an incident, or was idle at its last freight settlement emits at one quarter of its normal rate. Removing a site removes its contribution immediately.
 
 ## Production and trade
 
-Press **4** or select **Industrial** to zone a factory, farm, logging camp, mine, or oil field. Each serviced resource site produces up to three units of crops, timber, ore, or crude per month. A factory converts one unit of any raw material into two units of finished goods. Each shop needs one finished unit per month, and a shopping center needs three.
+Press **4** or select **Industrial** to zone a factory, farm, logging camp, mine, or oil field. Local resource grade determines the output of each serviced farm, logging camp, mine or oil field. Weather also changes crop yields. A factory converts one unit of any raw material into two units of finished goods. Each shop needs one finished unit per month, and a shopping center needs three.
 
 Freight settles when the budget month closes. Producers fill orders reachable by a two-way street route first. A two-way connection to the interstate lets the city buy missing raw materials for $90 per unit or finished goods for $70. Surplus raw materials sell for $38 and finished goods for $42. Imports use available treasury funds after taxes, upkeep and debt service. Disconnected producers can store up to 12 units per site.
 

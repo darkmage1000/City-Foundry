@@ -22,6 +22,7 @@ namespace CityFoundry
         readonly Dictionary<Vector2Int,List<Source>> bins=new();
         RoadNetwork roads;
         TrafficSurvey traffic;
+        internal CityEvents Events;
         public int Average {get;private set;}
         public int NoisyHomes {get;private set;}
         public int Households {get;private set;}
@@ -55,7 +56,7 @@ namespace CityFoundry
                     int baseline=r.Type switch {RoadType.Expressway=>52,RoadType.Arterial=>37,RoadType.Boulevard=>24,
                         RoadType.Collector=>18,RoadType.Gravel=>5,_=>10};
                     var count=traffic==null?0:traffic[i].Vehicles;
-                    Add(RoadNetwork.World(r.Start),RoadNetwork.World(r.End),baseline+Mathf.Min(20,count*3),8+baseline*.42f);
+                    Add(RoadNetwork.World(r.Start),RoadNetwork.World(r.End),(baseline+Mathf.Min(20,count*3))*(r.Trees?.78f:1f),8+baseline*.42f);
                 }
             }
             foreach (var lot in lots)
@@ -65,7 +66,8 @@ namespace CityFoundry
                     BuildTool.Airport=>90,BuildTool.Stadium=>62,BuildTool.LaunchPad=>58,BuildTool.Dock=>52,
                     BuildTool.Mine or BuildTool.OilField=>53,BuildTool.Industrial=>46,BuildTool.Power=>38,
                     BuildTool.Incinerator=>34,BuildTool.Logging=>32,BuildTool.WindTurbine=>25,
-                    BuildTool.ShoppingCenter=>22,BuildTool.Commercial=>8,_=>0 };
+                    BuildTool.SportsCourt=>19,BuildTool.Plaza=>12,BuildTool.ShoppingCenter=>22,BuildTool.Commercial=>8,_=>0 };
+                if (Events?.Live==true && Events.Venue==lot) strength+=32;
                 if (strength>0) Add(lot.Center,lot.Center,strength,9+strength*.39f);
             }
             Revision++;
@@ -83,8 +85,8 @@ namespace CityFoundry
             int cover=0;
             for (int bit=0;bit<4;bit++) if ((lot.Coverage&(1<<bit))!=0) cover++;
             int industry=CityTrade.IsIndustry(lot.Use)?0:lot.Pollution/4;
-            lot.Happiness=Mathf.Clamp(45+services*11+lot.Value.ParkBonus/2+(lot.Campus!=null?5:0)+cover*2
-                -lot.Noise/(UrbanDensity.IsHome(lot.Use)?4:8)-industry-Mathf.Min(20,lot.Trash/2)
+            lot.Happiness=Mathf.Clamp(45+services*11+lot.Value.ParkBonus/2+(lot.LeisureMonths>0?5:0)+(lot.Campus!=null?5:0)+cover*2
+                -lot.WaterPollution/6-lot.Noise/(UrbanDensity.IsHome(lot.Use)?4:8)-industry-Mathf.Min(20,lot.Trash/2)
                 -Mathf.Max(0,rate-10)*2-(lot.Incident!=Incident.None?22:0)-(lot.FreightIdle?12:0),0,100);
             int homes=UrbanDensity.Homes(lot.Use);
             Households+=homes; Average+=homes*lot.Happiness;

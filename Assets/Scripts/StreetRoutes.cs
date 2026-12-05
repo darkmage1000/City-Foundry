@@ -8,7 +8,7 @@ namespace CityFoundry
     internal sealed class StreetRoutes
     {
         readonly Dictionary<Vector2Int,List<Vector2Int>> neighbors = new();
-        readonly Dictionary<(Vector2Int, Vector2Int), RoadType> directions = new();
+        readonly Dictionary<(Vector2Int, Vector2Int), Road> directions = new();
         readonly Dictionary<Vector2Int,Vector2Int> outbound = new(), inbound = new();
         readonly List<Vector2Int> reachable = new(), addresses = new();
         static Vector2Int Key(Vector3 p) => new(Mathf.RoundToInt(p.x*1000),Mathf.RoundToInt(p.z*1000));
@@ -18,6 +18,7 @@ namespace CityFoundry
         static readonly Vector2Int Root = Key(RoadNetwork.World(Interstate.Gate));
 
         readonly List<BuildingLot> attractions=new();
+        readonly Dictionary<BuildingLot,Vector2Int> frontage=new();
         public readonly FootRoutes Feet=new();
         public readonly List<CitySignals.Junction> Intersections=new();
         public bool Walkable(BuildingLot a,BuildingLot b)=>Feet.Path(a.StreetAddress,b.StreetAddress,true,65)!=null;
@@ -70,10 +71,11 @@ namespace CityFoundry
                         if ((p-stop).sqrMagnitude>.00001f) continue;
                         points[i].Add(p);
                     }
-            var frontage = new Dictionary<BuildingLot,Vector2Int>();
+            frontage.Clear();
             foreach(var lot in zoning.Marked)
             {
                 lot.InterstateFreight = false;
+                if (lot.FrontageRoad>=0 && lot.FrontageRoad<count) lot.AddressLabel=StreetDirectory.Address(roads.Segments[lot.FrontageRoad],lot);
                 if(!lot.Completed || lot.Remote) continue;
                 Vector3 curb=lot.StreetAddress;
                 for(int i=0;i<count;i++)
@@ -110,8 +112,8 @@ namespace CityFoundry
                     if(a==b) continue;
                     Link(a,b); Link(b,a);
                     Road road = roads.Segments[i];
-                    directions[(a,b)] = road.Type;
-                    if (!road.Profile.OneWay) directions[(b,a)] = road.Type;
+                    directions[(a,b)] = road;
+                    if (!road.Profile.OneWay) directions[(b,a)] = road;
                 }
             }
             Intersections.Clear();
@@ -124,14 +126,14 @@ namespace CityFoundry
                 {
                     var arm=(World(neighbor)-center).normalized;
                     if (!directions.TryGetValue((node.Key,neighbor),out var type)) type=directions[(neighbor,node.Key)];
-                    var profile=RoadProfile.For(type); pedestrianStreet&=profile.Frontage; width=Mathf.Max(width,profile.Pavement*.5f);
+                    var profile=type.Profile; pedestrianStreet&=profile.Frontage; width=Mathf.Max(width,profile.Pavement*.5f);
                     if (!arms.Exists(v=>Vector3.Dot(v,arm)>.99f)) arms.Add(arm);
                     if (!axes.Exists(v=>Mathf.Abs(Vector3.Dot(v,arm))>.94f)) axes.Add(arm);
                 }
                 if (pedestrianStreet && arms.Count>=3 && axes.Count>=2)
                     Intersections.Add(new CitySignals.Junction {Center=center,Arms=arms.ToArray(),Axes=axes.ToArray(),Width=width});
             }
-            Feet.Rebuild(roads,zoning.Walkways,points);
+            Feet.Rebuild(roads,zoning.Walkways,points,zoning);
             // Utilities may operate on a self-contained street network without an interstate link.
             var components = new Dictionary<Vector2Int,int>();
             var pending = new Queue<Vector2Int>();
@@ -162,8 +164,6 @@ namespace CityFoundry
             var power = zoning.Links.Connect(BuildTool.Line,roads,roadDistricts,lotComponents,id);
             var pipes = zoning.Links.Connect(BuildTool.Trench,roads,roadDistricts,lotComponents,id);
             zoning.Utilities.Recalculate(zoning.Marked, power, pipes);
-            foreach (var entry in frontage)
-                if (entry.Key.Supply == Supply.All) addresses.Add(entry.Value);
             if(!neighbors.ContainsKey(Root)) return;
             FindRoutes(Root, outbound, false);
             FindRoutes(Root, inbound, true);
@@ -178,7 +178,15 @@ namespace CityFoundry
                 entry.Key.InterstateFreight = outbound.ContainsKey(entry.Value) && inbound.ContainsKey(entry.Value);
             foreach (var node in outbound.Keys)
                 if (node != Root && inbound.ContainsKey(node)) reachable.Add(node);
-            addresses.RemoveAll(node => node == Root || !outbound.ContainsKey(node) || !inbound.ContainsKey(node));
+            UpdateServedAddresses();
+        }
+
+        public void UpdateServedAddresses()
+        {
+            addresses.Clear();
+            foreach (var entry in frontage)
+                if (entry.Key.Supply==Supply.All && entry.Value!=Root && outbound.ContainsKey(entry.Value) && inbound.ContainsKey(entry.Value))
+                    addresses.Add(entry.Value);
         }
 
         // Relax travel times in each direction so visitors can legally return to the interchange.
@@ -197,7 +205,7 @@ namespace CityFoundry
                 {
                     var edge = reverse ? (next, node) : (node, next);
                     if (!directions.TryGetValue(edge, out var type)) continue;
-                    float arrival = time[node] + Vector3.Distance(World(node), World(next)) / RoadProfile.For(type).Speed;
+                    float arrival = time[node] + Vector3.Distance(World(node), World(next)) / type.Speed;
                     if (time.TryGetValue(next, out float existing) && existing <= arrival + .0001f) continue;
                     previous[next] = node;
                     time[next] = arrival;
@@ -220,6 +228,14 @@ namespace CityFoundry
             a.StreetDistrict != 0 && a.StreetDistrict == b.StreetDistrict &&
             From(Key(a.StreetAddress)).ContainsKey(Key(b.StreetAddress)) &&
             From(Key(b.StreetAddress)).ContainsKey(Key(a.StreetAddress));
+
+        public float TravelTime(BuildingLot a,BuildingLot b)
+        {
+            var path=LocalPath(a,b); if (path==null) return float.PositiveInfinity;
+            float seconds=0;
+            for (int i=1;i<path.Count;i++) seconds+=Vector3.Distance(path[i-1],path[i])/Speed(path[i-1],path[i]);
+            return seconds;
+        }
 
         public List<Vector3> LocalPath(BuildingLot a, BuildingLot b) => LocalPath(a.StreetAddress,b.StreetAddress);
 
@@ -245,15 +261,18 @@ namespace CityFoundry
                 var profile = Profile(a,b);
                 Vector3 side = Vector3.Cross(Vector3.up,forward).normalized * profile.LaneOffset(preference);
                 float inset = Mathf.Min(1.7f,Vector3.Distance(a,b)*.2f);
-                add(a+side+forward*inset,profile.Speed);
-                add(b+side-forward*inset,profile.Speed);
+                float limit=Speed(a,b);
+                add(a+side+forward*inset,limit);
+                add(b+side-forward*inset,limit);
             }
         }
 
         public RoadProfile Profile(Vector3 start, Vector3 end)
         {
-            return RoadProfile.For(directions.TryGetValue((Key(start), Key(end)), out var type) ? type : RoadType.Street);
+            return directions.TryGetValue((Key(start), Key(end)), out var road) ? road.Profile : RoadProfile.For(RoadType.Street);
         }
+
+        internal float Speed(Vector3 start,Vector3 end)=>directions.TryGetValue((Key(start),Key(end)),out var road) ? road.Speed : RoadProfile.For(RoadType.Street).Speed;
 
         void Link(Vector2Int a,Vector2Int b)
         {
@@ -268,10 +287,10 @@ namespace CityFoundry
             RoutesTo(options[serial % options.Count],arrival,departure);
             return true;
         }
-        public BuildingLot TouristTrip(int index,List<Vector3> arrival,List<Vector3> departure)
+        public BuildingLot TouristTrip(int index,List<Vector3> arrival,List<Vector3> departure,BuildingLot preferred=null)
         {
             if (attractions.Count==0) return null;
-            var site=attractions[index%attractions.Count]; RoutesTo(Key(site.VisitorEntrance),arrival,departure); return site;
+            var site=preferred!=null && attractions.Contains(preferred)?preferred:attractions[index%attractions.Count]; RoutesTo(Key(site.VisitorEntrance),arrival,departure); return site;
         }
         void RoutesTo(Vector2Int destination,List<Vector3> arrival,List<Vector3> departure)
         {

@@ -6,7 +6,7 @@ namespace CityFoundry
     {
         // Land and water bands in CoastalMap join vertices every two metres.
         public const float BankWidth = 8f;
-        public static bool Required(BuildTool use) => use == BuildTool.Water || use == BuildTool.Sewage;
+        public static bool Required(BuildTool use) => use == BuildTool.Water || WaterQuality.Treats(use);
 
         public static float BankX(float z)
         {

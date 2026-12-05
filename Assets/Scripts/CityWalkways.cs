@@ -101,7 +101,8 @@ namespace CityFoundry
             if (!graph.TryGetValue(a,out var list)) graph[a]=list=new List<Link>();
             list.Add(new Link(b,side,path));
         }
-        public void Rebuild(RoadNetwork roads,CityWalkways paths,List<Vector3>[] streetPoints)
+        public readonly Dictionary<Vector2Int,UtilitySpan> Platforms=new();
+        public void Rebuild(RoadNetwork roads,CityWalkways paths,List<Vector3>[] streetPoints,LotZoning zoning=null)
         {
             graph.Clear(); cache.Clear(); hasPaths=paths.Paths.Count>0;
             var edges=new List<Edge>();
@@ -131,6 +132,8 @@ namespace CityFoundry
                 }
                 edges.Add(edge);
             }
+            Platforms.Clear();
+            if (zoning!=null) ConnectPlatforms(zoning,roads,edges);
             foreach (var e in edges)
             {
                 var axis=e.B-e.A;
@@ -141,6 +144,36 @@ namespace CityFoundry
                     Add(a,b,e.Side,e.Path); Add(b,a,e.Side,e.Path);
                 }
             }
+        }
+        void ConnectPlatforms(LotZoning zoning,RoadNetwork roads,List<Edge> edges)
+        {
+            var links=new List<Edge>();
+            foreach (var station in zoning.Rail.Stations)
+            {
+                var platform=RoadNetwork.World(station); Edge winner=null; Vector3 entrance=default;
+                float nearest=18f;
+                foreach (var edge in edges)
+                {
+                    var line=new UtilitySpan(edge.A,edge.B); var direction=(edge.B-edge.A).normalized;
+                    var basePoint=line.Closest(platform);
+                    for (int offset=-2;offset<=2;offset++)
+                    {
+                        var p=line.Closest(basePoint+direction*(offset*3.1f)); var axis=platform-p;
+                        float length=axis.magnitude; if (length>=nearest || length<.1f) continue;
+                        var strip=new BuildingLot((platform+p)*.5f,axis.normalized,Vector3.Cross(Vector3.up,axis.normalized),length*.5f,halfDepth:.26f);
+                        bool blocked=false;
+                        foreach (var site in zoning.Marked) if (strip.Overlaps(site)) { blocked=true; break; }
+                        if (blocked) continue;
+                        foreach (var road in roads.Segments) if (!road.Profile.Frontage && strip.Blocks(road)) { blocked=true; break; }
+                        if (blocked) continue;
+                        nearest=length; entrance=p; winner=edge;
+                    }
+                }
+                if (winner==null) continue;
+                winner.Nodes.Add(entrance); Platforms[station]=new UtilitySpan(entrance,platform);
+                links.Add(new Edge {A=entrance,B=platform,Nodes=new List<Vector3>{entrance,platform}});
+            }
+            edges.AddRange(links);
         }
         Dictionary<Vector2Int,Link> From(Vector2Int start)
         {

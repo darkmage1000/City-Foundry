@@ -8,6 +8,7 @@ namespace CityFoundry
         {
             float left=x+22;
             GUI.Label(new Rect(left,y+103,775,32),"Neighborhood conditions",darkNumber);
+            if (ToolButton(new Rect(x+578,y+101,225,30),"Property register",false)) return PlanningAction.Register;
             string average=quality.Households==0 ? "Awaiting first homes" : quality.Average+"% resident happiness";
             GUI.Label(new Rect(left,y+149,420,26),average,darkText);
             Box(new Rect(left,y+180,350,10),MapMesh.Tint(0xd4d7c8));

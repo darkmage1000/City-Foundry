@@ -43,6 +43,18 @@ namespace CityFoundry
             }
         }
 
+        internal CoastalWeather Weather=CoastalWeather.At(1);
+        public float Reach(Emissions profile,Vector3 unit)=>profile.Radius*(1+Weather.Drift*Vector3.Dot(unit,Weather.Downwind));
+        public float Forecast(Emissions profile,Vector3 source,Vector3 point)
+        {
+            if (Weather.Drift==0) return profile.At(source,point);
+            var delta=point-source; delta.y=0;
+            float distance=delta.magnitude;
+            if (distance<.001f) return profile.Peak;
+            float reach=Reach(profile,delta/distance);
+            return reach>distance?profile.Peak*(1-distance/reach):0;
+        }
+
         const int CellWidth = 16;
         readonly Dictionary<Vector2Int, List<Source>> cells = new();
         static int Cell(float position) => Mathf.FloorToInt(position / CellWidth);
@@ -55,7 +67,7 @@ namespace CityFoundry
                 var profile = Regulated(Profile(lot.Use),lot.Policies);
                 if (profile.Radius == 0) continue;
                 var source = new Source(lot, profile);
-                int r = profile.Radius;
+                float r=profile.Radius*(1+Weather.Drift);
                 for (int x = Cell(lot.Center.x-r); x <= Cell(lot.Center.x+r); x++)
                 for (int z = Cell(lot.Center.z-r); z <= Cell(lot.Center.z+r); z++)
                 {
@@ -71,7 +83,7 @@ namespace CityFoundry
             float total = additional;
             if (cells.TryGetValue(new Vector2Int(Cell(point.x), Cell(point.z)), out var bucket))
                 foreach (var site in bucket)
-                    total += site.Profile.At(site.Center, point) * (fullProduction ? 1f : site.Activity);
+                    total += Forecast(site.Profile,site.Center,point) * (fullProduction ? 1f : site.Activity);
             return Mathf.Clamp(Mathf.RoundToInt(total), 0, 100);
         }
 

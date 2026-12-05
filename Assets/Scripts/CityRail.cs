@@ -13,6 +13,8 @@ namespace CityFoundry
         public IReadOnlyList<Road> Tracks => tracks;
         public IReadOnlyList<Vector2Int> Stations => stations;
         public IReadOnlyList<RailShuttle> Trains => trains;
+        public RailFreight Freight;
+        public PassengerRail Passengers;
         public int Arrivals { get; private set; }
         public static bool IsTool(BuildTool tool) => tool == BuildTool.Track || tool == BuildTool.RailStation;
 
@@ -69,6 +71,7 @@ namespace CityFoundry
             var span = new Road(a, b);
             var footprint = Corridor(span);
             if (paths?.Blocks(footprint)==true) return false;
+            foreach (var island in roads.Islands) if (island.Conflicts(footprint)) return false;
             if (!roads.Land.CoversSpan(RoadNetwork.World(a),RoadNetwork.World(b)) || !roads.Land.AllowsFootprint(footprint)) return false;
             if (!Waterfront.DryStrip(RoadNetwork.World(a),RoadNetwork.World(b),footprint.HalfDepth)) return false;
             foreach (var lot in lots) if (footprint.Conflicts(lot)) return false;
@@ -178,7 +181,7 @@ namespace CityFoundry
 
         public void Advance(float seconds)
         {
-            foreach (var train in trains) Arrivals += train.Advance(seconds);
+            foreach (var train in trains) Arrivals += train.Advance(seconds,Freight,Passengers);
         }
     }
 
@@ -190,6 +193,11 @@ namespace CityFoundry
         float traveled, dwell = 1;
         public Vector3 Direction => (RoadNetwork.World(route[index+1]) - RoadNetwork.World(route[index])).normalized;
         public Vector3 Position => RoadNetwork.World(route[index]) + Direction * traveled;
+        int Previous=>(index+route.Count-2)%(route.Count-1);
+        public Vector3 TrailingDirection(float distance)=>distance<=traveled ? Direction :
+            (RoadNetwork.World(route[index])-RoadNetwork.World(route[Previous])).normalized;
+        public Vector3 TrailingPosition(float distance)=>distance<=traveled ? Position-Direction*distance :
+            RoadNetwork.World(route[index])-TrailingDirection(distance)*(distance-traveled);
         public RailShuttle(List<Vector2Int> route, List<Vector2Int> stops)
         {
             this.route = route;
@@ -203,12 +211,14 @@ namespace CityFoundry
             return true;
         }
 
-        public int Advance(float seconds)
+        public bool Serves(Vector2Int station)=>stops.Contains(station);
+        public int Advance(float seconds,RailFreight freight=null,PassengerRail passengers=null)
         {
             const float speed = 5;
             int arrivals = 0;
             while (seconds > 0)
             {
+                if (dwell>0) passengers?.Exchange(this,route[index]);
                 float rest = Mathf.Min(seconds, dwell);
                 dwell -= rest;
                 seconds -= rest;
@@ -217,7 +227,7 @@ namespace CityFoundry
                 seconds -= timeToNext;
                 traveled = 0;
                 index++;
-                if (stops.Contains(route[index])) { dwell = 1; arrivals++; }
+                if (stops.Contains(route[index])) { dwell = passengers?.Dwell??1; arrivals++; freight?.Arrive(this,route[index]); passengers?.Exchange(this,route[index]); }
                 if (index == route.Count - 1) index = 0;
             }
             return arrivals;
