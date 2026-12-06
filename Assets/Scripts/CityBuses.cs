@@ -231,7 +231,7 @@ namespace CityFoundry
         public float TerminusWait=>Mathf.Max(0,(150-budget.Funding.Rate(Department.Transit))*.08f);
         public void AddTraffic(LaneTraffic lanes)
         {
-            foreach (var line in lines) if (line.Active) lanes.Add(line.Position,line.Heading);
+            foreach (var line in lines) if (line.Active) lanes.Add(line.Position,line.Heading,line.Speed);
         }
         public void Step(float seconds,LaneTraffic traffic=null)
         {
@@ -253,6 +253,7 @@ namespace CityFoundry
                     float distance=delta.magnitude;
                     if (distance>.0001f) line.Heading=delta/distance;
                     float speed=traffic?.Limit(line.Position,line.Heading,step.Speed)??step.Speed;
+                    if (traffic!=null) speed=Mathf.Min(speed,traffic.CrossingStep(line.Position,line.Heading,speed*time)/time);
                     line.Speed=speed;
                     if (speed<=.001f) break;
                     float used=Mathf.Min(time,distance/speed);

@@ -16,6 +16,10 @@ Open **Tab → City files → Example · Juniper Square** for a playable town wi
 
 Open **Tab → City files → Example · Cedar Junction** for a working freight town. It starts paused. Press **F2** to see the goods yard, then choose **4×** and open **City hall → Freight**. Two warehouses trade crops by train. **Statistics → Operations → Goods by rail** records deliveries as they reach the receiving warehouse.
 
+## Try Founders Crossing
+
+Open **Tab → City files → Founders Crossing**. **F1** takes you to Garden Street passenger station, **F2** to the West Goods Yard and **F3** to the level crossing on the Crossing shuttle bus route. Start the clock to see a bus wait behind the striped barrier and drive through after the train clears.
+
 | What to try | Where to find it |
 | --- | --- |
 | Follow a crew from its depot to a call and back. Send a practice run or empty a landfill into a connected incinerator. | **City hall → Dispatch** |
@@ -73,6 +77,20 @@ A regional train runs along the western edge from the start. In **T → Start tr
 Give the platform a clear sidewalk or footpath within 18 m for arriving and returning visitors. An unobstructed street within 18 m also lets factories and shops buy incoming crops and finished goods at normal import prices. Local producers can send surplus cargo back out. Freight needs a drivable round trip between the platform entrance and the business. Export income enters the budget after the train collects the shipment.
 
 Two connected stations also open a local passenger shuttle. **T → Passenger services & fares** shows local ridership, regional visitors and freight. Press **Z** to undo a purchase and recalculate service.
+
+### Station operations
+
+Open **T → Station operations & arrivals** to name a station, choose its regional service and check the next three calls. A **Passenger** stop brings visitors. A **Freight** stop receives supplies and collects exports. **Mixed** handles both. Switching roles lets existing visitors go home and clears already staged exports on a later pickup.
+
+A freight stop receives finished goods and one raw material you choose from crops, timber, ore or crude oil. The platform holds eight crates of each commodity. A receiving warehouse with reserve purchases enabled can buy its selected cargo by rail if it has a drivable round trip to the station. Liquidating warehouses can send stock back out. Export income arrives after pickup.
+
+Visitors walk to reachable parks or landmarks within 72 m, visit, then return to their platform. The attraction earns its normal admission when they reach it. A live event can also sell them tickets. The station shows where the party is and how much admission income it has earned. **Statistics → Railway** charts monthly arrivals, departures, incoming and outgoing cargo, and vehicle time lost at crossings.
+
+### Railway level crossings
+
+Crossing gates appear automatically where streets and rail meet at grade. Warning lights flash before the arms lower. Cars, buses and municipal vehicles stop, pedestrians wait at the sidewalk, and trains hold outside the road if somebody is still crossing. Vehicles also leave the tracks clear when the exit lane is backed up. Close parallel tracks share outer gates. Gates rise after the last carriage clears.
+
+**T → Inspect level crossings** takes you to the gates. Cycle between crossings or choose **Most delayed**. The inspector reports waiting vehicles, closures, longest closure and total vehicle-seconds spent waiting.
 
 ## Residents and local trips
 

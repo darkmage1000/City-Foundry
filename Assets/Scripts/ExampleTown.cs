@@ -6,6 +6,53 @@ namespace CityFoundry
 {
     internal static class ExampleTown
     {
+        public static CitySave.World Crossing()
+        {
+            var w=Create(); w.Views.name="Founders Crossing";
+            var z=w.Zoning; var rail=z.Rail; var budget=w.Budget; var roads=w.Roads;
+            var passenger=new Vector2Int(-16,3); var depot=new Vector2Int(-22,3);
+            var east=new Vector2Int(passenger.x,RegionalRail.Gate.y);
+            void Buy(BuildTool tool,int cost,Func<bool> place)
+            {
+                if (!budget.Purchase(tool,cost,place)) throw new InvalidOperationException("Could not place "+tool);
+            }
+            void Track(Vector2Int a,Vector2Int b)=>Buy(BuildTool.Track,CityBudget.QuoteSpan(BuildTool.Track,new Road(a,b).Length),()=>rail.PlaceTrack(a,b,roads,z.Marked));
+            var crossingStreet=new Road(new(-19,0),new(-19,12));
+            Buy(BuildTool.Road,CityBudget.QuoteSpan(BuildTool.Road,crossingStreet.Length),()=>roads.Place(crossingStreet.Start,crossingStreet.End));
+            Track(RegionalRail.Gate,east); Track(east,passenger); Track(new Vector2Int(depot.x,east.y),depot);
+            foreach (var cell in new[]{passenger,depot})
+                Buy(BuildTool.RailStation,CityBudget.UnitPrice(BuildTool.RailStation),()=>rail.PlaceStation(cell,roads,z.Marked));
+            var terminal=rail.Region.At(passenger); terminal.name="Garden Street"; terminal.service=RegionalRail.Service.Passenger;
+            var yard=rail.Region.At(depot); yard.name="West Goods Yard"; yard.service=RegionalRail.Service.Freight; yard.order=Cargo.Timber;
+            z.Survey(roads);
+            BuildingLot Develop(BuildTool use,float x)
+            {
+                var target=new Vector3(x,0,-4);
+                var site=z.Available.Where(l=>l.Accepts(use) && l.Center.z<0).OrderBy(l=>(l.Center-target).sqrMagnitude).First();
+                Buy(use,CityBudget.UnitPrice(use),()=>z.Mark(site,use,0)); return site;
+            }
+            Develop(BuildTool.Garden,-64).PropertyName="Founders Gardens";
+            var warehouse=Develop(BuildTool.Warehouse,-86);
+            warehouse.PropertyName="West Timber Exchange"; warehouse.WarehouseMode=WarehouseMode.Receive;
+            warehouse.WarehouseCargo=Cargo.Timber; warehouse.BuyReserve=true;
+            var shop=z.Available.Where(l=>l.Accepts(BuildTool.Commercial)).OrderBy(l=>(l.Center-RoadNetwork.World(crossingStreet.End)).sqrMagnitude).First();
+            Buy(BuildTool.Commercial,CityBudget.UnitPrice(BuildTool.Commercial),()=>z.Mark(shop,BuildTool.Commercial,0));
+            shop.PropertyName="Crossing Market";
+            z.Grow(20);
+            var streets=new StreetRoutes(); w.Buses.Attach(streets); streets.Rebuild(roads,z);
+            var stops=new[]{RoadNetwork.World(crossingStreet.End),RoadNetwork.World(new Vector2Int(-16,0))};
+            var error=w.Buses.Create(stops,roads,z,streets);
+            if (error!=null) throw new InvalidOperationException(error);
+            w.Buses.Lines[^1].Name="Crossing shuttle";
+            w.RailPeople.Bind(rail,streets.Feet); w.RailCargo.Bind(rail,z.Marked);
+            w.People.Refresh(z,roads,streets,false); budget.Assess(z.Marked); w.Demand.Assess(z,w.People);
+            w.Views.places[0]=new CityViews.Bookmark {name="Garden Street",set=true,focus=RoadNetwork.World(passenger),zoom=22,yaw=16,pitch=50};
+            w.Views.places[1]=new CityViews.Bookmark {name="West Goods Yard",set=true,focus=RoadNetwork.World(depot),zoom=22,yaw=324,pitch=52};
+            w.Views.places[2]=new CityViews.Bookmark {name="Market level crossing",set=true,focus=RoadNetwork.World(new Vector2Int(-19,8)),zoom=15,yaw=35,pitch=40};
+            rail.Region.Advance(32);
+            return w;
+        }
+
         public static CitySave.World Freight()
         {
             var w=Create(); w.Views.name="Cedar Junction"; var z=w.Zoning; var roads=w.Roads; var rail=z.Rail;

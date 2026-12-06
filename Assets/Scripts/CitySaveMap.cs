@@ -117,7 +117,7 @@ namespace CityFoundry
     {
         internal void Save(CitySave data)
         {
-            data.regionalRail=Region.Save();
+            data.regionalRail=Region.Save(); data.crossings=Crossings.Save(); data.crossingDelay=Crossings.QueuedSeconds;
             data.tracks=tracks.Select(r=>new CitySave.RoadData(r)).ToArray();
             data.stations=stations.ToArray(); data.trains=trains.Select(t=>t.Save()).ToArray(); data.arrivals=Arrivals;
         }
@@ -131,6 +131,7 @@ namespace CityFoundry
             for (int i=0;i<trains.Count;i++) trains[i].Restore(data.trains[i]);
             Arrivals=data.arrivals;
             Region.Restore(data.regionalRail,stations);
+            Crossings.Rebuild(roads,this); Crossings.Restore(data.crossings,data.time,data.crossingDelay);
         }
     }
     internal sealed partial class CityDistricts

@@ -46,10 +46,24 @@ namespace CityFoundry
     internal sealed partial class CityStatistics
     {
         [System.Serializable]
+        internal struct RailwayReport
+        {
+            public int visitorsIn,visitorsOut,incomingCargo,outgoingCargo;
+            public double queueSeconds;
+            public RailwayReport Since(RailwayReport old)=>new RailwayReport {
+                visitorsIn=visitorsIn-old.visitorsIn,visitorsOut=visitorsOut-old.visitorsOut,
+                incomingCargo=incomingCargo-old.incomingCargo,outgoingCargo=outgoingCargo-old.outgoingCargo,
+                queueSeconds=System.Math.Max(0,queueSeconds-old.queueSeconds)
+            };
+        }
+        RailwayReport previousRegional;
+        [System.Serializable]
         internal struct Month
         {
             public int Number, Population, Employed, Qualified, Tax, Expenses, Trips, Flow,Visitors,Happiness;
             public long Cash, Net, Trade;
+            public bool hasRailReport;
+            public RailwayReport railway;
             public int RailTrips, ResolvedCalls, BinsDelivered, FreightUnits, StoredPower, StoredWater, ExposedHomes;
         }
         readonly List<Month> months=new();
@@ -71,6 +85,10 @@ namespace CityFoundry
                     previous=current;
                     return change;
                 }
+                var regional=world.Zoning.Rail.Region;
+                var totals=new RailwayReport {visitorsIn=regional.Arrived,visitorsOut=regional.Departed,
+                    incomingCargo=regional.Delivered,outgoingCargo=regional.Collected,queueSeconds=world.Zoning.Rail.Crossings.QueuedSeconds};
+                m.hasRailReport=true; m.railway=totals.Since(previousRegional); previousRegional=totals;
                 m.RailTrips=Delta(world.RailPeople.Boardings,ref lastRail);
                 m.ResolvedCalls=Delta(world.Fleet.Resolved,ref lastCalls);
                 m.BinsDelivered=Delta(world.Fleet.BinsDelivered,ref lastBins);

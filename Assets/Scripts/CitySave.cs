@@ -23,6 +23,8 @@ namespace CityFoundry
         public Vector2Int[] stations,signals;
         public TrainData[] trains;
         public RegionalRail.Snapshot regionalRail;
+        public LevelCrossings.State[] crossings;
+        public double crossingDelay;
         public CityCharter.Saved charter;
         public CityEvents.Snapshot events;
         public RailFreight.Saved railFreight;
@@ -50,6 +52,7 @@ namespace CityFoundry
         public Citizen[] citizens;
         public Workplace[] workplaces;
         public CityStatistics.Month[] history;
+        public bool hasRailBaseline; public CityStatistics.RailwayReport railBaseline;
         public int[] demandHistory;
         public int demandTime;
 

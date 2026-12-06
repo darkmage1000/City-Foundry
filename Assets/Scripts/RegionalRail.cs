@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CityFoundry
 {
     // The regional right-of-way is permanent. Only the branch east of the turnout is player-owned.
-    internal sealed class RegionalRail
+    internal sealed partial class RegionalRail
     {
         public static readonly Vector2Int Gate = new(RoadNetwork.MinX, 8);
         static readonly Vector2Int Junction = new(Gate.x - 1, Gate.y);
@@ -15,10 +15,25 @@ namespace CityFoundry
         public const int FreightLimit = 8;
         const int Party = 6;
         const float Speed = 12;
+        public enum Service { Mixed, Passenger, Freight }
         [Serializable] public sealed class Platform
         {
             public Vector2Int cell;
+            public string name;
+            public Service service;
+            public int tourNumber,admissionIncome;
+            public SightseeingTrip tour;
+            public string Label=>string.IsNullOrWhiteSpace(name)?$"Station {cell.x}, {cell.y}":name;
             public int crops, goods, visitors;
+            public Cargo order;
+            public int[] otherInputs=new int[3];
+            public int Stock(Cargo cargo)=>cargo==Cargo.Goods?goods:cargo==Cargo.Crops?crops:otherInputs[(int)cargo-1];
+            public void Adjust(Cargo cargo,int amount)
+            {
+                if (cargo==Cargo.Goods) goods+=amount;
+                else if (cargo==Cargo.Crops) crops+=amount;
+                else otherInputs[(int)cargo-1]+=amount;
+            }
             public int[] outbound = new int[5];
             public float visitTime;
             public int WaitingCargo => Total(outbound);
@@ -33,7 +48,22 @@ namespace CityFoundry
             public int[] pendingExports;
         }
         public CityBudget Budget;
-        public FootRoutes Feet;
+        public FootRoutes Feet { get; private set; }
+        public IEnumerable<Platform> AllPlatforms=>storage.Values;
+        public Platform At(Vector2Int cell)=>storage.TryGetValue(cell,out var platform)?platform:null;
+        public bool Linked(Vector2Int cell)=>paths.ContainsKey(cell);
+        public void Bind(FootRoutes feet,CityBudget budget)
+        {
+            Feet=feet; Budget=budget;
+            foreach (var p in storage.Values)
+            {
+                var saved=p.tour;
+                if (saved==null) continue;
+                p.tour=feet.Excursion(p.cell,0,saved.venue,saved.use);
+                p.tour?.Resume(saved);
+                if (p.tour==null) p.visitTime=0;
+            }
+        }
         readonly Dictionary<Vector2Int,List<Vector2Int>> paths = new();
         readonly List<Platform> platforms = new();
         readonly Dictionary<Vector2Int,Platform> storage = new();
@@ -71,9 +101,8 @@ namespace CityFoundry
             foreach (var stop in stations)
             {
                 removed.Remove(stop);
-                if (!paths.ContainsKey(stop)) continue;
                 if (!storage.TryGetValue(stop,out var p)) storage[stop]=p=new Platform {cell=stop};
-                platforms.Add(p);
+                if (paths.ContainsKey(stop)) platforms.Add(p);
             }
             foreach (var cell in removed) storage.Remove(cell);
             if (destination!=null)
@@ -81,6 +110,7 @@ namespace CityFoundry
                 // Removing the active route withdraws this train. Edits elsewhere preserve its progress.
                 if (!paths.TryGetValue(destination.cell,out var leg) || !SameBranch(leg))
                     Schedule(null);
+                else next=(platforms.IndexOf(destination)+1)%platforms.Count;
             }
             else if (platforms.Count>0 && distance<ends[1])
             {
@@ -135,7 +165,15 @@ namespace CityFoundry
             direction=(RoadNetwork.World(itinerary[i])-a).normalized;
             position=a+direction*(at-ends[i-1]);
         }
-        public void Advance(float seconds)
+        internal void AdvanceVisitors(float step,LevelCrossings crossings=null)
+        {
+            foreach (var p in storage.Values)
+            {
+                if (p.tour==null) p.visitTime=Mathf.Max(0,p.visitTime-step);
+                else if (p.tour.Advance(step,p.visitors,Budget,ref p.admissionIncome,crossings)) p.tour=null;
+            }
+        }
+        public void Advance(float seconds,LevelCrossings crossings=null)
         {
             while (seconds>0)
             {
@@ -145,7 +183,7 @@ namespace CityFoundry
                 float untilEvent=waiting?dwell:Mathf.Max(0,(end-distance)/Speed);
                 bool reached=seconds>=untilEvent;
                 float step=reached?untilEvent:seconds;
-                foreach (var p in platforms) p.visitTime=Mathf.Max(0,p.visitTime-step);
+                AdvanceVisitors(step,crossings);
                 seconds-=step;
                 if (waiting) { dwell=reached?0:dwell-step; continue; }
                 if (!reached) { distance=Mathf.Min(end,distance+step*Speed); break; }
@@ -158,15 +196,24 @@ namespace CityFoundry
         {
             Calls++;
             if (Feet==null) return;
-            if (Feet.Platforms.ContainsKey(p.cell) && p.visitTime<=0)
+            if (p.tour==null && p.visitTime<=0)
             {
-                Departed+=p.visitors;
-                Arrived+=Party; p.visitors=Party; p.visitTime=18;
-                if (Budget!=null) { Budget.Tourism.pendingGuests+=Party; Budget.Tourism.totalGuests+=Party; }
+                Departed+=p.visitors; p.visitors=0;
+                if (p.service!=Service.Freight && Feet.Platforms.ContainsKey(p.cell))
+                {
+                    Arrived+=Party; p.visitors=Party;
+                    p.tour=Feet.Excursion(p.cell,p.tourNumber);
+                    if (p.tour==null) p.visitTime=18;
+                    else p.tourNumber++;
+                    if (Budget!=null) { Budget.Tourism.pendingGuests+=Party; Budget.Tourism.totalGuests+=Party; }
+                }
             }
             if (!Feet.FreightEntrances.ContainsKey(p.cell)) return;
-            int crops=Math.Min(4,FreightLimit-p.crops), goods=Math.Min(4,FreightLimit-p.goods);
-            p.crops+=crops; p.goods+=goods; Delivered+=crops+goods;
+            if (p.service!=Service.Passenger)
+            {
+                int raw=Math.Min(4,FreightLimit-p.Stock(p.order)), goods=Math.Min(4,FreightLimit-p.goods);
+                p.Adjust(p.order,raw); p.goods+=goods; Delivered+=raw+goods;
+            }
             for (int i=0;i<p.outbound.Length;i++)
             {
                 Collected+=p.outbound[i]; pendingExports[i]+=p.outbound[i]; p.outbound[i]=0;
@@ -177,7 +224,7 @@ namespace CityFoundry
         {
             foreach (var p in platforms)
             {
-                if (export ? p.WaitingCargo>=FreightLimit : (item==Cargo.Goods?p.goods:p.crops)<=0) continue;
+                if (export ? p.service==Service.Passenger || p.WaitingCargo>=FreightLimit : p.Stock(item)<=0) continue;
                 if (!streets.Feet.FreightEntrances.TryGetValue(p.cell,out var curb)) continue;
                 if (streets.RoundTrip(curb,customer.StreetAddress)) return p;
             }
@@ -194,7 +241,7 @@ namespace CityFoundry
         {
             var copy=new List<Platform>(storage.Count);
             foreach (var p in storage.Values)
-                copy.Add(new Platform {cell=p.cell,crops=p.crops,goods=p.goods,visitors=p.visitors,visitTime=p.visitTime,outbound=(int[])p.outbound.Clone()});
+                copy.Add(new Platform {cell=p.cell,name=p.name,service=p.service,tourNumber=p.tourNumber,admissionIncome=p.admissionIncome,tour=p.tour?.Copy(),order=p.order,otherInputs=(int[])p.otherInputs.Clone(),crops=p.crops,goods=p.goods,visitors=p.visitors,visitTime=p.visitTime,outbound=(int[])p.outbound.Clone()});
             return copy.ToArray();
         }
         public void Restore(Snapshot s,IReadOnlyList<Vector2Int> stations)
@@ -205,6 +252,13 @@ namespace CityFoundry
                 bool exists=false; foreach (var cell in stations) if (cell==saved.cell) { exists=true; break; }
                 if (!exists) continue;
                 if (!storage.TryGetValue(saved.cell,out var p)) storage[saved.cell]=p=new Platform {cell=saved.cell};
+                p.order=(uint)saved.order<4?saved.order:Cargo.Crops;
+                if (saved.otherInputs?.Length==3)
+                    for (int i=0;i<3;i++) p.otherInputs[i]=Mathf.Clamp(saved.otherInputs[i],0,FreightLimit);
+                p.name=saved.name; p.service=(uint)saved.service<=2?saved.service:Service.Mixed;
+                p.tourNumber=Math.Max(0,saved.tourNumber); p.admissionIncome=Math.Max(0,saved.admissionIncome); p.tour=saved.tour?.Copy();
+                // JsonUtility may construct a default nested object for an absent optional trip.
+                if (p.tour!=null && !CityTourism.Attraction(p.tour.use)) p.tour=null;
                 p.crops=Mathf.Clamp(saved.crops,0,FreightLimit); p.goods=Mathf.Clamp(saved.goods,0,FreightLimit);
                 p.visitors=Mathf.Clamp(saved.visitors,0,Party); p.visitTime=Mathf.Clamp(saved.visitTime,0,18);
                 if (saved.outbound?.Length==5) p.outbound=(int[])saved.outbound.Clone();

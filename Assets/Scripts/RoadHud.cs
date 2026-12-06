@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad, PlanningDesk, Apartments, ShoppingCenter, Wind, Solar, Bulldoze, Walkway, Layout, ScaleLayout, StreetDirectory, Calendar, Leisure, RegionalTrack, RailDesk, Battery, WaterTower, Reserves, Reclamation, ZoneBrush, FollowResident, FindWork }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad, PlanningDesk, Apartments, ShoppingCenter, Wind, Solar, Bulldoze, Walkway, Layout, ScaleLayout, StreetDirectory, Calendar, Leisure, Crossings, StationOperations, RegionalTrack, RailDesk, Battery, WaterTower, Reserves, Reclamation, ZoneBrush, FollowResident, FindWork }
         enum BudgetPage { Taxes, Loans, Trade, Services }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
@@ -15,7 +15,7 @@ namespace CityFoundry
         public BuildTool ChosenSchool, ChosenProject;
         public bool ProjectMenu, RailMenu;
         static Rect ProjectBar => new((TimePanel.xMax + Counter.x - 288) / 2, 20, 288, 59);
-        Rect ProjectPanel => new(ProjectBar.x, 120, ProjectBar.width, ProjectMenu ? 253 : 179);
+        Rect ProjectPanel => new(ProjectBar.x, 120, ProjectBar.width, ProjectMenu ? 253 : 241);
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, costLabel, body, small, darkText, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -320,6 +320,8 @@ namespace CityFoundry
                 GUI.Label(new Rect(r.x+9,r.y+94,270,20), "Connect a station to the western turnout.", darkText);
                 if (ToolButton(new Rect(r.x+8,r.y+115,272,25),"Start track at outside connection",false)) action=Action.RegionalTrack;
                 if (ToolButton(new Rect(r.x+8,r.y+146,272,25),"Passenger services & fares",false)) action=Action.RailDesk;
+                if (ToolButton(new Rect(r.x+8,r.y+177,272,25),"Station operations & arrivals",false)) action=Action.StationOperations;
+                if (ToolButton(new Rect(r.x+8,r.y+208,272,25),"Inspect level crossings",false)) action=Action.Crossings;
             }
             return action;
         }

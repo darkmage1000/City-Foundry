@@ -9,6 +9,7 @@ namespace CityFoundry
         {
             var rail=Operations.Zoning.Rail; var transit=Operations.RailPeople; var buses=Operations.Buses; float left=x+22;
             GUI.Label(new Rect(left,y+100,510,30),"Passenger services",darkNumber);
+            if (ToolButton(new Rect(x+408,y+103,195,30),"Station operations",false)) return PlanningAction.StationOperations;
             if (ToolButton(new Rect(x+615,y+103,188,30),"Bus lines",false)) return PlanningAction.Transit;
             GUI.Label(new Rect(left,y+146,787,26),$"Platforms  {rail.Stations.Count}    ·    Local shuttles  {rail.Trains.Count}    ·    Local boardings  {transit.Boardings}    ·    Completed trips  {transit.Completions}",darkText);
             void Fare(float at,string label,int current,System.Action<int> set)
@@ -45,10 +46,10 @@ namespace CityFoundry
             {
                 int index=PlatformIndex%rail.Stations.Count;
                 var cell=rail.Stations[index]; var regional=rail.Region;
-                bool linked=false; foreach (var p in regional.Platforms) if (p.cell==cell) {linked=true; break;}
-                string access=!linked?"Local tracks only":regional.Feet?.FreightEntrances.ContainsKey(cell)==true?"Regional visitors + freight":
-                    regional.Feet?.Platforms.ContainsKey(cell)==true?"Regional visitors":"Regional · needs street access";
-                label=$"Platform {index+1}   ·   {access}";
+                var p=regional.At(cell);
+                string access=!regional.Linked(cell)?"Local only":p.service==RegionalRail.Service.Freight?"Freight":
+                    p.service==RegionalRail.Service.Passenger?"Passenger":"Mixed";
+                label=$"{p.Label}   ·   {access}";
             }
             GUI.Label(new Rect(b.x+362,b.y+11,316,23),label,body);
             GUI.Label(new Rect(b.x+12,b.y+39,776,24),"Gold   Track    ·    Green   Pedestrian entrance    ·    Rust   Needs a sidewalk or footpath",body);

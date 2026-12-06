@@ -155,6 +155,14 @@ namespace CityFoundry
             ApplyDistricts();
         }
 
+        void FocusCrossing()
+        {
+            var gates=zoning.Rail.Crossings.Gates;
+            if (gates.Count==0) return;
+            hud.CrossingIndex%=gates.Count;
+            mapCamera.Restore(gates[hud.CrossingIndex].center,Mathf.Min(mapCamera.Zoom,20),mapCamera.Yaw,mapCamera.Pitch);
+        }
+
         void ChangePlan(PlanningView view)
         {
             if (hud.Planning==PlanningView.Paint) FinishBrush();
@@ -225,6 +233,10 @@ namespace CityFoundry
                     if (hud.ReserveSite!=null) { hud.ReserveSite.StorageMode=hud.ReservePolicy; ApplyDistricts(); } break;
                 case PlanningAction.FindReserve:
                     if (hud.ReserveSite!=null) { ChangePlan(PlanningView.Closed); SetTool(hud.ReserveSite.Use); mapCamera.FocusAt(hud.ReserveSite.Center); } break;
+                case PlanningAction.Crossings: ChangePlan(PlanningView.Crossings); FocusCrossing(); break;
+                case PlanningAction.NextCrossing: hud.CrossingIndex++; FocusCrossing(); break;
+                case PlanningAction.StationOperations: ChangePlan(PlanningView.StationOperations); break;
+                case PlanningAction.BeginBranch: ChangePlan(PlanningView.Closed); BeginRegionalBranch(); break;
                 case PlanningAction.RailDesk: ChangePlan(PlanningView.RailDesk); break;
                 case PlanningAction.RailMap:
                     ChangePlan(PlanningView.RailMap);
@@ -260,6 +272,7 @@ namespace CityFoundry
                 case PlanningAction.PlaceWarehouse: ChangePlan(PlanningView.Closed); SetTool(BuildTool.Warehouse); break;
                 case PlanningAction.LocateWarehouse:
                     if (hud.Stockroom!=null) { ChangePlan(PlanningView.Closed); mapCamera.FocusAt(hud.Stockroom.Center); SetTool(BuildTool.Warehouse); } break;
+                case PlanningAction.CrossingTown: LoadCrossingTown(); break;
                 case PlanningAction.FreightTown: LoadFreightTown(); break;
                 case PlanningAction.Dispatch: ChangePlan(PlanningView.Dispatch); break;
                 case PlanningAction.FollowCrew:
@@ -373,7 +386,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
                 ChangePlan(hud.Planning switch {
-                    PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
+                    PlanningView.Crossings=>PlanningView.StationOperations, PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
                     PlanningView.Ruler=>PlanningView.Statistics, PlanningView.Plume=>PlanningView.Calendar, PlanningView.Coverage=>PlanningView.Dispatch, PlanningView.PropertyMap or PlanningView.PropertyCare=>PlanningView.Register, PlanningView.WaterMap=>PlanningView.Reserves, PlanningView.RailMap=>PlanningView.RailDesk, PlanningView.Resources=>PlanningView.Logistics, PlanningView.FollowCrew=>PlanningView.Dispatch, PlanningView.Traffic=>PlanningView.Statistics, _ when hud.QualityMap=>PlanningView.Environment, _=>PlanningView.Closed });
                 return;
             }
@@ -382,6 +395,21 @@ namespace CityFoundry
             var mouse=Input.mousePosition;
             bool inside=mouse.x>=0 && mouse.y>=0 && mouse.x<Screen.width && mouse.y<Screen.height;
             Vector3? point=inside && !hud.PlanCovers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
+            if (hud.Planning==PlanningView.Crossings)
+            {
+                if (point.HasValue && Input.GetMouseButtonDown(0))
+                {
+                    var gates=zoning.Rail.Crossings.Gates;
+                    float best=36;
+                    for (int i=0;i<gates.Count;i++)
+                    {
+                        float sq=(point.Value-gates[i].center).sqrMagnitude;
+                        if (sq<best) { best=sq; hud.CrossingIndex=i; }
+                    }
+                    if (best<36) FocusCrossing();
+                }
+                return;
+            }
             if (hud.Planning==PlanningView.Ruler) return;
             if (hud.Planning==PlanningView.Plume)
             {

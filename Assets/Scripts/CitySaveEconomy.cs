@@ -83,9 +83,11 @@ namespace CityFoundry
     }
     internal sealed partial class CityStatistics
     {
-        internal void Save(CitySave s) { s.history=months.ToArray(); s.previousBoardings=lastBoardings;
+        internal void Save(CitySave s) { s.history=months.ToArray(); s.previousBoardings=lastBoardings; s.hasRailBaseline=true; s.railBaseline=previousRegional;
             s.previousRail=lastRail; s.previousCalls=lastCalls; s.previousBins=lastBins; s.previousFreight=lastFreight; }
         internal void Restore(CitySave s) { months.AddRange(s.history); lastBoardings=s.previousBoardings;
+            previousRegional=s.hasRailBaseline?s.railBaseline:new RailwayReport {visitorsIn=s.regionalRail?.arrived??0,visitorsOut=s.regionalRail?.departed??0,
+                incomingCargo=s.regionalRail?.delivered??0,outgoingCargo=s.regionalRail?.collected??0,queueSeconds=s.crossingDelay};
             lastRail=s.previousRail; lastCalls=s.previousCalls; lastBins=s.previousBins; lastFreight=s.previousFreight; }
     }
 }

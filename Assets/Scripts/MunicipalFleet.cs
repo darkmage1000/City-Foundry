@@ -236,7 +236,7 @@ namespace CityFoundry
         }
         public void AddTraffic(LaneTraffic lanes)
         {
-            foreach (var u in units) if (u.Phase!=CrewPhase.Working) lanes.Add(u.Position,u.Heading);
+            foreach (var u in units) if (u.Phase!=CrewPhase.Working) lanes.Add(u.Position,u.Heading,u.Speed);
         }
         public void Step(float dt,LaneTraffic lanes)
         {
@@ -255,7 +255,9 @@ namespace CityFoundry
                 if (delta.sqrMagnitude>.00001f) u.Heading=delta.normalized;
                 float limit=lanes==null ? step.Speed : lanes.Limit(u.Position,u.Heading,step.Speed);
                 u.Speed=Mathf.MoveTowards(u.Speed,limit,dt*(limit<u.Speed ? 32:7));
-                u.Position=Vector3.MoveTowards(u.Position,step.Point,u.Speed*dt);
+                float movement=lanes?.CrossingStep(u.Position,u.Heading,u.Speed*dt)??u.Speed*dt;
+                u.Speed=Mathf.Min(u.Speed,movement/dt);
+                u.Position=Vector3.MoveTowards(u.Position,step.Point,movement);
                 if ((u.Position-step.Point).sqrMagnitude>.00001f || ++u.Next<u.Path.Count) continue;
                 u.Speed=0;
                 if (u.Phase==CrewPhase.Returning)

@@ -15,8 +15,14 @@ namespace CityFoundry
         public void Visit(BuildingLot site,int party)
         {
             if (party<=0 || site==null || !site.Completed || !site.VisitorAccess || !Attraction(site.Use)) return;
+            pendingGuests+=party; totalGuests+=party;
+            Admit(site,party);
+        }
+        internal int Admit(BuildingLot site,int party)
+        {
             int income=Admission(site.Use)*party;
-            pendingGuests+=party; pendingIncome+=income; totalGuests+=party; site.Visitors+=party;
+            pendingIncome+=income; site.Visitors+=party;
+            return income;
         }
         public CityTourism Copy()=>(CityTourism)MemberwiseClone();
         public int Settle()

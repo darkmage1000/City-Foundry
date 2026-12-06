@@ -22,6 +22,7 @@ namespace CityFoundry
 
         internal const int VehiclesPerHighwayLane=15, VisitingCars=7, HighwayLanes=4;
         readonly StreetRoutes streets=new();
+        readonly CityRail rail;
         public StreetRoutes Streets => streets;
         readonly List<Vehicle> vehicles=new();
         int serial;
@@ -30,6 +31,7 @@ namespace CityFoundry
         public CityTraffic(Transform root, Material material, RoadNetwork roads, LotZoning zoning,CityTourism tourism=null)
         {
             Tourism=tourism;
+            rail=zoning.Rail; lanes.Crossings=rail.Crossings; rail.Crossings.Rebuild(roads,rail);
             streets.Rebuild(roads,zoning);
             for(int lane=0;lane<HighwayLanes;lane++)
             for(int i=0;i<VehiclesPerHighwayLane;i++)
@@ -129,6 +131,7 @@ namespace CityFoundry
 
         public void NetworkChanged(RoadNetwork roads,LotZoning zoning,bool removed=false)
         {
+            rail.Crossings.Rebuild(roads,rail);
             streets.Rebuild(roads,zoning);
             foreach(var car in vehicles)
             {
@@ -161,11 +164,18 @@ namespace CityFoundry
             {
                 if (lanes.Signals!=null) lanes.Signals.Time+=dt/steps;
                 lanes.Clear();
-                foreach (var car in vehicles) if (car.VisitWait<=0) lanes.Add(car.Position,car.Heading);
+                foreach (var car in vehicles) if (car.VisitWait<=0) lanes.Add(car.Position,car.Heading,car.Speed);
                 foreach (var person in residents.People)
-                    if (person.OnRoad) lanes.Add(person.Car,person.CarFacing);
+                {
+                    if (person.Mode==Motion.Driving && person.Traveling) lanes.Add(person.Car,person.CarFacing,person.MovingSpeed);
+                    else if (person.Mode==Motion.Walking && person.Traveling) lanes.AddWalker(person.Person);
+                }
+                foreach (var platform in rail.Region.AllPlatforms)
+                    if (platform.tour!=null) lanes.AddWalker(platform.tour.Position);
                 Services?.AddTraffic(lanes);
                 Buses?.AddTraffic(lanes);
+                rail.Crossings.Update(rail,lanes,dt/steps);
+                rail.Advance(dt/steps,true);
                 MoveVehicles(dt/steps);
                 Buses?.Step(dt/steps,lanes);
                 Services?.Step(dt/steps,lanes);
@@ -202,6 +212,11 @@ namespace CityFoundry
                 {
                     Vector3 offset=car.Path[car.Next]-car.Position;
                     float distance=offset.magnitude;
+                    if (distance>.0001f)
+                    {
+                        float allowed=lanes.CrossingStep(car.Position,offset/distance,remaining);
+                        if (allowed<remaining) { remaining=allowed; car.Speed=Mathf.Min(car.Speed,allowed/dt); }
+                    }
                     if(distance>remaining) { car.Position+=offset*(remaining/distance); break; }
                     remaining-=distance; car.Position=car.Path[car.Next++];
                     if (car.Attraction!=null && car.Next-1==car.VisitIndex)

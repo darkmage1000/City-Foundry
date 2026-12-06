@@ -32,6 +32,9 @@ Shader "City Foundry/Map Colors"
                 result.color.rgb *= lerp(float3(1,1,1),float3(.40,.52,.72),_FoundryNight);
                 float window = 1.0 - step(.01, v.color.a);
                 result.color.rgb = lerp(result.color.rgb, float3(.97,.78,.47), window * _FoundryNight * .86);
+                // Crossing lamps use low, nonzero alpha on this opaque mesh to retain their red light at night.
+                float lamp = step(.085, v.color.a) * (1.0 - step(.135, v.color.a));
+                result.color.rgb = lerp(result.color.rgb, v.color.rgb, lamp);
                 result.color.a = 1;
                 #ifndef UNITY_COLORSPACE_GAMMA
                 result.color.rgb = GammaToLinearSpace(result.color.rgb);

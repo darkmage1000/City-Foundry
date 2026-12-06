@@ -3,7 +3,7 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal sealed class RailDrawing
+    internal sealed partial class RailDrawing
     {
         readonly MapMesh network, vehicles, pointer;
         public RailDrawing(Transform parent, Material material)
@@ -76,6 +76,7 @@ namespace CityFoundry
                 WorkplaceDrawing.Box(vehicles,car,-1.45f,1.45f,-3.06f,3.06f,1.28f,1.4f,Tint(0xffe3a2));
             }
             DrawRegional(rail.Region);
+            DrawGates(rail.Crossings);
             vehicles.Apply();
         }
 
@@ -100,14 +101,17 @@ namespace CityFoundry
                 }
             }
             if (service.Feet==null) return;
-            foreach (var platform in service.Platforms)
+            foreach (var platform in service.AllPlatforms)
             {
                 if (!service.Feet.Platforms.TryGetValue(platform.cell,out var walk)) continue;
                 float progress=Mathf.Clamp01(Mathf.Min(18-platform.visitTime,platform.visitTime)/5f);
                 for (int i=0;i<platform.visitors;i++)
                 {
-                    var center=Vector3.Lerp(walk.B,walk.A,progress)+new Vector3((i%3-1)*.44f,0,(i/3-.5f)*.43f);
-                    vehicles.Disc(center+Vector3.up*.58f,.16f,Tint(i%2==0?0xcb7850:0x397681),6);
+                    var center=(platform.tour?.Position??Vector3.Lerp(walk.B,walk.A,progress))+new Vector3((i%3-1)*.44f,0,(i/3-.5f)*.43f);
+                    var foot=center+Vector3.up*.13f;
+                    Beam(foot,foot+Vector3.up*.26f,Vector3.forward,.115f,Tint(0x364b55));
+                    Beam(foot+Vector3.up*.26f,foot+Vector3.up*.65f,Vector3.forward,.15f,Tint(i%2==0?0xcb7850:0x397681));
+                    Beam(foot+Vector3.up*.65f,foot+Vector3.up*.84f,Vector3.forward,.105f,Tint(i%3==0?0xb68165:0xdbad86));
                 }
             }
         }

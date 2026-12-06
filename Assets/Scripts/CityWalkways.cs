@@ -78,7 +78,7 @@ namespace CityFoundry
         public void Undo() { paths.RemoveAt(paths.Count-1); reservations.RemoveAt(reservations.Count-1); }
     }
 
-    internal sealed class FootRoutes
+    internal sealed partial class FootRoutes
     {
         readonly struct Link
         {
@@ -134,7 +134,12 @@ namespace CityFoundry
                 edges.Add(edge);
             }
             Platforms.Clear(); FreightEntrances.Clear();
-            if (zoning!=null) ConnectPlatforms(zoning,roads,edges,streetPoints);
+            sights.Clear();
+            if (zoning!=null)
+            {
+                if (zoning.Rail.Stations.Count>0) ConnectSights(zoning,roads,edges);
+                ConnectPlatforms(zoning,roads,edges,streetPoints);
+            }
             foreach (var e in edges)
             {
                 var axis=e.B-e.A;

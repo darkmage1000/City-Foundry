@@ -354,8 +354,11 @@ namespace CityFoundry
                     float distance=delta.magnitude;
                     Vector3 heading=distance>.0001f ? delta/distance : Vector3.zero;
                     float speed=step.Speed;
-                    if (lanes!=null && r.OnRoad && distance>.001f)
-                        speed=lanes.Limit(current,heading,speed);
+                    if (lanes!=null && distance>.001f)
+                    {
+                        if (r.OnRoad) speed=lanes.Limit(current,heading,speed);
+                        speed=Mathf.Min(speed,lanes.CrossingStep(current,heading,speed*time,drives)/time);
+                    }
                     r.MovingSpeed=speed;
                     if (speed<=.001f) break;
                     float used=Mathf.Min(time,distance/speed);

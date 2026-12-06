@@ -133,7 +133,6 @@ namespace CityFoundry
             {
                 traffic.Step(cityDelta,residents);
                 residentDrawing.Pose(residents);
-                zoning.Rail.Advance(cityDelta);
                 railDrawing.DrawTrains(zoning.Rail);
             }
             bool serviceChanges=this.world.Fleet.TakeChanges();
@@ -235,6 +234,7 @@ namespace CityFoundry
         {
             budget.Districts.Assign(zoning.Marked);
             traffic.NetworkChanged(roads, zoning, removed);
+            railDrawing.DrawTrains(zoning.Rail);
             RefreshPlanningNetwork();
             residents.Refresh(zoning,roads,traffic.Streets,removed);
             residentDrawing.Sync(residents);
@@ -449,6 +449,11 @@ namespace CityFoundry
             ClearPreview();
         }
 
+        void BeginRegionalBranch()
+        {
+            SetTool(BuildTool.Track); ClearPreview(); anchor=RegionalRail.Gate;
+            mapCamera.FocusAt(RoadNetwork.World(RegionalRail.Gate));
+        }
         void SetTool(BuildTool next)
         {
             hud.ProjectMenu = hud.RailMenu = hud.UtilityMenu = false;
@@ -812,9 +817,9 @@ namespace CityFoundry
                 case RoadHud.Action.WaterTower: SetTool(BuildTool.WaterTower); break;
                 case RoadHud.Action.Reserves: ChangePlan(PlanningView.Reserves); break;
                 case RoadHud.Action.Leisure: SetTool(hud.LeisureTool); break;
-                case RoadHud.Action.RegionalTrack:
-                    SetTool(BuildTool.Track); ClearPreview(); anchor=RegionalRail.Gate;
-                    mapCamera.FocusAt(RoadNetwork.World(RegionalRail.Gate)); break;
+                case RoadHud.Action.Crossings: ChangePlan(PlanningView.Crossings); FocusCrossing(); break;
+                case RoadHud.Action.StationOperations: ChangePlan(PlanningView.StationOperations); break;
+                case RoadHud.Action.RegionalTrack: BeginRegionalBranch(); break;
                 case RoadHud.Action.RailDesk: ChangePlan(PlanningView.RailDesk); break;
                 case RoadHud.Action.Calendar: ChangePlan(PlanningView.Calendar); break;
                 case RoadHud.Action.StreetDirectory: hud.RoadMenu=false; ChangePlan(PlanningView.Street); break;

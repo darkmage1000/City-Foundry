@@ -14,6 +14,7 @@ namespace CityFoundry
         public IReadOnlyList<Vector2Int> Stations => stations;
         public IReadOnlyList<RailShuttle> Trains => trains;
         public readonly RegionalRail Region = new();
+        public readonly LevelCrossings Crossings = new();
         public RailFreight Freight;
         public PassengerRail Passengers;
         public int Arrivals { get; private set; }
@@ -183,10 +184,12 @@ namespace CityFoundry
             }
         }
 
-        public void Advance(float seconds)
+        public void Advance(float seconds,bool obeyCrossings=false)
         {
-            Region.Advance(seconds);
-            foreach (var train in trains) Arrivals += train.Advance(seconds,Freight,Passengers);
+            if (obeyCrossings && Crossings.Holding(Region)) Region.AdvanceVisitors(seconds,Crossings);
+            else Region.Advance(seconds,obeyCrossings?Crossings:null);
+            foreach (var train in trains)
+                if (!obeyCrossings || !Crossings.Holding(train)) Arrivals+=train.Advance(seconds,Freight,Passengers);
         }
     }
 

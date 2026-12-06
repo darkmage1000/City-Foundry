@@ -17,7 +17,7 @@ namespace CityFoundry
         public PassengerRail(CityBudget budget) { this.budget=budget; }
         public void Bind(CityRail network,FootRoutes feet)
         {
-            network.Region.Feet=feet; network.Region.Budget=budget; budget.Trade.Regional=network.Region;
+            network.Region.Bind(feet,budget); budget.Trade.Regional=network.Region;
             rail=network; rail.Passengers=this; budget.RailUpkeep=rail.Trains.Count*45;
             for (int i=tickets.Count-1;i>=0;i--)
             {

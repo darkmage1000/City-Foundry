@@ -4,9 +4,9 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal enum PlanningView { Closed, Districts, Transit, Statistics, Paint, Stops, Traffic, Files, Environment, Noise, Happiness, Levels, LineMap, Dispatch, FollowCrew, Logistics, Resources, Street, Calendar, RailDesk, RailMap, Reserves, WaterMap, Charter, Settings, Views, Register, PropertyMap, PropertyCare, Coverage, Plume, Ruler }
+    internal enum PlanningView { Closed, Districts, Transit, Statistics, Paint, Stops, Traffic, Files, Environment, Noise, Happiness, Levels, LineMap, Dispatch, FollowCrew, Logistics, Resources, Street, Calendar, RailDesk, RailMap, Reserves, WaterMap, Charter, Settings, Views, Register, PropertyMap, PropertyCare, Coverage, Plume, Ruler, StationOperations, Crossings }
     internal enum PlanningAction { None, Close, Districts, Transit, Statistics, Paint, Stops, Traffic,
-        AddDistrict, Policy, UndoPaint, UndoStop, OpenLine, ToggleLine, RemoveLine, FindTraffic, Files, Save, Load, NewCity, Environment, Noise, Happiness, Levels, ExampleTown, ShowLine, LocateBus, NextStop, Dispatch, FollowCrew, Practice, EmptyDump, PlayPause, Logistics, Resources, PlaceWarehouse, ZoneResource, FreightTown, LocateWarehouse, Street, UpdateStreet, ReverseStreet, SeeStreet, Calendar, BookEvent, CancelEvent, LocateEvent, RailDesk, RailMap, LocateTrain, NextPlatform, Reserves, ReservePolicy, FindReserve, WaterMap, Charter, ClaimGrant, FindEntry, Settings, Views, ResumeAuto, SaveView, RecallView, PhotoMode, PlantStreet, Register, PropertyMap, LocateProperty, PropertyCare, Coverage, NextGap, Plume, Ruler, ClearRuler }
+        AddDistrict, Policy, UndoPaint, UndoStop, OpenLine, ToggleLine, RemoveLine, FindTraffic, Files, Save, Load, NewCity, Environment, Noise, Happiness, Levels, ExampleTown, ShowLine, LocateBus, NextStop, Dispatch, FollowCrew, Practice, EmptyDump, PlayPause, Logistics, Resources, PlaceWarehouse, ZoneResource, FreightTown, LocateWarehouse, Street, UpdateStreet, ReverseStreet, SeeStreet, Calendar, BookEvent, CancelEvent, LocateEvent, RailDesk, RailMap, LocateTrain, NextPlatform, Reserves, ReservePolicy, FindReserve, WaterMap, Charter, ClaimGrant, FindEntry, Settings, Views, ResumeAuto, SaveView, RecallView, PhotoMode, PlantStreet, Register, PropertyMap, LocateProperty, PropertyCare, Coverage, NextGap, Plume, Ruler, ClearRuler, StationOperations, BeginBranch, CrossingTown, Crossings, NextCrossing }
 
     internal sealed partial class RoadHud
     {
@@ -19,13 +19,13 @@ namespace CityFoundry
         int statSeries, districtPage;
         int chartGroup;
         static readonly string[] ChartNames={"Population","Monthly net","Bus boardings","Traffic flow","Treasury","Tourist arrivals","Happiness","Employed residents","Educated residents","Tax projection","Operating costs","Net trade",
-            "Rail boardings","Calls resolved","Bins delivered","Goods by rail","Stored electricity","Stored water","Homes exposed"};
+            "Rail boardings","Calls resolved","Bins delivered","Goods by rail","Stored electricity","Stored water","Homes exposed","Regional arrivals","Returning visitors","Incoming rail cargo","Outgoing rail cargo","Crossing delay (veh-s)"};
         bool confirmRemove;
         static Rect PlanButton=>new(LandButton.xMax+5,Treasury.y,132,31);
         static Rect PlanBar=>new((W-806)/2,H-87,806,70);
         static Rect PlanHead=>new(20,20,450,52);
         public bool QualityMap=>Planning==PlanningView.Noise || Planning==PlanningView.Happiness || Planning==PlanningView.Levels;
-        public bool MapPlanning=>Planning==PlanningView.Ruler || Planning==PlanningView.Plume || Planning==PlanningView.Coverage || Planning==PlanningView.PropertyMap || Planning==PlanningView.WaterMap || Planning==PlanningView.RailMap || Planning==PlanningView.Resources || Planning==PlanningView.FollowCrew || QualityMap || Planning==PlanningView.LineMap || Planning==PlanningView.Paint || Planning==PlanningView.Stops || Planning==PlanningView.Traffic;
+        public bool MapPlanning=>Planning==PlanningView.Crossings || Planning==PlanningView.Ruler || Planning==PlanningView.Plume || Planning==PlanningView.Coverage || Planning==PlanningView.PropertyMap || Planning==PlanningView.WaterMap || Planning==PlanningView.RailMap || Planning==PlanningView.Resources || Planning==PlanningView.FollowCrew || QualityMap || Planning==PlanningView.LineMap || Planning==PlanningView.Paint || Planning==PlanningView.Stops || Planning==PlanningView.Traffic;
         public bool PlanCovers(Vector3 screen)
         {
             if (!MapPlanning) return true;
@@ -58,7 +58,7 @@ namespace CityFoundry
             GUI.Label(new Rect(x+478,y+14,246,24),$"{CityBudget.Money(budget.Cash)} treasury    ·    Month {budget.Month}",darkText);
             if (ToolButton(new Rect(x+730,y+14,74,28),"Close",false)) return PlanningAction.Close;
             if (ToolButton(new Rect(x+20,y+56,94,31),"Districts",Planning==PlanningView.Districts)) return PlanningAction.Districts;
-            if (ToolButton(new Rect(x+118,y+56,88,31),"Transit",Planning==PlanningView.Transit || Planning==PlanningView.RailDesk)) return PlanningAction.Transit;
+            if (ToolButton(new Rect(x+118,y+56,88,31),"Transit",Planning==PlanningView.Transit || Planning==PlanningView.RailDesk || Planning==PlanningView.StationOperations)) return PlanningAction.Transit;
             if (ToolButton(new Rect(x+210,y+56,93,31),"Statistics",Planning==PlanningView.Statistics)) return PlanningAction.Statistics;
             if (ToolButton(new Rect(x+664,y+56,142,31),"City files",Planning==PlanningView.Files)) return PlanningAction.Files;
             if (ToolButton(new Rect(x+307,y+56,128,31),"Neighborhoods",Planning==PlanningView.Environment)) return PlanningAction.Environment;
@@ -71,6 +71,7 @@ namespace CityFoundry
             if (Planning==PlanningView.Views) return DrawViews(x,y);
             if (Planning==PlanningView.Charter) return DrawCharter(x,y);
             if (Planning==PlanningView.Reserves) return DrawReserves(x,y);
+            if (Planning==PlanningView.StationOperations) return DrawStationOperations(x,y);
             if (Planning==PlanningView.RailDesk) return DrawRailDesk(x,y);
             if (Planning==PlanningView.Calendar) return DrawCalendar(x,y);
             if (Planning==PlanningView.Street) return DrawStreet(x,y,traffic);
@@ -188,14 +189,15 @@ namespace CityFoundry
 
         static double StatValue(CityStatistics.Month m,int series)=>series switch {
             0=>m.Population,1=>m.Net,2=>m.Trips,3=>m.Flow,5=>m.Visitors,6=>m.Happiness,7=>m.Employed,8=>m.Qualified,9=>m.Tax,10=>m.Expenses,11=>m.Trade,
-            12=>m.RailTrips,13=>m.ResolvedCalls,14=>m.BinsDelivered,15=>m.FreightUnits,16=>m.StoredPower,17=>m.StoredWater,18=>m.ExposedHomes,_=>m.Cash };
+            12=>m.RailTrips,13=>m.ResolvedCalls,14=>m.BinsDelivered,15=>m.FreightUnits,16=>m.StoredPower,17=>m.StoredWater,18=>m.ExposedHomes,19=>m.railway.visitorsIn,20=>m.railway.visitorsOut,21=>m.railway.incomingCargo,22=>m.railway.outgoingCargo,23=>m.railway.queueSeconds,_=>m.Cash };
         PlanningAction DrawStatistics(float x,float y,CityStatistics stats,TrafficSurvey traffic,CityBudget budget,Residents people)
         {
             if (ToolButton(new Rect(x+20,y+94,66,24),"City",chartGroup==0) && chartGroup!=0) { chartGroup=0; statSeries=0; }
             if (ToolButton(new Rect(x+91,y+94,91,24),"Economy",chartGroup==1) && chartGroup!=1) { chartGroup=1; statSeries=7; }
             if (ToolButton(new Rect(x+187,y+94,115,24),"Operations",chartGroup==2) && chartGroup!=2) { chartGroup=2; statSeries=12; }
-            int first=chartGroup==0?0:chartGroup==1?7:12;
-            int end=chartGroup==0?7:chartGroup==1?12:ChartNames.Length;
+            if (ToolButton(new Rect(x+308,y+94,96,24),"Railway",chartGroup==3) && chartGroup!=3) { chartGroup=3; statSeries=19; }
+            int first=chartGroup switch {0=>0,1=>7,2=>12,_=>19};
+            int end=chartGroup switch {0=>7,1=>12,2=>19,_=>ChartNames.Length};
             for (int i=first;i<end;i++)
                 if (ToolButton(new Rect(x+20,y+132+(i-first)*27,183,24),ChartNames[i],statSeries==i)) statSeries=i;
             var months=stats.Months;
@@ -211,6 +213,7 @@ namespace CityFoundry
             if (months.Count==0) GUI.Label(new Rect(plot.x+100,plot.center.y-12,390,27),"History begins at the first month-end settlement.",buttonLight);
             for (int i=0;i<months.Count;i++)
             {
+                if (chartGroup==3 && !months[i].hasRailReport) continue;
                 float width=(plot.width-73)/Mathf.Max(8,months.Count);
                 float zero=y0-height*(float)(-low/(high-low));
                 float tip=y0-height*(float)((StatValue(months[i],statSeries)-low)/(high-low));
@@ -223,7 +226,7 @@ namespace CityFoundry
                 float column=(plot.width-73)/Mathf.Max(8,months.Count);
                 int pointed=Mathf.FloorToInt((mouse.x-plot.x-57)/column);
                 var last=plot.Contains(mouse) && pointed>=0 && pointed<months.Count ? months[pointed] : months[^1];
-                GUI.Label(new Rect(plot.x+12,plot.yMax-22,551,20),$"Month {last.Number}   ·   {StatValue(last,statSeries):N0}{(statSeries==3 || statSeries==6?"%":"")}",small);
+                GUI.Label(new Rect(plot.x+12,plot.yMax-22,551,20),chartGroup==3 && !last.hasRailReport?$"Month {last.Number}   ·   No railway report recorded":$"Month {last.Number}   ·   {StatValue(last,statSeries):N0}{(statSeries==3 || statSeries==6?"%":"")}",small);
             }
             GUI.Label(new Rect(x+22,y+331,783,25),$"{people.People.Count} residents    ·    {traffic.Vehicles} vehicles on city streets    ·    {traffic.Flow}% traffic flow    ·    Last transit fares {CityBudget.Money(budget.LastFares)}",darkText);
             GUI.Label(new Rect(x+22,y+355,783,24),$"Tourism last month    ·    {budget.Tourism.lastGuests} visitors    ·    {CityBudget.Money(budget.Tourism.lastIncome)} admissions    ·    {budget.Tourism.totalGuests} visits to date",darkText);
@@ -236,11 +239,11 @@ namespace CityFoundry
         {
             Rect h=PlanHead,b=PlanBar;
             Box(h,Ink); Box(b,Ink); DrawCompass();
-            string titleText=Planning==PlanningView.Ruler?"Map survey":Planning==PlanningView.Plume?"Pollution forecast":Planning==PlanningView.Coverage?"Service coverage":Planning==PlanningView.PropertyMap?"Land use & properties":Planning==PlanningView.WaterMap ? "Water quality" : Planning==PlanningView.RailMap ? "Passenger railway" : Planning==PlanningView.Resources ? "Natural resources" : Planning==PlanningView.FollowCrew ? "Dispatch tracker" : Planning==PlanningView.LineMap ? buses.Lines[LineIndex].Name : Planning==PlanningView.Paint ? districts.All[DistrictId].Name : Planning==PlanningView.Stops ? "New bus line" : QualityMap ? (Planning==PlanningView.Noise ? "Noise exposure" : Planning==PlanningView.Levels ? "Building levels" : "Neighborhood happiness") : "Traffic flow";
+            string titleText=Planning==PlanningView.Crossings?"Railway level crossings":Planning==PlanningView.Ruler?"Map survey":Planning==PlanningView.Plume?"Pollution forecast":Planning==PlanningView.Coverage?"Service coverage":Planning==PlanningView.PropertyMap?"Land use & properties":Planning==PlanningView.WaterMap ? "Water quality" : Planning==PlanningView.RailMap ? "Passenger railway" : Planning==PlanningView.Resources ? "Natural resources" : Planning==PlanningView.FollowCrew ? "Dispatch tracker" : Planning==PlanningView.LineMap ? buses.Lines[LineIndex].Name : Planning==PlanningView.Paint ? districts.All[DistrictId].Name : Planning==PlanningView.Stops ? "New bus line" : QualityMap ? (Planning==PlanningView.Noise ? "Noise exposure" : Planning==PlanningView.Levels ? "Building levels" : "Neighborhood happiness") : "Traffic flow";
             GUI.Label(new Rect(h.x+12,h.y+7,h.width-140,32),titleText,title);
             GUI.Label(new Rect(h.xMax-125,h.y+10,118,27),clock.Paused?"City paused":clock.TimeLabel,body);
             if (ToolButton(new Rect(b.xMax-103,b.y+7,94,29),"Done",false))
-                return Planning==PlanningView.Plume?PlanningAction.Calendar:Planning==PlanningView.Coverage?PlanningAction.Dispatch:Planning==PlanningView.PropertyMap?PlanningAction.Register:Planning==PlanningView.WaterMap?PlanningAction.Reserves:Planning==PlanningView.RailMap?PlanningAction.RailDesk:Planning==PlanningView.Resources?PlanningAction.Logistics:Planning==PlanningView.FollowCrew?PlanningAction.Dispatch:Planning==PlanningView.LineMap?PlanningAction.Transit:QualityMap?PlanningAction.Environment:Planning==PlanningView.Paint?PlanningAction.Districts:Planning==PlanningView.Stops?PlanningAction.Transit:PlanningAction.Statistics;
+                return Planning==PlanningView.Crossings?PlanningAction.StationOperations:Planning==PlanningView.Plume?PlanningAction.Calendar:Planning==PlanningView.Coverage?PlanningAction.Dispatch:Planning==PlanningView.PropertyMap?PlanningAction.Register:Planning==PlanningView.WaterMap?PlanningAction.Reserves:Planning==PlanningView.RailMap?PlanningAction.RailDesk:Planning==PlanningView.Resources?PlanningAction.Logistics:Planning==PlanningView.FollowCrew?PlanningAction.Dispatch:Planning==PlanningView.LineMap?PlanningAction.Transit:QualityMap?PlanningAction.Environment:Planning==PlanningView.Paint?PlanningAction.Districts:Planning==PlanningView.Stops?PlanningAction.Transit:PlanningAction.Statistics;
             string hint="";
             if (Planning==PlanningView.Paint)
             {
@@ -284,6 +287,7 @@ namespace CityFoundry
                 GUI.Label(new Rect(b.x+12,b.y+9,671,23),PlanMessage,body);
                 hint="Water flows north (+Z). Keep intakes upstream. Teal is clean, amber and brown indicate discharge.";
             }
+            else if (Planning==PlanningView.Crossings) return DrawCrossingsBar(b);
             else if (Planning==PlanningView.RailMap) return DrawRailBar(b);
             else if (Planning==PlanningView.Resources) return DrawResourceBar(b);
             else if (Planning==PlanningView.FollowCrew) return DrawTracker(b,clock);
