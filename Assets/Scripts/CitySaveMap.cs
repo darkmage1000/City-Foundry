@@ -117,6 +117,7 @@ namespace CityFoundry
     {
         internal void Save(CitySave data)
         {
+            data.regionalRail=Region.Save();
             data.tracks=tracks.Select(r=>new CitySave.RoadData(r)).ToArray();
             data.stations=stations.ToArray(); data.trains=trains.Select(t=>t.Save()).ToArray(); data.arrivals=Arrivals;
         }
@@ -129,6 +130,7 @@ namespace CityFoundry
             if (data.trains.Length!=trains.Count) throw new ArgumentException("Invalid rail network");
             for (int i=0;i<trains.Count;i++) trains[i].Restore(data.trains[i]);
             Arrivals=data.arrivals;
+            Region.Restore(data.regionalRail,stations);
         }
     }
     internal sealed partial class CityDistricts

@@ -183,6 +183,8 @@ namespace CityFoundry
         public void RailMap(CityRail rail,FootRoutes feet)
         {
             overlay.Clear();
+            foreach (var span in RegionalRail.MainLine) overlay.Strip(RoadNetwork.World(span.Start,.31f),RoadNetwork.World(span.End,.31f),.85f,Tint(0xe9ac63));
+            overlay.Disc(RoadNetwork.World(RegionalRail.Gate,.32f),1.65f,Tint(0xffcf77));
             foreach (var span in rail.Tracks) overlay.Strip(RoadNetwork.World(span.Start,.31f),RoadNetwork.World(span.End,.31f),.64f,Tint(0xe9ac63));
             foreach (var cell in rail.Stations)
             {

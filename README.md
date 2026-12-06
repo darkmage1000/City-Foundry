@@ -68,7 +68,11 @@ Choose an unlocked project and click clear ground that fits its footprint. Place
 
 Press **T** for Railway. Select **Lay track**, then click the start and end of a straight run. Track snaps to the nearest grid axis and costs $30 per metre. Join runs at grid points to build bends or branches. Roads can cross tracks away from stations.
 
-Choose **Build station** and click two different points on connected track. Each station costs $1,500. One passenger shuttle serves every station on that connected network, pauses at platforms, and follows the city clock. The Railway panel shows station arrivals. Press **Z** to undo a purchase and recalculate service.
+A regional train runs along the western edge from the start. In **T → Start track at outside connection**, the camera moves to the turnout and selects the first endpoint for you. Click inland to finish your branch. Choose **Build station** and click your track to place a $1,500 stop. Press Play. The regional train serves one connected stop per trip and alternates between them.
+
+Give the platform a clear sidewalk or footpath within 18 m for arriving and returning visitors. An unobstructed street within 18 m also lets factories and shops buy incoming crops and finished goods at normal import prices. Local producers can send surplus cargo back out. Freight needs a drivable round trip between the platform entrance and the business. Export income enters the budget after the train collects the shipment.
+
+Two connected stations also open a local passenger shuttle. **T → Passenger services & fares** shows local ridership, regional visitors and freight. Press **Z** to undo a purchase and recalculate service.
 
 ## Residents and local trips
 

@@ -12,6 +12,7 @@ namespace CityFoundry
         public static readonly string[] CargoNames = { "Crops", "Timber", "Ore", "Crude oil", "Finished goods" };
         const int StorageCapacity = 12;
         internal NaturalResources Resources;
+        internal RegionalRail Regional;
         static readonly int[] BuyPrice = { 90, 90, 90, 90, 70 };
         static readonly int[] SellPrice = { 38, 38, 38, 38, 42 };
         public readonly int[] Made = new int[5], Local = new int[5], Imported = new int[5], Exported = new int[5], Stored = new int[5];
@@ -41,6 +42,12 @@ namespace CityFoundry
             foreach (var counts in new[] { Made, Local, Imported, Exported, Stored }) Array.Clear(counts, 0, counts.Length);
             ImportCost = ExportIncome = 0;
             IdleSources = IdleFactories = IdleShops = 0;
+            if (Regional!=null)
+                for (int i=0;i<Exported.Length;i++)
+                {
+                    Exported[i]=Regional.SettleExports(i);
+                    ExportIncome+=(long)Exported[i]*SellPrice[i];
+                }
             var markets = new List<Market>();
             Market interstate = null;
             foreach (var lot in lots)
@@ -83,7 +90,7 @@ namespace CityFoundry
                         RecordIdle(factory);
                         continue;
                     }
-                    bool fed = TakeLocal(rawStock) || TakeStored(market,false);
+                    bool fed = TakeLocal(rawStock) || TakeStored(market,false) || RailImport(factory,Cargo.Crops,streets,funds);
                     if (!fed && market.First.InterstateFreight)
                         fed = Import((Cargo)((month - 1 + factory.Style) % 4), funds);
                     if (fed) Produce(factory, 2);
@@ -94,17 +101,24 @@ namespace CityFoundry
                 {
                     for (int unit=0;unit<UrbanDensity.Shops(shop.Use);unit++)
                     {
-                        if (TakeLocal(finishedStock) || TakeStored(market,true) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
+                        if (TakeLocal(finishedStock) || TakeStored(market,true) || RailImport(shop,Cargo.Goods,streets,funds) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
                         RecordIdle(shop); break;
                     }
                 }
                 StoreSurplus(market,funds);
-                CloseStock(market.Sources, market.First.InterstateFreight);
-                CloseStock(market.Factories, market.First.InterstateFreight);
+                CloseStock(market.Sources, market.First.InterstateFreight,streets);
+                CloseStock(market.Factories, market.First.InterstateFreight,streets);
             }
             return ExportIncome - ImportCost;
         }
 
+        bool RailImport(BuildingLot customer,Cargo item,StreetRoutes streets,long funds)
+        {
+            var platform=Regional?.Transfer(customer,streets,item,false);
+            if (platform==null || !Import(item,funds)) return false;
+            if (item==Cargo.Goods) platform.goods--; else platform.crops--;
+            return true;
+        }
         bool TakeStored(Market market,bool finished)
         {
             foreach (var site in market.Warehouses)
@@ -187,11 +201,18 @@ namespace CityFoundry
             return true;
         }
 
-        void CloseStock(List<BuildingLot> producers, bool export)
+        void CloseStock(List<BuildingLot> producers, bool export,StreetRoutes streets)
         {
             foreach (var lot in producers)
             {
                 int item = (int)Output(lot.Use);
+                while (lot.FreightStock>0)
+                {
+                    var platform=Regional?.Transfer(lot,streets,(Cargo)item,true);
+                    if (platform==null) break;
+                    int load=Math.Min(lot.FreightStock,RegionalRail.FreightLimit-platform.WaitingCargo);
+                    platform.outbound[item]+=load; lot.FreightStock-=load;
+                }
                 if (export)
                 {
                     Exported[item] += lot.FreightStock;

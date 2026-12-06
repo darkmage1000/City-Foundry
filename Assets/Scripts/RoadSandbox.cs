@@ -65,11 +65,12 @@ namespace CityFoundry
             traffic = new CityTraffic(transform, mapMaterial, roads, zoning,budget.Tourism);
             residentDrawing = new ResidentDrawing(transform,mapMaterial);
             StartPlanning();
+            railDrawing.Rebuild(zoning.Rail);
             if (restored)
             {
                 if (world.SavedVehicles!=null) { traffic.Restore(world.SavedVehicles,zoning.Marked); world.SavedVehicles=null; }
                 residents.Refresh(zoning,roads,traffic.Streets,false); residentDrawing.Sync(residents);
-                zoneDrawing.Rebuild(zoning); railDrawing.Rebuild(zoning.Rail);
+                zoneDrawing.Rebuild(zoning);
                 linkDrawing.Refresh(tool,roads,zoning); zoneDrawing.ShowFrontage(zoning,tool);
             }
             demand.Assess(zoning,residents);
@@ -132,11 +133,8 @@ namespace CityFoundry
             {
                 traffic.Step(cityDelta,residents);
                 residentDrawing.Pose(residents);
-                if (zoning.Rail.Trains.Count > 0)
-                {
-                    zoning.Rail.Advance(cityDelta);
-                    railDrawing.DrawTrains(zoning.Rail);
-                }
+                zoning.Rail.Advance(cityDelta);
+                railDrawing.DrawTrains(zoning.Rail);
             }
             bool serviceChanges=this.world.Fleet.TakeChanges();
             if (serviceChanges) { safety.Recount(zoning.Marked); sanitation.Refresh(zoning.Marked); }
@@ -681,7 +679,7 @@ namespace CityFoundry
             if (tool == BuildTool.People) return "Click a resident, a household car, or a home";
             if (tool == BuildTool.Track) return !anchor.HasValue ? "Track · Click to start a straight run" :
                 valid ? "Click to lay track · Esc cancels" : "Choose a clear run along either grid axis";
-            if (tool == BuildTool.RailStation) return "Station · Click a track point away from roads";
+            if (tool == BuildTool.RailStation) return "Station · Place on track within 18 m of a street for freight and visitors";
             if (CityProjects.IsProject(tool))
                 return CityProjects.For(tool).Name + (tool == BuildTool.Dock ? " · Click the eastern shoreline" : " · Click clear ground inside the grid");
             if (CitySanitation.IsView(tool)) return tool == BuildTool.Sanitation || hoverLot?.Zoned == true
@@ -814,6 +812,9 @@ namespace CityFoundry
                 case RoadHud.Action.WaterTower: SetTool(BuildTool.WaterTower); break;
                 case RoadHud.Action.Reserves: ChangePlan(PlanningView.Reserves); break;
                 case RoadHud.Action.Leisure: SetTool(hud.LeisureTool); break;
+                case RoadHud.Action.RegionalTrack:
+                    SetTool(BuildTool.Track); ClearPreview(); anchor=RegionalRail.Gate;
+                    mapCamera.FocusAt(RoadNetwork.World(RegionalRail.Gate)); break;
                 case RoadHud.Action.RailDesk: ChangePlan(PlanningView.RailDesk); break;
                 case RoadHud.Action.Calendar: ChangePlan(PlanningView.Calendar); break;
                 case RoadHud.Action.StreetDirectory: hud.RoadMenu=false; ChangePlan(PlanningView.Street); break;

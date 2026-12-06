@@ -101,6 +101,7 @@ namespace CityFoundry
                     entrances.Add((lot,onStreet,onStreet+side*(road.Profile.Pavement*.5f+.13f)+Vector3.up*.17f,distance)); points[i].Add(onStreet);
                 }
             }
+            Feet.Rebuild(roads,zoning.Walkways,points,zoning);
             for(int i=0;i<count;i++)
             {
                 var line=points[i];
@@ -133,7 +134,6 @@ namespace CityFoundry
                 if (pedestrianStreet && arms.Count>=3 && axes.Count>=2)
                     Intersections.Add(new CitySignals.Junction {Center=center,Arms=arms.ToArray(),Axes=axes.ToArray(),Width=width});
             }
-            Feet.Rebuild(roads,zoning.Walkways,points,zoning);
             // Utilities may operate on a self-contained street network without an interstate link.
             var components = new Dictionary<Vector2Int,int>();
             var pending = new Queue<Vector2Int>();
@@ -223,6 +223,9 @@ namespace CityFoundry
             localRoutes[origin] = tree;
             return tree;
         }
+
+        public bool RoundTrip(Vector3 a,Vector3 b) =>
+            From(Key(a)).ContainsKey(Key(b)) && From(Key(b)).ContainsKey(Key(a));
 
         public bool RoundTrip(BuildingLot a, BuildingLot b) =>
             a.StreetDistrict != 0 && a.StreetDistrict == b.StreetDistrict &&

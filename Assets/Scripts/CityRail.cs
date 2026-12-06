@@ -13,6 +13,7 @@ namespace CityFoundry
         public IReadOnlyList<Road> Tracks => tracks;
         public IReadOnlyList<Vector2Int> Stations => stations;
         public IReadOnlyList<RailShuttle> Trains => trains;
+        public readonly RegionalRail Region = new();
         public RailFreight Freight;
         public PassengerRail Passengers;
         public int Arrivals { get; private set; }
@@ -42,6 +43,8 @@ namespace CityFoundry
 
         public bool ClearsTree(Vector3 point)
         {
+            foreach (var line in RegionalRail.MainLine)
+                if ((new UtilitySpan(RoadNetwork.World(line.Start),RoadNetwork.World(line.End)).Closest(point)-point).sqrMagnitude<4) return true;
             foreach (var site in reservations) if (site.Contains(point, .9f)) return true;
             return false;
         }
@@ -154,6 +157,7 @@ namespace CityFoundry
                     Connect(p + step, p);
                 }
             }
+            Region.Reconnect(graph.ContainsKey(RegionalRail.Gate) ? Explore(RegionalRail.Gate) : null,stations);
             var previous = new List<RailShuttle>(trains);
             trains.Clear();
             var assigned = new HashSet<Vector2Int>();
@@ -181,6 +185,7 @@ namespace CityFoundry
 
         public void Advance(float seconds)
         {
+            Region.Advance(seconds);
             foreach (var train in trains) Arrivals += train.Advance(seconds,Freight,Passengers);
         }
     }

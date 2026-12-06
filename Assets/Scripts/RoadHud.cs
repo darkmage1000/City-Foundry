@@ -6,7 +6,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public enum Action { None, Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Undo, ChooseRoad, Utilities, Park, Values,
-            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad, PlanningDesk, Apartments, ShoppingCenter, Wind, Solar, Bulldoze, Walkway, Layout, ScaleLayout, StreetDirectory, Calendar, Leisure, RailDesk, Battery, WaterTower, Reserves, Reclamation, ZoneBrush, FollowResident, FindWork }
+            Firehouse, Police, Clinic, Cemetery, Safety, Locate, Education, School, Projects, Rail, ProjectTool, Coast, Sanitation, Landfill, Incinerator, People, NextResident, FindPerson, FindHome, Office, OfficeTower, DemandBuild, Source, Pollution, Land, BuyLand, ViewLand, NewRoad, ReplaceRoad, PlanningDesk, Apartments, ShoppingCenter, Wind, Solar, Bulldoze, Walkway, Layout, ScaleLayout, StreetDirectory, Calendar, Leisure, RegionalTrack, RailDesk, Battery, WaterTower, Reserves, Reclamation, ZoneBrush, FollowResident, FindWork }
         enum BudgetPage { Taxes, Loans, Trade, Services }
         BudgetPage budgetPage;
         public BuildTool ChosenIndustry { get; private set; }
@@ -15,7 +15,7 @@ namespace CityFoundry
         public BuildTool ChosenSchool, ChosenProject;
         public bool ProjectMenu, RailMenu;
         static Rect ProjectBar => new((TimePanel.xMax + Counter.x - 288) / 2, 20, 288, 59);
-        Rect ProjectPanel => new(ProjectBar.x, 83, ProjectBar.width, ProjectMenu ? 253 : 145);
+        Rect ProjectPanel => new(ProjectBar.x, 120, ProjectBar.width, ProjectMenu ? 253 : 179);
         static readonly Color Ink = Tint(0x203b39), Paper = Tint(0xf7f4e7), Mint = Tint(0xa8d9b3);
         GUIStyle title, costLabel, body, small, darkText, darkSmall, darkNumber, footer, buttonLight, buttonDark;
         static float Scale => Mathf.Clamp(Mathf.Min(Screen.width / 1180f, Screen.height / 680f), .42f, 1.6f);
@@ -277,7 +277,7 @@ namespace CityFoundry
         {
             Rect r = ProjectBar;
             Box(r, Ink);
-            GUI.Label(new Rect(r.x+9,r.y+2,269,18), $"CITY PROJECTS    ·    {zoning.Rail.Trains.Count} trains in service", small);
+            GUI.Label(new Rect(r.x+9,r.y+2,269,18), $"CITY PROJECTS    ·    {(zoning.Rail.Trains.Count==0?"Regional line open":$"{1+zoning.Rail.Trains.Count} trains in service")}", small);
             Action action = Action.None;
             if (ToolButton(new Rect(r.x+6,r.y+24,150,28), "G   Landmarks", ProjectMenu || CityProjects.IsProject(tool))) action = Action.Projects;
             if (ToolButton(new Rect(r.x+160,r.y+24,122,28), "T   Railway", RailMenu || CityRail.IsTool(tool))) action = Action.Rail;
@@ -311,14 +311,15 @@ namespace CityFoundry
             else
             {
                 var rail = zoning.Rail;
-                GUI.Label(new Rect(r.x+9,r.y+4,272,21), $"RAILWAY   /   {rail.Stations.Count} stations   ·   {rail.Arrivals} arrivals", darkSmall);
+                GUI.Label(new Rect(r.x+9,r.y+4,272,21), $"RAILWAY   /   Stops {rail.Stations.Count}   ·   Arrivals {rail.Arrivals+rail.Region.Calls}", darkSmall);
                 if (ToolButton(new Rect(r.x+7,r.y+32,133,31),"Lay track",tool==BuildTool.Track))
                 { ChosenProject = BuildTool.Track; action = Action.ProjectTool; }
                 if (ToolButton(new Rect(r.x+146,r.y+32,135,31),"Build station",tool==BuildTool.RailStation))
                 { ChosenProject = BuildTool.RailStation; action = Action.ProjectTool; }
                 GUI.Label(new Rect(r.x+9,r.y+69,270,21), "$30 per metre    ·    $1,500 per station", darkText);
-                GUI.Label(new Rect(r.x+9,r.y+94,270,20), "Connect two stations and press Play.", darkText);
-                if (ToolButton(new Rect(r.x+8,r.y+115,272,25),"Passenger services & fares",false)) action=Action.RailDesk;
+                GUI.Label(new Rect(r.x+9,r.y+94,270,20), "Connect a station to the western turnout.", darkText);
+                if (ToolButton(new Rect(r.x+8,r.y+115,272,25),"Start track at outside connection",false)) action=Action.RegionalTrack;
+                if (ToolButton(new Rect(r.x+8,r.y+146,272,25),"Passenger services & fares",false)) action=Action.RailDesk;
             }
             return action;
         }

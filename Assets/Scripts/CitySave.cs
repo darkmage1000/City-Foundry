@@ -22,6 +22,7 @@ namespace CityFoundry
         public LotZoning.Conversion[] conversions;
         public Vector2Int[] stations,signals;
         public TrainData[] trains;
+        public RegionalRail.Snapshot regionalRail;
         public CityCharter.Saved charter;
         public CityEvents.Snapshot events;
         public RailFreight.Saved railFreight;

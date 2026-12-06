@@ -16,7 +16,7 @@ namespace CityFoundry
         public void Rebuild(CityRail rail)
         {
             network.Clear();
-            foreach (var track in rail.Tracks)
+            void DrawTrack(Road track)
             {
                 Vector3 a = RoadNetwork.World(track.Start,.19f), b = RoadNetwork.World(track.End,.19f);
                 Vector3 along = (b-a).normalized, side = Vector3.Cross(Vector3.up,along);
@@ -31,6 +31,15 @@ namespace CityFoundry
                     Vector3 offset = side*(i*.52f) + Vector3.up*.045f;
                     network.Strip(a+offset,b+offset,.13f,Tint(0xd4d6c7));
                 }
+            }
+            foreach (var track in RegionalRail.MainLine) DrawTrack(track);
+            foreach (var track in rail.Tracks) DrawTrack(track);
+            var gate=RoadNetwork.World(RegionalRail.Gate,.28f);
+            for (int side=-1;side<=1;side+=2)
+            {
+                var tip=gate+Vector3.right*1.3f+Vector3.forward*side*1.65f;
+                network.Strip(tip-Vector3.right*1.6f+Vector3.forward*.55f,tip,.36f,Tint(0xffcc64));
+                network.Strip(tip-Vector3.right*1.6f-Vector3.forward*.55f,tip,.36f,Tint(0xffcc64));
             }
             foreach (var station in rail.Stations)
             {
@@ -66,7 +75,41 @@ namespace CityFoundry
                     WorkplaceDrawing.Box(vehicles,car,-1.35f+i*.70f,-.88f+i*.70f,-3.15f,3.15f,.82f,1.19f,Tint(0x38596a));
                 WorkplaceDrawing.Box(vehicles,car,-1.45f,1.45f,-3.06f,3.06f,1.28f,1.4f,Tint(0xffe3a2));
             }
+            DrawRegional(rail.Region);
             vehicles.Apply();
+        }
+
+        void DrawRegional(RegionalRail service)
+        {
+            for (int i=0;i<3;i++)
+            {
+                service.Pose(i*3.6f,out var center,out var heading);
+                var car=new BuildingLot(center,heading,Vector3.Cross(Vector3.up,heading),1.6f,halfDepth:.68f);
+                WorkplaceDrawing.Box(vehicles,car,-1.58f,1.58f,-3.1f,3.1f,.28f,.54f,Tint(0x33454a));
+                WorkplaceDrawing.Box(vehicles,car,-1.52f,1.52f,-3.0f,3.0f,.54f,1.38f,Tint(i==2?0xb56945:0x287a80));
+                if (i==2)
+                {
+                    for (int rib=0;rib<5;rib++)
+                        WorkplaceDrawing.Box(vehicles,car,-1.37f+rib*.62f,-1.32f+rib*.62f,-3.04f,3.04f,.55f,1.42f,Tint(0xe7bb85));
+                }
+                else
+                {
+                    for (int window=0;window<4;window++)
+                        WorkplaceDrawing.Box(vehicles,car,-1.36f+window*.72f,-.84f+window*.72f,-3.04f,3.04f,.82f,1.22f,Tint(0xb4d7d9));
+                    WorkplaceDrawing.Box(vehicles,car,-1.46f,1.46f,-3f,3f,1.38f,1.5f,Tint(0xf2d78d));
+                }
+            }
+            if (service.Feet==null) return;
+            foreach (var platform in service.Platforms)
+            {
+                if (!service.Feet.Platforms.TryGetValue(platform.cell,out var walk)) continue;
+                float progress=Mathf.Clamp01(Mathf.Min(18-platform.visitTime,platform.visitTime)/5f);
+                for (int i=0;i<platform.visitors;i++)
+                {
+                    var center=Vector3.Lerp(walk.B,walk.A,progress)+new Vector3((i%3-1)*.44f,0,(i/3-.5f)*.43f);
+                    vehicles.Disc(center+Vector3.up*.58f,.16f,Tint(i%2==0?0xcb7850:0x397681),6);
+                }
+            }
         }
 
         public void Preview(Vector2Int? start, Vector2Int? end, bool valid)
