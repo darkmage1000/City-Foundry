@@ -60,7 +60,7 @@ namespace CityFoundry
         };
         internal static BuildingLot Restore(CitySave.Lot s)
         {
-            if (s.width<=0 || s.depth<=0 || (int)s.use<1 || ((int)s.use>(int)BuildTool.SolarArray && s.use!=BuildTool.Warehouse && !Recreation.Park(s.use) && !UtilityReserve.IsStore(s.use) && s.use!=BuildTool.Reclamation))
+            if (s.width<=0 || s.depth<=0 || (int)s.use<1 || ((int)s.use>(int)BuildTool.SolarArray && s.use!=BuildTool.Warehouse && !Recreation.Park(s.use) && !UtilityReserve.IsStore(s.use) && s.use!=BuildTool.Reclamation && !CityHarbor.NewPier(s.use)))
                 throw new ArgumentException("Invalid building");
             if (UtilityReserve.IsStore(s.use) && (s.reserve<0 || s.reserve>UtilityReserve.Capacity(s.use) || (uint)s.storageMode>2)) throw new ArgumentException("Invalid utility reserve");
             if (s.use==BuildTool.Warehouse && ((uint)s.cargo>4 || (uint)s.warehouseMode>3 || s.stock<0 || s.stock>Warehousing.Capacity)) throw new ArgumentException("Invalid warehouse");

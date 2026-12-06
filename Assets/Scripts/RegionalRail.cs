@@ -16,7 +16,7 @@ namespace CityFoundry
         const int Party = 6;
         const float Speed = 12;
         public enum Service { Mixed, Passenger, Freight }
-        [Serializable] public sealed class Platform
+        [Serializable] public sealed class Platform : FreightTerminal
         {
             public Vector2Int cell;
             public string name;
@@ -24,19 +24,8 @@ namespace CityFoundry
             public int tourNumber,admissionIncome;
             public SightseeingTrip tour;
             public string Label=>string.IsNullOrWhiteSpace(name)?$"Station {cell.x}, {cell.y}":name;
-            public int crops, goods, visitors;
-            public Cargo order;
-            public int[] otherInputs=new int[3];
-            public int Stock(Cargo cargo)=>cargo==Cargo.Goods?goods:cargo==Cargo.Crops?crops:otherInputs[(int)cargo-1];
-            public void Adjust(Cargo cargo,int amount)
-            {
-                if (cargo==Cargo.Goods) goods+=amount;
-                else if (cargo==Cargo.Crops) crops+=amount;
-                else otherInputs[(int)cargo-1]+=amount;
-            }
-            public int[] outbound = new int[5];
+            public int visitors;
             public float visitTime;
-            public int WaitingCargo => Total(outbound);
         }
         [Serializable] public sealed class Snapshot
         {
@@ -78,13 +67,6 @@ namespace CityFoundry
         public int Connected => platforms.Count;
         public IReadOnlyList<Platform> Platforms => platforms;
         public RegionalRail() { Schedule(null); }
-
-        static int Total(int[] stock)
-        {
-            int total=0;
-            foreach (int amount in stock) total+=amount;
-            return total;
-        }
 
         public void Reconnect(Dictionary<Vector2Int,Vector2Int> parents, IReadOnlyList<Vector2Int> stations)
         {

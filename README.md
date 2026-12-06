@@ -6,6 +6,16 @@ Zoning extends up to four cells deep on each side of a street. Interior lots sha
 
 The western interstate carries through traffic in both directions. Its diamond interchange leads to a permanent 36-metre access road. Extend that road or cross it to connect city streets. Visiting vehicles follow connected streets, turn back, and return to the highway. Fully serviced buildings attract trips to their frontage.
 
+## Waterfront transport
+
+Open **Tab → Transit → Waterfront & piers** to build on the eastern shore. The waterfront panel shows service, lifetime ridership, freight and tourist receipts. Use **City files → Example · Gull Harbor** to try a working port. Press **Space** to start its clock.
+
+- A **ferry pier** costs $1,100. Two accessible piers start a 12-seat coastal ferry. Residents walk up to 38 m at either end of a journey and pay $2 when they board. Free-fare districts cover the ticket. Existing landmark docks can serve as ferry stops.
+- A **cargo pier** costs $3,200. Give it a clear road connection and choose crops, timber, ore or crude in the waterfront panel. Each call lands up to six crates of the chosen material and six crates of finished goods, subject to storage. Factories, shops and warehouses buy landed supplies through the road network. Local producers can stage up to 16 crates per pier for export. The next monthly trade statement pays for shipments that reached outside waters.
+- A **cruise terminal** costs $4,200. Each call brings 16 tourists and earns $5 per guest. A shore party can walk up to 72 m to a park or landmark, pay its admission and return to the ship. Landing fees and admissions appear in tourism income.
+
+Keep a clear approach within 18 m of the landward end of each pier. Passenger terminals can use a street or footpath. Cargo terminals need a street with a round trip to their customers.
+
 ## Try Juniper Square
 
 Open **Tab → City files → Example · Juniper Square** for a playable town with 16 residents, a bus line, a walking path, a signalized junction and working utilities. The example opens paused. **Space** runs the city. New cities still open on the undeveloped coastal map.

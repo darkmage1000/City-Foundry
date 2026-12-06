@@ -8,11 +8,12 @@ namespace CityFoundry
     {
         public CityBuses.Line Line;
         public PassengerRail Rail;
+        public CityHarbor Ferry;
         public RailShuttle Train;
         public Vector2Int Board,Alight;
-        public string ServiceName=>Train!=null ? "the train" : Line.Name;
-        public Vector3 Position=>Train!=null ? Train.Position : Line.Position;
-        public Vector3 Arrival=>Train!=null ? RoadNetwork.World(Alight) : Line.Stops[To];
+        public string ServiceName=>Ferry!=null ? "the ferry" : Train!=null ? "the train" : Line.Name;
+        public Vector3 Position=>Ferry!=null ? Ferry.Data.ferry.position : Train!=null ? Train.Position : Line.Position;
+        public Vector3 Arrival=>Ferry!=null ? Exit[0] : Train!=null ? RoadNetwork.World(Alight) : Line.Stops[To];
         public int From, To;
         public List<Vector3> Approach, Exit;
         public RideStage Stage;
@@ -207,6 +208,7 @@ namespace CityFoundry
         public static void Abandon(TransitRide ride)
         {
             if (ride==null) return;
+            if (ride.Ferry!=null) { ride.Ferry.Cancel(ride); return; }
             if (ride.Rail!=null) { ride.Rail.Cancel(ride); return; }
             if (ride.Stage==RideStage.Riding) ride.Line.Riders--;
             ride.Line.Tickets.Remove(ride); ride.Stage=RideStage.Cancelled;

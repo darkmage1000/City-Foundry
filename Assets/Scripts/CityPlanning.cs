@@ -37,6 +37,7 @@ namespace CityFoundry
             linkDrawing.Preview(linkStart,point,allowed && (!linkStart.HasValue || budget.Cash>=LinkCost(linkStart.Value,point.Value)));
         }
 
+        HarborDrawing harborDrawing;
         void StartPlanning()
         {
             budget.Quality.Bind(roads,trafficSurvey);
@@ -51,7 +52,8 @@ namespace CityFoundry
             traffic.Events=budget.Events;
             traffic.Services=world.Fleet;
             safety.Fleet=sanitation.Fleet=world.Fleet;
-            traffic.Buses=buses;
+            traffic.Buses=buses; traffic.Harbor=world.Harbor;
+            harborDrawing=new HarborDrawing(transform,mapMaterial);
             traffic.Signals=world.Signals;
             traffic.Tourism=budget.Tourism;
             world.Signals.Time=clock.Elapsed;
@@ -63,6 +65,7 @@ namespace CityFoundry
         void RefreshPlanningNetwork()
         {
             budget.CheckEventVenue(zoning.Marked);
+            world.Harbor.Bind(zoning,traffic.Streets); harborDrawing.Draw(world.Harbor);
             world.Fleet.Bind(traffic.Streets,zoning.Marked);
             world.RailCargo.Bind(zoning.Rail,zoning.Marked);
             world.RailPeople.Bind(zoning.Rail,traffic.Streets.Feet);
@@ -237,6 +240,11 @@ namespace CityFoundry
                 case PlanningAction.NextCrossing: hud.CrossingIndex++; FocusCrossing(); break;
                 case PlanningAction.StationOperations: ChangePlan(PlanningView.StationOperations); break;
                 case PlanningAction.BeginBranch: ChangePlan(PlanningView.Closed); BeginRegionalBranch(); break;
+                case PlanningAction.Harbor: ChangePlan(PlanningView.Harbor); break;
+                case PlanningAction.PlacePier:
+                    ChangePlan(PlanningView.Closed); SetTool(hud.HarborTool); mapCamera.FocusAt(new Vector3(71,0,0)); break;
+                case PlanningAction.LocatePier:
+                    ChangePlan(PlanningView.Closed); mapCamera.FocusAt(hud.HarborPoint); break;
                 case PlanningAction.RailDesk: ChangePlan(PlanningView.RailDesk); break;
                 case PlanningAction.RailMap:
                     ChangePlan(PlanningView.RailMap);
@@ -272,6 +280,7 @@ namespace CityFoundry
                 case PlanningAction.PlaceWarehouse: ChangePlan(PlanningView.Closed); SetTool(BuildTool.Warehouse); break;
                 case PlanningAction.LocateWarehouse:
                     if (hud.Stockroom!=null) { ChangePlan(PlanningView.Closed); mapCamera.FocusAt(hud.Stockroom.Center); SetTool(BuildTool.Warehouse); } break;
+                case PlanningAction.HarborTown: LoadHarborTown(); break;
                 case PlanningAction.CrossingTown: LoadCrossingTown(); break;
                 case PlanningAction.FreightTown: LoadFreightTown(); break;
                 case PlanningAction.Dispatch: ChangePlan(PlanningView.Dispatch); break;
@@ -386,7 +395,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
                 ChangePlan(hud.Planning switch {
-                    PlanningView.Crossings=>PlanningView.StationOperations, PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
+                    PlanningView.Harbor=>PlanningView.Transit, PlanningView.Crossings=>PlanningView.StationOperations, PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
                     PlanningView.Ruler=>PlanningView.Statistics, PlanningView.Plume=>PlanningView.Calendar, PlanningView.Coverage=>PlanningView.Dispatch, PlanningView.PropertyMap or PlanningView.PropertyCare=>PlanningView.Register, PlanningView.WaterMap=>PlanningView.Reserves, PlanningView.RailMap=>PlanningView.RailDesk, PlanningView.Resources=>PlanningView.Logistics, PlanningView.FollowCrew=>PlanningView.Dispatch, PlanningView.Traffic=>PlanningView.Statistics, _ when hud.QualityMap=>PlanningView.Environment, _=>PlanningView.Closed });
                 return;
             }

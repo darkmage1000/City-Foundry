@@ -143,7 +143,7 @@ namespace CityFoundry
         int completedCount;
         public readonly CityRail Rail = new();
         public int PeakSize { get; private set; }
-        readonly int[] completed = new int[(int)BuildTool.Reclamation + 1];
+        readonly int[] completed = new int[(int)BuildTool.CruisePier + 1];
         public bool Unlocked(BuildTool tool) => PeakSize >= CityProjects.For(tool).Milestone;
         public int Count(BuildTool use) => completed[(int)use];
 
@@ -262,6 +262,11 @@ namespace CityFoundry
 
         public BuildingLot ProjectSite(BuildTool tool, Vector2Int cell, RoadNetwork roads)
         {
+            if (CityHarbor.NewPier(tool))
+            {
+                var quay=CityHarbor.Site(tool,cell);
+                return quay!=null && roads.Land.Owns(CityHarbor.Door(quay)) && Fits(quay,roads,-1,false,true)?quay:null;
+            }
             if (!Unlocked(tool)) return null;
             var lot = CityProjects.Site(tool, cell);
             return lot != null && Fits(lot, roads, -1, false, tool == BuildTool.Dock) ? lot : null;
@@ -276,7 +281,7 @@ namespace CityFoundry
         public bool MarkField(BuildingLot lot, BuildTool use, float now, RoadNetwork roads)
         {
             if (lot == null || !lot.Remote) return false;
-            if (CityProjects.IsProject(use))
+            if (CityProjects.IsProject(use) || CityHarbor.NewPier(use))
             {
                 var site = ProjectSite(use, RoadNetwork.Snap(lot.Center), roads);
                 if (site == null || site.Center != lot.Center || site.HalfWidth != lot.HalfWidth || site.HalfDepth != lot.HalfDepth) return false;
@@ -292,7 +297,7 @@ namespace CityFoundry
         public bool Mark(BuildingLot lot, BuildTool use, float now, float buildTimeFactor = 1)
         {
             if (use==BuildTool.Layout || use==BuildTool.Walkway || use == BuildTool.Bulldoze || use==BuildTool.RemoveStreet || use == BuildTool.ReplaceRoad || use == BuildTool.Land || use == BuildTool.Pollution || use == BuildTool.Sanitation || (use == BuildTool.Incinerator && PeakSize < CitySanitation.UnlockSize)) return false;
-            if (CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
+            if (CityHarbor.NewPier(use) || CityProjects.IsProject(use) || CityRail.IsTool(use) || use == BuildTool.Road || lot == null || !lot.Accepts(use) || !available.Remove(lot)) return false;
             lot.Mark(use, now, buildTimeFactor);
             marked.Add(lot);
             return true;

@@ -4,7 +4,7 @@ namespace CityFoundry
 {
     internal enum BuildTool { Road, Residential, Commercial, Industrial, Power, Water, Sewage, Line, Trench, Park, Values,
         Firehouse, Police, Clinic, Cemetery, Safety, Elementary, Middle, High, College, Education,
-        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land, ReplaceRoad, Apartments, ShoppingCenter, WindTurbine, SolarArray, Bulldoze, RemoveStreet, Walkway, Warehouse, Layout, StreetEdit, Playground, SportsCourt, Plaza, Garden, Battery, WaterTower, Reclamation, ZoneBatch, Redevelop }
+        Statue, Dock, Museum, Stadium, Airport, LaunchPad, Track, RailStation, Sanitation, Landfill, Incinerator, People, Office, OfficeTower, Farm, Logging, Mine, OilField, Pollution, Land, ReplaceRoad, Apartments, ShoppingCenter, WindTurbine, SolarArray, Bulldoze, RemoveStreet, Walkway, Warehouse, Layout, StreetEdit, Playground, SportsCourt, Plaza, Garden, Battery, WaterTower, Reclamation, ZoneBatch, Redevelop, FerryPier, CargoPier, CruisePier }
 
     public sealed partial class RoadSandbox : MonoBehaviour
     {
@@ -132,6 +132,7 @@ namespace CityFoundry
             if (cityDelta > 0)
             {
                 traffic.Step(cityDelta,residents);
+                harborDrawing.Draw(this.world.Harbor);
                 residentDrawing.Pose(residents);
                 railDrawing.DrawTrains(zoning.Rail);
             }
@@ -367,7 +368,7 @@ namespace CityFoundry
             inspectionPoint = world;
             BuildingLot lot = world.HasValue ? zoning.At(world.Value) : null;
             if (lot != null && !lot.Accepts(tool)) lot = null;
-            bool project = CityProjects.IsProject(tool);
+            bool project = CityProjects.IsProject(tool) || CityHarbor.NewPier(tool);
             if (world.HasValue && (project || (lot == null && (Renewables.Generator(tool) || UtilityReserve.IsStore(tool)))))
             {
                 Vector2Int cell = RoadNetwork.Snap(world.Value);
@@ -685,6 +686,7 @@ namespace CityFoundry
             if (tool == BuildTool.Track) return !anchor.HasValue ? "Track · Click to start a straight run" :
                 valid ? "Click to lay track · Esc cancels" : "Choose a clear run along either grid axis";
             if (tool == BuildTool.RailStation) return "Station · Place on track within 18 m of a street for freight and visitors";
+            if (CityHarbor.NewPier(tool)) return CityHarbor.Name(tool)+" · Click the eastern shoreline near a street";
             if (CityProjects.IsProject(tool))
                 return CityProjects.For(tool).Name + (tool == BuildTool.Dock ? " · Click the eastern shoreline" : " · Click clear ground inside the grid");
             if (CitySanitation.IsView(tool)) return tool == BuildTool.Sanitation || hoverLot?.Zoned == true
@@ -859,6 +861,6 @@ namespace CityFoundry
             }
         }
 
-        void OnDestroy() { Shader.SetGlobalFloat(NightTint,0); civic?.Dispose(); sky?.Dispose(); fleetDrawing?.Dispose(); hud.Dispose(); residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
+        void OnDestroy() { Shader.SetGlobalFloat(NightTint,0); harborDrawing?.Dispose(); civic?.Dispose(); sky?.Dispose(); fleetDrawing?.Dispose(); hud.Dispose(); residentDrawing?.Dispose(); railDrawing?.Dispose(); linkDrawing?.Dispose(); traffic?.Dispose(); interstate?.Dispose(); map?.Dispose(); roadDrawing?.Dispose(); zoneDrawing?.Dispose(); }
     }
 }

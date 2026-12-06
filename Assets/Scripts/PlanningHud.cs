@@ -4,9 +4,9 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal enum PlanningView { Closed, Districts, Transit, Statistics, Paint, Stops, Traffic, Files, Environment, Noise, Happiness, Levels, LineMap, Dispatch, FollowCrew, Logistics, Resources, Street, Calendar, RailDesk, RailMap, Reserves, WaterMap, Charter, Settings, Views, Register, PropertyMap, PropertyCare, Coverage, Plume, Ruler, StationOperations, Crossings }
+    internal enum PlanningView { Closed, Districts, Transit, Statistics, Paint, Stops, Traffic, Files, Environment, Noise, Happiness, Levels, LineMap, Dispatch, FollowCrew, Logistics, Resources, Street, Calendar, RailDesk, RailMap, Reserves, WaterMap, Charter, Settings, Views, Register, PropertyMap, PropertyCare, Coverage, Plume, Ruler, StationOperations, Crossings, Harbor }
     internal enum PlanningAction { None, Close, Districts, Transit, Statistics, Paint, Stops, Traffic,
-        AddDistrict, Policy, UndoPaint, UndoStop, OpenLine, ToggleLine, RemoveLine, FindTraffic, Files, Save, Load, NewCity, Environment, Noise, Happiness, Levels, ExampleTown, ShowLine, LocateBus, NextStop, Dispatch, FollowCrew, Practice, EmptyDump, PlayPause, Logistics, Resources, PlaceWarehouse, ZoneResource, FreightTown, LocateWarehouse, Street, UpdateStreet, ReverseStreet, SeeStreet, Calendar, BookEvent, CancelEvent, LocateEvent, RailDesk, RailMap, LocateTrain, NextPlatform, Reserves, ReservePolicy, FindReserve, WaterMap, Charter, ClaimGrant, FindEntry, Settings, Views, ResumeAuto, SaveView, RecallView, PhotoMode, PlantStreet, Register, PropertyMap, LocateProperty, PropertyCare, Coverage, NextGap, Plume, Ruler, ClearRuler, StationOperations, BeginBranch, CrossingTown, Crossings, NextCrossing }
+        AddDistrict, Policy, UndoPaint, UndoStop, OpenLine, ToggleLine, RemoveLine, FindTraffic, Files, Save, Load, NewCity, Environment, Noise, Happiness, Levels, ExampleTown, ShowLine, LocateBus, NextStop, Dispatch, FollowCrew, Practice, EmptyDump, PlayPause, Logistics, Resources, PlaceWarehouse, ZoneResource, FreightTown, LocateWarehouse, Street, UpdateStreet, ReverseStreet, SeeStreet, Calendar, BookEvent, CancelEvent, LocateEvent, RailDesk, RailMap, LocateTrain, NextPlatform, Reserves, ReservePolicy, FindReserve, WaterMap, Charter, ClaimGrant, FindEntry, Settings, Views, ResumeAuto, SaveView, RecallView, PhotoMode, PlantStreet, Register, PropertyMap, LocateProperty, PropertyCare, Coverage, NextGap, Plume, Ruler, ClearRuler, StationOperations, BeginBranch, CrossingTown, Crossings, NextCrossing, Harbor, PlacePier, LocatePier, HarborTown }
 
     internal sealed partial class RoadHud
     {
@@ -58,7 +58,7 @@ namespace CityFoundry
             GUI.Label(new Rect(x+478,y+14,246,24),$"{CityBudget.Money(budget.Cash)} treasury    ·    Month {budget.Month}",darkText);
             if (ToolButton(new Rect(x+730,y+14,74,28),"Close",false)) return PlanningAction.Close;
             if (ToolButton(new Rect(x+20,y+56,94,31),"Districts",Planning==PlanningView.Districts)) return PlanningAction.Districts;
-            if (ToolButton(new Rect(x+118,y+56,88,31),"Transit",Planning==PlanningView.Transit || Planning==PlanningView.RailDesk || Planning==PlanningView.StationOperations)) return PlanningAction.Transit;
+            if (ToolButton(new Rect(x+118,y+56,88,31),"Transit",Planning==PlanningView.Transit || Planning==PlanningView.Harbor || Planning==PlanningView.RailDesk || Planning==PlanningView.StationOperations)) return PlanningAction.Transit;
             if (ToolButton(new Rect(x+210,y+56,93,31),"Statistics",Planning==PlanningView.Statistics)) return PlanningAction.Statistics;
             if (ToolButton(new Rect(x+664,y+56,142,31),"City files",Planning==PlanningView.Files)) return PlanningAction.Files;
             if (ToolButton(new Rect(x+307,y+56,128,31),"Neighborhoods",Planning==PlanningView.Environment)) return PlanningAction.Environment;
@@ -72,6 +72,7 @@ namespace CityFoundry
             if (Planning==PlanningView.Charter) return DrawCharter(x,y);
             if (Planning==PlanningView.Reserves) return DrawReserves(x,y);
             if (Planning==PlanningView.StationOperations) return DrawStationOperations(x,y);
+            if (Planning==PlanningView.Harbor) return DrawHarbor(x,y);
             if (Planning==PlanningView.RailDesk) return DrawRailDesk(x,y);
             if (Planning==PlanningView.Calendar) return DrawCalendar(x,y);
             if (Planning==PlanningView.Street) return DrawStreet(x,y,traffic);
@@ -152,6 +153,7 @@ namespace CityFoundry
         PlanningAction DrawTransit(float x,float y,CityBuses buses,CityBudget budget)
         {
             var lines=buses.Lines;
+            if (ToolButton(new Rect(x+457,y+102,154,29),"Waterfront & piers",false)) return PlanningAction.Harbor;
             if (ToolButton(new Rect(x+617,y+102,186,29),"Rail services & fares",false)) return PlanningAction.RailDesk;
             GUI.Label(new Rect(x+22,y+103,230,21),$"BUS NETWORK    {lines.Count} / {CityBuses.MaxLines}",darkSmall);
             for (int i=0;i<lines.Count;i++)
@@ -162,7 +164,7 @@ namespace CityFoundry
             }
             if (lines.Count<CityBuses.MaxLines && ToolButton(new Rect(x+20,y+379,224,33),"+  Draw a bus line",false)) return PlanningAction.Stops;
             float left=x+268;
-            GUI.Label(new Rect(left,y+105,350,28),$"Network fares this month   {CityBudget.Money(budget.PendingFares)}",darkText);
+            GUI.Label(new Rect(left,y+105,188,28),$"Fares this month   {CityBudget.Money(budget.PendingFares)}",darkText);
             if (lines.Count==0)
             {
                 GUI.Label(new Rect(left,y+159,513,24),"Place at least two stops on connected streets to open a loop.",darkText);

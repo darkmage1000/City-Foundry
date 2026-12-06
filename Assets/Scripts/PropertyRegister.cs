@@ -9,6 +9,7 @@ namespace CityFoundry
         public static readonly string[] Groups={"All properties","Needs attention","Housing","Workplaces","Civic sites"};
         public static string Name(BuildTool use)
         {
+            if (CityHarbor.NewPier(use)) return CityHarbor.Name(use);
             if (Recreation.Park(use) || CityProjects.IsProject(use)) return Recreation.Name(use);
             if (CityEducation.IsSchool(use)) return CityEducation.Name(use);
             if (CitySafety.IsStation(use)) return CitySafety.Name(use);

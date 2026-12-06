@@ -66,6 +66,7 @@ namespace CityFoundry
             BuildTool.Office => 1400, BuildTool.OfficeTower => 4800,
             BuildTool.Landfill => 1500, BuildTool.Incinerator => 12000,
             BuildTool.Track => 30, BuildTool.RailStation => 1500,
+            BuildTool.FerryPier=>1100,BuildTool.CargoPier=>3200,BuildTool.CruisePier=>4200,
             _ when CityProjects.IsProject(tool) => CityProjects.For(tool).Cost,
             BuildTool.Walkway => CityWalkways.Price, BuildTool.Line => 8, BuildTool.Trench => 12, BuildTool.Park => 1000,
             BuildTool.Firehouse => 4500, BuildTool.Police => 3500, BuildTool.Clinic => 4000, BuildTool.Cemetery => 2000,

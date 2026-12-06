@@ -23,6 +23,7 @@ namespace CityFoundry
         public Vector2Int[] stations,signals;
         public TrainData[] trains;
         public RegionalRail.Snapshot regionalRail;
+        public CityHarbor.State harbor;
         public LevelCrossings.State[] crossings;
         public double crossingDelay;
         public CityCharter.Saved charter;
@@ -126,7 +127,7 @@ namespace CityFoundry
         }
         [Serializable] internal sealed class Ticket
         {
-            public bool railway;
+            public bool railway,ferry;
             public int train;
             public Vector2Int board,alight;
             public int line,from,to; public bool free; public RideStage stage;
@@ -157,6 +158,7 @@ namespace CityFoundry
             public readonly CitySanitation Sanitation=new();
             public readonly RailFreight RailCargo=new();
             public readonly PassengerRail RailPeople;
+            public readonly CityHarbor Harbor;
             public readonly MunicipalFleet Fleet;
             public readonly CityEducation Education=new();
             public readonly Residents People=new();
@@ -167,6 +169,7 @@ namespace CityFoundry
             public World()
             {
                 Buses=new CityBuses(Budget);
+                Harbor=new CityHarbor(Budget); People.Harbor=Budget.Trade.Harbor=Harbor;
                 RailPeople=new PassengerRail(Budget); People.Rail=RailPeople;
                 Fleet=new MunicipalFleet(Safety,Sanitation);
                 Budget.Trade.Resources=new NaturalResources();
@@ -182,7 +185,7 @@ namespace CityFoundry
                 var ids=Zoning.Marked.Select((lot,i)=>(lot,i)).ToDictionary(p=>p.lot,p=>p.i);
                 data.hasTransitPricing=true; data.busFare=Buses.TicketPrice; data.railFare=RailPeople.TicketPrice;
                 data.railTrips=RailPeople.Completions; data.railBoardings=RailPeople.Boardings;
-                data.charter=Charter.Save();
+                data.charter=Charter.Save(); data.harbor=Harbor.Save();
                 data.events=Budget.Events.Save(ids);
                 data.railFreight=RailCargo.Save(Zoning.Rail,ids);
                 data.resources=Budget.Trade.Resources.Save();
@@ -218,6 +221,7 @@ namespace CityFoundry
             var streets=new StreetRoutes();
             w.Buses.Restore(this,w.Roads,w.Zoning,streets);
             w.RailPeople.Bind(w.Zoning.Rail,streets.Feet);
+            w.Harbor.Restore(harbor); w.Harbor.Bind(w.Zoning,streets);
             if (hasTransitPricing) { w.Buses.TicketPrice=Mathf.Clamp(busFare,0,8); w.RailPeople.TicketPrice=Mathf.Clamp(railFare,0,8); }
             w.RailPeople.Completions=railTrips; w.RailPeople.Boardings=railBoardings;
             w.People.Buses=w.Buses; w.People.Night=w.Clock.Night;

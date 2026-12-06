@@ -43,7 +43,7 @@ namespace CityFoundry
                     Border(outlines, lot, Tint(percent > 100 ? 0x087a52 : percent < 100 ? 0xbe5d40 : 0xe8cd83), .34f, .23f);
                 }
             }
-            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool!=BuildTool.Layout && tool!=BuildTool.Walkway && tool != BuildTool.Bulldoze && tool != BuildTool.ReplaceRoad && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
+            else if (tool != BuildTool.People && tool != BuildTool.Sanitation && !CityHarbor.NewPier(tool) && !CityProjects.IsProject(tool) && !CityRail.IsTool(tool) && tool!=BuildTool.Layout && tool!=BuildTool.Walkway && tool != BuildTool.Bulldoze && tool != BuildTool.ReplaceRoad && tool != BuildTool.Road && tool != BuildTool.Safety && tool != BuildTool.Education && !UtilityLinks.IsLink(tool))
                 foreach (var lot in zoning.Available)
                     if (lot.Accepts(tool)) Border(outlines, lot, ZoneColor(tool, Outline), Waterfront.Required(tool) ? .24f : .105f, .065f);
             if (CitySanitation.IsView(tool))
@@ -63,7 +63,7 @@ namespace CityFoundry
                 Supply selected = tool == BuildTool.Line ? Supply.Power : tool == BuildTool.Trench ? Supply.Water | Supply.Sewage : CityServices.Service(tool);
                 foreach (var lot in zoning.Marked)
                 {
-                    if (!lot.Completed || lot.Use == BuildTool.Landfill || Recreation.Park(lot.Use) || CityProjects.IsProject(lot.Use)) continue;
+                    if (!lot.Completed || lot.Use == BuildTool.Landfill || Recreation.Park(lot.Use) || CityHarbor.NewPier(lot.Use) || CityProjects.IsProject(lot.Use)) continue;
                     if (CityServices.IsFacility(lot.Use) && lot.Use != tool) continue;
                     if (lot.Use == BuildTool.Incinerator && selected != Supply.Power) continue;
                     bool supplied = (lot.Supply & selected) == selected;
@@ -227,6 +227,7 @@ namespace CityFoundry
             else if (CitySanitation.IsFacility(lot.Use)) WasteDrawing.Draw(buildings,lot);
             else if (lot.Use == BuildTool.Park) DrawPark(lot);
             else if (Recreation.Park(lot.Use)) RecreationDrawing.Draw(buildings,lot);
+            else if (CityHarbor.NewPier(lot.Use)) HarborDrawing.Pier(buildings,lot);
             else if (CityProjects.IsProject(lot.Use)) ProjectDrawing.Draw(buildings, lot);
             else if (CitySafety.IsStation(lot.Use)) DrawStation(lot);
             else if (lot.Use==BuildTool.Warehouse) Warehousing.Draw(buildings,lot);

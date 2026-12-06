@@ -54,7 +54,7 @@ namespace CityFoundry
                     speed=p.MovingSpeed,steps=p.Steps.Select(s=>new CitySave.Step(s)).ToArray(),hasTicket=p.Ticket!=null };
                 if (!c.hasTicket) continue;
                 var t=p.Ticket;
-                c.ticket=new CitySave.Ticket {railway=t.Train!=null,train=t.Train==null?-1:trainIds.IndexOf(t.Train),board=t.Board,alight=t.Alight,
+                c.ticket=new CitySave.Ticket {ferry=t.Ferry!=null,railway=t.Train!=null,train=t.Train==null?-1:trainIds.IndexOf(t.Train),board=t.Board,alight=t.Alight,
                     line=t.Line!=null && lineIds.TryGetValue(t.Line,out int line)?line:-1,from=t.From,to=t.To,free=t.Free,
                     stage=t.Stage,approach=t.Approach.ToArray(),exit=t.Exit.ToArray()};
             }
@@ -78,7 +78,16 @@ namespace CityFoundry
                 {
                     var t=c.ticket;
                     var line=t.line<0 ? null : buses.Lines[t.line];
-                    if (t.railway)
+                    if (t.ferry)
+                    {
+                        if (!Harbor.Serves(t.board) || !Harbor.Serves(t.alight) || t.stage==RideStage.Cancelled) p.ResetHome();
+                        else
+                        {
+                            p.Ticket=new TransitRide {Ferry=Harbor,Board=t.board,Alight=t.alight,Free=t.free,Stage=t.stage,Approach=t.approach.ToList(),Exit=t.exit.ToList()};
+                            if (t.stage!=RideStage.Exit) Harbor.Register(p.Ticket);
+                        }
+                    }
+                    else if (t.railway)
                     {
                         if ((uint)t.train>=zoning.Rail.Trains.Count || t.stage==RideStage.Cancelled) p.ResetHome();
                         else

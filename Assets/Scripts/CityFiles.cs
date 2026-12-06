@@ -117,6 +117,15 @@ namespace CityFoundry
             }
             catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not open example town. "+e.Message; }
         }
+        void LoadHarborTown()
+        {
+            try
+            {
+                pendingCity=ExampleTown.Harbor(); pendingFocus=new Vector3(74,0,0);
+                pendingYaw=20; pendingPitch=53; pendingZoom=54; ReloadMap();
+            }
+            catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not open Gull Harbor. "+e.Message; }
+        }
         void LoadCrossingTown()
         {
             try
@@ -168,6 +177,7 @@ namespace CityFoundry
             if (fileConfirm!=PlanningAction.None)
             {
                 string question=fileConfirm==PlanningAction.Load ? $"Load city {FileSlot} and replace the current session?" :
+                    fileConfirm==PlanningAction.HarborTown ? "Open Gull Harbor? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.CrossingTown ? "Open Founders Crossing? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.FreightTown ? "Open Cedar Junction? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.ExampleTown ? "Open Juniper Square? Unsaved changes to this session will be lost." :
@@ -187,6 +197,7 @@ namespace CityFoundry
                 if (occupied[FileSlot-1] && ToolButton(new Rect(x+201,y+306,150,35),"Load slot",false)) fileConfirm=PlanningAction.Load;
                 if (ToolButton(new Rect(x+357,y+306,230,35),"Example · Juniper Square",false)) fileConfirm=PlanningAction.ExampleTown;
                 if (ToolButton(new Rect(x+593,y+306,211,35),"Start new city",false)) fileConfirm=PlanningAction.NewCity;
+                if (ToolButton(new Rect(x+21,y+350,246,33),"Example · Gull Harbor",false)) fileConfirm=PlanningAction.HarborTown;
                 if (ToolButton(new Rect(x+593,y+350,211,33),"Founders Crossing",false)) fileConfirm=PlanningAction.CrossingTown;
                 if (ToolButton(new Rect(x+357,y+350,230,33),"Example · Cedar Junction",false)) fileConfirm=PlanningAction.FreightTown;
                 GUI.Label(new Rect(x+21,y+392,782,25),PlanMessage.Length>0?PlanMessage:"Cities reopen paused. F5 opens Save and F9 opens Load.",darkText);

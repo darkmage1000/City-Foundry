@@ -13,6 +13,7 @@ namespace CityFoundry
         const int StorageCapacity = 12;
         internal NaturalResources Resources;
         internal RegionalRail Regional;
+        internal CityHarbor Harbor;
         static readonly int[] BuyPrice = { 90, 90, 90, 90, 70 };
         static readonly int[] SellPrice = { 38, 38, 38, 38, 42 };
         public readonly int[] Made = new int[5], Local = new int[5], Imported = new int[5], Exported = new int[5], Stored = new int[5];
@@ -42,12 +43,11 @@ namespace CityFoundry
             foreach (var counts in new[] { Made, Local, Imported, Exported, Stored }) Array.Clear(counts, 0, counts.Length);
             ImportCost = ExportIncome = 0;
             IdleSources = IdleFactories = IdleShops = 0;
-            if (Regional!=null)
-                for (int i=0;i<Exported.Length;i++)
-                {
-                    Exported[i]=Regional.SettleExports(i);
-                    ExportIncome+=(long)Exported[i]*SellPrice[i];
-                }
+            for (int i=0;i<Exported.Length;i++)
+            {
+                Exported[i]=(Regional?.SettleExports(i)??0)+(Harbor?.SettleExports(i)??0);
+                ExportIncome+=(long)Exported[i]*SellPrice[i];
+            }
             var markets = new List<Market>();
             Market interstate = null;
             foreach (var lot in lots)
@@ -90,7 +90,7 @@ namespace CityFoundry
                         RecordIdle(factory);
                         continue;
                     }
-                    bool fed = TakeLocal(rawStock) || TakeStored(market,false) || RailInput(factory,streets,funds);
+                    bool fed = TakeLocal(rawStock) || TakeStored(market,false) || TerminalInput(factory,streets,funds);
                     if (!fed && market.First.InterstateFreight)
                         fed = Import((Cargo)((month - 1 + factory.Style) % 4), funds);
                     if (fed) Produce(factory, 2);
@@ -101,7 +101,7 @@ namespace CityFoundry
                 {
                     for (int unit=0;unit<UrbanDensity.Shops(shop.Use);unit++)
                     {
-                        if (TakeLocal(finishedStock) || TakeStored(market,true) || RailImport(shop,Cargo.Goods,streets,funds) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
+                        if (TakeLocal(finishedStock) || TakeStored(market,true) || TerminalImport(shop,Cargo.Goods,streets,funds) || (market.First.InterstateFreight && Import(Cargo.Goods,funds))) continue;
                         RecordIdle(shop); break;
                     }
                 }
@@ -112,18 +112,18 @@ namespace CityFoundry
             return ExportIncome - ImportCost;
         }
 
-        bool RailInput(BuildingLot factory,StreetRoutes streets,long funds)
+        bool TerminalInput(BuildingLot factory,StreetRoutes streets,long funds)
         {
-            if (Regional==null || Regional.Connected==0) return false;
             for (int i=0;i<(int)Cargo.Goods;i++)
-                if (RailImport(factory,(Cargo)i,streets,funds)) return true;
+                if (TerminalImport(factory,(Cargo)i,streets,funds)) return true;
             return false;
         }
-        bool RailImport(BuildingLot customer,Cargo item,StreetRoutes streets,long funds)
+        bool TerminalImport(BuildingLot customer,Cargo item,StreetRoutes streets,long funds)
         {
-            var platform=Regional?.Transfer(customer,streets,item,false);
+            FreightTerminal platform=(FreightTerminal)Regional?.Transfer(customer,streets,item,false) ?? Harbor?.Transfer(customer,streets,item,false);
             if (platform==null || !Import(item,funds)) return false;
             platform.Adjust(item,-1);
+            if (platform is CityHarbor.Port) Harbor.Data.imports++;
             return true;
         }
         bool TakeStored(Market market,bool finished)
@@ -158,7 +158,7 @@ namespace CityFoundry
                     {
                         for (int i=0;i<Math.Min(4,free);i++)
                         {
-                            if (!RailImport(site,site.WarehouseCargo,streets,funds) &&
+                            if (!TerminalImport(site,site.WarehouseCargo,streets,funds) &&
                                 !(market.First.InterstateFreight && Import(site.WarehouseCargo,funds))) break;
                             site.FreightStock++;
                         }
@@ -215,9 +215,9 @@ namespace CityFoundry
             int item=(int)cargo;
             while (lot.FreightStock>0)
             {
-                var platform=Regional?.Transfer(lot,streets,(Cargo)item,true);
+                FreightTerminal platform=(FreightTerminal)Regional?.Transfer(lot,streets,cargo,true) ?? Harbor?.Transfer(lot,streets,cargo,true);
                 if (platform==null) break;
-                int load=Math.Min(lot.FreightStock,RegionalRail.FreightLimit-platform.WaitingCargo);
+                int load=Math.Min(lot.FreightStock,platform.ExportCapacity-platform.WaitingCargo);
                 platform.outbound[item]+=load; lot.FreightStock-=load;
             }
             if (export)

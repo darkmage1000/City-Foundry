@@ -38,7 +38,10 @@ namespace CityFoundry
         public SightseeingTrip Excursion(Vector2Int station,int previous,Vector3? exact=null,BuildTool use=default)
         {
             if (!Platforms.ContainsKey(station)) return null;
-            var start=RoadNetwork.World(station);
+            return Excursion(RoadNetwork.World(station),previous,exact,use);
+        }
+        public SightseeingTrip Excursion(Vector3 start,int previous,Vector3? exact=null,BuildTool use=default)
+        {
             // Choose in lot order, rotating destinations on consecutive arrivals. For a site
             // with multiple entrances use the shortest pedestrian route from this platform.
             var options=new List<SightseeingTrip>();

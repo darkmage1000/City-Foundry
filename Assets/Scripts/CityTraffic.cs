@@ -153,6 +153,7 @@ namespace CityFoundry
         public CityEvents Events;
         public MunicipalFleet Services;
         public CityBuses Buses { get; set; }
+        public CityHarbor Harbor;
         readonly LaneTraffic lanes = new();
         public int WeatherSpeed { set=>lanes.WeatherSpeed=value; }
         public CitySignals Signals { set=>lanes.Signals=value; }
@@ -174,9 +175,11 @@ namespace CityFoundry
                     if (platform.tour!=null) lanes.AddWalker(platform.tour.Position);
                 Services?.AddTraffic(lanes);
                 Buses?.AddTraffic(lanes);
+                if (Harbor?.Data.tour!=null) lanes.AddWalker(Harbor.Data.tour.Position);
                 rail.Crossings.Update(rail,lanes,dt/steps);
                 rail.Advance(dt/steps,true);
                 MoveVehicles(dt/steps);
+                Harbor?.Advance(dt/steps);
                 Buses?.Step(dt/steps,lanes);
                 Services?.Step(dt/steps,lanes);
                 residents.Step(dt/steps,lanes);

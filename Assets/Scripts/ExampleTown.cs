@@ -6,6 +6,51 @@ namespace CityFoundry
 {
     internal static class ExampleTown
     {
+        public static CitySave.World Harbor()
+        {
+            var w=new CitySave.World(); w.Views.name="Gull Harbor";
+            var roads=w.Roads; var z=w.Zoning; var budget=w.Budget;
+            void Buy(BuildTool use,int price,Func<bool> place)
+            {
+                if (!budget.Purchase(use,price,place)) throw new InvalidOperationException("Harbor town placement: "+use);
+            }
+            void Street(Vector2Int a,Vector2Int b)=>Buy(BuildTool.Road,CityBudget.QuoteSpan(BuildTool.Road,new Road(a,b).Length),()=>roads.Place(a,b));
+            roads.Place(Interstate.Gate,Interstate.StarterEnd,starterGrant:true);
+            Street(new(14,-14),new(14,-2)); Street(new(16,2),new(16,14));
+            Street(new(16,14),new(18,14)); Street(new(18,14),new(18,16));
+            z.Survey(roads);
+            void Pier(BuildTool kind,int row)
+            {
+                var key=RoadNetwork.Snap(new Vector3(CoastalMap.Coast(row*4),0,row*4));
+                Buy(kind,CityBudget.UnitPrice(kind),()=>z.MarkField(z.ProjectSite(kind,key,roads),kind,0,roads));
+            }
+            Pier(BuildTool.FerryPier,-10); Pier(BuildTool.FerryPier,10); Pier(BuildTool.CargoPier,-5); Pier(BuildTool.CruisePier,5);
+            BuildingLot Site(BuildTool kind,float x,float row)
+            {
+                var point=new Vector3(x,0,row*4);
+                var lot=z.Available.Where(l=>l.Accepts(kind)).OrderBy(l=>(l.Center-point).sqrMagnitude).First();
+                Buy(kind,CityBudget.UnitPrice(kind),()=>z.Mark(lot,kind,0)); return lot;
+            }
+            Site(BuildTool.Water,68,16); Site(BuildTool.Sewage,68,14); Site(BuildTool.Power,51,-14);
+            var from=RoadNetwork.World(new Vector2Int(14,-2)); var to=RoadNetwork.World(new Vector2Int(16,2));
+            foreach (var link in new[]{BuildTool.Line,BuildTool.Trench})
+                Buy(link,CityBudget.QuoteSpan(link,Vector3.Distance(from,to)),()=>z.Links.Place(link,from,to,roads.Land));
+            Site(BuildTool.Residential,59,10); Site(BuildTool.Residential,59,9); Site(BuildTool.Residential,59,11);
+            Site(BuildTool.Commercial,51,-10); Site(BuildTool.Commercial,51,-11);
+            Site(BuildTool.Garden,59,5).PropertyName="Mariners’ Gardens";
+            Site(BuildTool.Industrial,51,-5); Site(BuildTool.Farm,51,-3);
+            var warehouse=Site(BuildTool.Warehouse,51,-7);
+            warehouse.WarehouseCargo=Cargo.Ore; warehouse.BuyReserve=true;
+            z.Grow(15);
+            var streets=new StreetRoutes(); streets.Rebuild(roads,z); w.Harbor.Bind(z,streets);
+            w.Harbor.Data.ports.First(p=>p.kind==BuildTool.CargoPier).order=Cargo.Ore;
+            w.People.Buses=w.Buses; w.People.Refresh(z,roads,streets,false);
+            budget.Assess(z.Marked); w.Demand.Assess(z,w.People);
+            // Start just before the first ocean arrivals, with commuters already traveling.
+            for (int i=0;i<285;i++) { w.Harbor.Advance(.1f); w.People.Step(.1f); }
+            return w;
+        }
+
         public static CitySave.World Crossing()
         {
             var w=Create(); w.Views.name="Founders Crossing";

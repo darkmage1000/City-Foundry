@@ -50,7 +50,7 @@ namespace CityFoundry
                 {
                     if (Ticket.Stage==RideStage.Waiting) return "Waiting for "+Ticket.ServiceName;
                     if (Ticket.Stage==RideStage.Riding) return "Riding "+Ticket.ServiceName;
-                    return Ticket.Train==null?"Walking to the bus stop":"Walking to the rail station";
+                    return Ticket.Ferry!=null?"Walking to the ferry pier":Ticket.Train==null?"Walking to the bus stop":"Walking to the rail station";
                 }
                 if (Purpose==Errand.Park && Ticket==null) return Traveling ? "Heading to "+(Target!=null?Recreation.Name(Target.Use):"the park") : Site.Use==BuildTool.Park?"Visiting the park":"Visiting "+Recreation.Name(Site.Use);
                 if (Traveling && CarSite!=null && Target!=null && Purpose!=Errand.Walk) return "Walking to "+(Purpose==Errand.Home ? "home" : Purpose==Errand.Work ? "work" : "the shop");
@@ -92,6 +92,7 @@ namespace CityFoundry
         int serial, siteSerial;
         StreetRoutes routes;
         public PassengerRail Rail;
+        public CityHarbor Harbor;
         public CityBuses Buses { get; set; }
         public bool Night { get; set; }
 
@@ -214,9 +215,12 @@ namespace CityFoundry
             bool chooseRail=train!=null && (bus==null || CityBuses.WalkLength(train.Approach)+CityBuses.WalkLength(train.Exit)
                 +(train.Free?0:Rail.TicketPrice) <= CityBuses.WalkLength(bus.Approach)+CityBuses.WalkLength(bus.Exit)+(bus.Free?0:Buses.TicketPrice)+5f);
             var ride=chooseRail?train:bus;
+            var ferry=Harbor?.Find(from,to,routes);
+            if (ferry!=null && (ride==null || CityBuses.WalkLength(ferry.Approach)+CityBuses.WalkLength(ferry.Exit)+(ferry.Free?0:CityHarbor.Fare)
+                <=CityBuses.WalkLength(ride.Approach)+CityBuses.WalkLength(ride.Exit)+(ride.Free?0:chooseRail?Rail.TicketPrice:Buses.TicketPrice))) ride=ferry;
             if (reserve && ride!=null)
             {
-                if (chooseRail) Rail.Register(ride); else ride.Line.Tickets.Add(ride);
+                if (ride.Ferry!=null) Harbor.Register(ride); else if (chooseRail) Rail.Register(ride); else ride.Line.Tickets.Add(ride);
             }
             return ride;
         }
@@ -230,7 +234,7 @@ namespace CityFoundry
                 if (foot!=null) { r.Target=to; r.Purpose=purpose; StartStreetWalk(r,foot,to); return true; }
 
             }
-            if ((Buses!=null || Rail!=null) && r.CarSite==r.Home)
+            if ((Buses!=null || Rail!=null || Harbor!=null) && r.CarSite==r.Home)
             {
                 var ride=FindTransit(r.Site,to,true);
                 if (ride!=null)

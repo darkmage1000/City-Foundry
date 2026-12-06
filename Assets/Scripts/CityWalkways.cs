@@ -103,6 +103,8 @@ namespace CityFoundry
         }
         public readonly Dictionary<Vector2Int,UtilitySpan> Platforms=new();
         public readonly Dictionary<Vector2Int,Vector3> FreightEntrances=new();
+        public readonly Dictionary<Vector2Int,UtilitySpan> PierWalks=new();
+        public readonly Dictionary<Vector2Int,Vector3> PierRoads=new();
         public void Rebuild(RoadNetwork roads,CityWalkways paths,List<Vector3>[] streetPoints,LotZoning zoning=null)
         {
             graph.Clear(); cache.Clear(); hasPaths=paths.Paths.Count>0;
@@ -133,11 +135,11 @@ namespace CityFoundry
                 }
                 edges.Add(edge);
             }
-            Platforms.Clear(); FreightEntrances.Clear();
+            Platforms.Clear(); FreightEntrances.Clear(); PierWalks.Clear(); PierRoads.Clear();
             sights.Clear();
             if (zoning!=null)
             {
-                if (zoning.Rail.Stations.Count>0) ConnectSights(zoning,roads,edges);
+                ConnectSights(zoning,roads,edges);
                 ConnectPlatforms(zoning,roads,edges,streetPoints);
             }
             foreach (var e in edges)
@@ -154,9 +156,9 @@ namespace CityFoundry
         void ConnectPlatforms(LotZoning zoning,RoadNetwork roads,List<Edge> edges,List<Vector3>[] streetPoints)
         {
             var links=new List<Edge>();
-            foreach (var station in zoning.Rail.Stations)
+            void Connect(Vector2Int station,Vector3 platform,BuildingLot pier,Dictionary<Vector2Int,UtilitySpan> walks,Dictionary<Vector2Int,Vector3> curbs)
             {
-                var platform=RoadNetwork.World(station); Edge winner=null; Vector3 entrance=default;
+                Edge winner=null; Vector3 entrance=default;
                 float nearest=18f, roadDistance=18f; int freightRoad=-1; Vector3 freightCurb=default;
                 foreach (var edge in edges)
                 {
@@ -168,7 +170,7 @@ namespace CityFoundry
                         float length=axis.magnitude; if ((length>=nearest && (edge.RoadIndex<0 || length>=roadDistance)) || length<.1f) continue;
                         var strip=new BuildingLot((platform+p)*.5f,axis.normalized,Vector3.Cross(Vector3.up,axis.normalized),length*.5f,halfDepth:.26f);
                         bool blocked=false;
-                        foreach (var site in zoning.Marked) if (strip.Overlaps(site)) { blocked=true; break; }
+                        foreach (var site in zoning.Marked) if (site!=pier && strip.Overlaps(site)) { blocked=true; break; }
                         if (blocked) continue;
                         foreach (var road in roads.Segments) if (!road.Profile.Frontage && strip.Blocks(road)) { blocked=true; break; }
                         if (blocked) continue;
@@ -179,13 +181,16 @@ namespace CityFoundry
                 }
                 if (freightRoad>=0)
                 {
-                    FreightEntrances[station]=freightCurb;
+                    curbs[station]=freightCurb;
                     streetPoints[freightRoad].Add(freightCurb);
                 }
-                if (winner==null) continue;
-                winner.Nodes.Add(entrance); Platforms[station]=new UtilitySpan(entrance,platform);
+                if (winner==null) return;
+                winner.Nodes.Add(entrance); walks[station]=new UtilitySpan(entrance,platform);
                 links.Add(new Edge {A=entrance,B=platform,Nodes=new List<Vector3>{entrance,platform}});
             }
+            foreach (var station in zoning.Rail.Stations) Connect(station,RoadNetwork.World(station),null,Platforms,FreightEntrances);
+            foreach (var pier in zoning.Marked)
+                if (pier.Completed && CityHarbor.IsPier(pier.Use)) Connect(RoadNetwork.Snap(pier.Center),CityHarbor.Door(pier),pier,PierWalks,PierRoads);
             edges.AddRange(links);
         }
         Dictionary<Vector2Int,Link> From(Vector2Int start)

@@ -113,6 +113,7 @@ namespace CityFoundry
         public static string Status(BuildingLot lot)
         {
             if (CitySanitation.IsFacility(lot.Use)) return CitySanitation.Describe(lot);
+            if (CityHarbor.NewPier(lot.Use)) return CityHarbor.Name(lot.Use)+" · City hall / Transit for service";
             if (CityProjects.IsProject(lot.Use)) return "Landmark open";
             if (Recreation.Park(lot.Use)) return Recreation.Name(lot.Use)+" open";
             if (UtilityReserve.IsStore(lot.Use)) return UtilityReserve.Status(lot);
