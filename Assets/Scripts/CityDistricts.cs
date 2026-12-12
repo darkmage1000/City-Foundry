@@ -24,7 +24,7 @@ namespace CityFoundry
         public static readonly LocalPolicy[] Policies={LocalPolicy.Recycling,LocalPolicy.WaterMeters,LocalPolicy.AirFilters,LocalPolicy.SmokeAlarms,LocalPolicy.FreeFares,
             LocalPolicy.Insulation,LocalPolicy.HealthOutreach,LocalPolicy.HousingRelief};
         public static readonly string[] PolicyNames={"Recycling collection","Water meters","Industrial air filters","Home smoke alarms","Free transit","Home insulation","Clinic outreach","Housing tax relief"};
-        public static readonly string[] Effects={"Half the garbage from zoned lots","Save one water and sewer unit on lots using 2+","Cut industrial emissions by 40%","Halve the fire risk in homes","Waive bus and rail fares for trips starting here",
+        public static readonly string[] Effects={"Half the garbage from zoned lots","Save one water and sewer unit on lots using 2+","Cut industrial emissions by 40%","Halve the fire risk in homes","Waive transit fares for trips starting here",
             "Avoid extra residential power use in heat or cold","Reduce illness risk at home by 35%","Reduce the taxable value of homes by 20%"};
         // Charged per completed, eligible property each simulation month.
         public static int Rate(LocalPolicy policy) => policy switch {

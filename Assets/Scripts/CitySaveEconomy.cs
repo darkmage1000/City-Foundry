@@ -7,7 +7,7 @@ namespace CityFoundry
     internal sealed partial class CityBudget
     {
         internal CitySave.Finances Save()=>new() {
-            balance=Cash,net=LastNet,upkeep=Upkeep,month=Month,elapsed=elapsed,accrued=accrued,
+            ledger=Ledger.Copy(),balance=Cash,net=LastNet,upkeep=Upkeep,month=Month,elapsed=elapsed,accrued=accrued,
             fares=PendingFares,lastFares=LastFares,funding=Funding.Save(),rates=rates.ToArray(),loans=loanBalances.ToArray(),
             receipts=purchases.Reverse().Select(p=>new CitySave.Receipt {use=p.tool,account=p.account,price=p.cost,upkeep=p.upkeep}).ToArray()
         };
@@ -17,6 +17,13 @@ namespace CityFoundry
                 s.rates.Any(n=>n<0 || n>MaxRate) || s.loans.Any(n=>n<=0 || n>LoanAmount))
                 throw new ArgumentException("Invalid city finances");
             Cash=s.balance; LastNet=s.net; Upkeep=s.upkeep; Month=s.month; elapsed=s.elapsed; accrued=s.accrued;
+            if (s.ledger?.current!=null && s.ledger.past!=null) Ledger=s.ledger.Copy();
+            else
+            {
+                Ledger=new CityLedger { current=new CashMonth {number=Month,opening=Cash} };
+                // Earlier saves carry an accrued net without itemized tax shares.
+                Ledger.taxShare=Math.Max(0,accrued);
+            }
             PendingFares=s.fares; LastFares=s.lastFares; s.rates.CopyTo(rates,0);
             loanBalances.AddRange(s.loans); Debt=loanBalances.Sum();
             Funding.Restore(s.funding);

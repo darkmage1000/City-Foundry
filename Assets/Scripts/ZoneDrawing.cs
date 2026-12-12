@@ -19,7 +19,7 @@ namespace CityFoundry
         {
             this.lots = lots; this.districts=districts;
             this.pollution = pollution;
-            buildings = new MapMesh(parent, "Zoned lots and buildings", material);
+            buildings = new MapMesh(parent, "Zoned lots and buildings", material,true);
             outlines = new MapMesh(parent, "Available zoning cells", material);
             pointer = new MapMesh(parent, "Zoning cursor", material);
         }
@@ -452,8 +452,17 @@ namespace CityFoundry
             foreach (int side in Sides)
             {
                 float middle = side * x * .65f;
-                Front(middle-.25f, middle+.25f, .79f, 1.43f, glass);
+                Front(middle-.30f, middle+.30f, .73f, 1.49f, Tint(0xf5e9d8));
+                buildings.Quad(P(middle-.25f,-z-.029f,.79f),P(middle+.25f,-z-.029f,.79f),
+                    P(middle+.25f,-z-.029f,1.43f),P(middle-.25f,-z-.029f,1.43f),glass);
+                buildings.Quad(P(middle-.25f,z+.024f,.79f),P(middle+.25f,z+.024f,.79f),
+                    P(middle+.25f,z+.024f,1.43f),P(middle-.25f,z+.024f,1.43f),glass);
+                buildings.Strip(P(middle-.34f,-z-.05f,.77f),P(middle+.34f,-z-.05f,.77f),.13f,Tint(0xe2cdab));
             }
+            buildings.Strip(P(-.41f,-z-.22f,1.57f),P(.41f,-z-.22f,1.57f),.45f,roof);
+            buildings.Strip(P(-.38f,-z-.17f,.17f),P(.38f,-z-.17f,.17f),.39f,Tint(0xc8b293));
+            if (lot.Style%2==0)
+                CoastalMap.DrawTree(buildings,lot.Point(-lot.HalfWidth+.62f,lot.HalfDepth-.69f,.08f),.41f,3);
             Vector3 hedgeStart = lot.Point(-lot.HalfWidth + .34f, lot.HalfDepth - .25f, .19f);
             Vector3 hedgeEnd = lot.Point(lot.HalfWidth * .64f, lot.HalfDepth - .25f, .19f);
             buildings.Strip(hedgeStart, hedgeEnd, .4f, Tint(0x688961));

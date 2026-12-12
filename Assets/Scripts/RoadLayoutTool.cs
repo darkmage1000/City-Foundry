@@ -12,8 +12,8 @@ namespace CityFoundry
             var r=BusinessPalette; Box(r,Ink);
             string name=RoadLayout.Names[(int)ChosenLayout];
             string type=ChosenLayout==LayoutShape.Roundabout?"One-way street":RoadProfile.For(surface).Name;
-            GUI.Label(new Rect(r.x+10,r.y+9,341,24),$"{name}    ·    {type}",body);
-            if (ChosenLayout==LayoutShape.Curve) GUI.Label(new Rect(r.x+350,r.y+9,278,23),"Start → bend handle → end",body);
+            Caption(new Rect(r.x+10,r.y+9,341,24),$"{name}    ·    {type}",body);
+            if (ChosenLayout==LayoutShape.Curve) Caption(new Rect(r.x+350,r.y+9,278,23),"Start → bend handle → end",body);
             else for (int i=0;i<3;i++)
             {
                 string label=ChosenLayout==LayoutShape.Roundabout?$"{RoadLayout.RadiusFor(i)*8} m wide":$"{RoadLayout.BlockSize(i)*4} m blocks";

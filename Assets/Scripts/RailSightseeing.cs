@@ -40,7 +40,7 @@ namespace CityFoundry
             if (!Platforms.ContainsKey(station)) return null;
             return Excursion(RoadNetwork.World(station),previous,exact,use);
         }
-        public SightseeingTrip Excursion(Vector3 start,int previous,Vector3? exact=null,BuildTool use=default)
+        public SightseeingTrip Excursion(Vector3 start,int previous,Vector3? exact=null,BuildTool use=default,BuildingLot origin=null)
         {
             // Choose in lot order, rotating destinations on consecutive arrivals. For a site
             // with multiple entrances use the shortest pedestrian route from this platform.
@@ -49,7 +49,7 @@ namespace CityFoundry
             BuildingLot group=null;
             foreach (var entry in sights)
             {
-                if (entry.site.Incident!=Incident.None || (exact.HasValue && (entry.site.Center!=exact.Value || entry.site.Use!=use))) continue;
+                if (entry.site==origin || entry.site.Incident!=Incident.None || (exact.HasValue && (entry.site.Center!=exact.Value || entry.site.Use!=use))) continue;
                 if (group!=entry.site)
                 {
                     if (best!=null) options.Add(best);

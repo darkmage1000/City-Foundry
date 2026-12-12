@@ -30,7 +30,7 @@ namespace CityFoundry
     internal sealed partial class RoadHud
     {
         public MapCamera Navigation;
-        static Rect Compass=>new(TimePanel.xMax+6,TimePanel.y,91,45);
+        Rect Compass=>MapPlanning ? new(W-111,20,91,45) : new(W-111,H-76,91,45);
         static readonly string[] Bearings={"N","NE","E","SE","S","SW","W","NW"};
         void DrawCompass()
         {
@@ -45,8 +45,8 @@ namespace CityFoundry
             Box(new Rect(pivot.x-1,pivot.y,2,9),MapMesh.Tint(0x8c998f));
             GUI.matrix=matrix;
             int bearing=Mathf.RoundToInt(Navigation.Yaw/45)%8;
-            GUI.Label(new Rect(r.x+36,r.y+3,53,22),Bearings[bearing],body);
-            GUI.Label(new Rect(r.x+36,r.y+23,52,18),Mathf.RoundToInt(Navigation.Yaw)%360+"°",small);
+            Caption(new Rect(r.x+36,r.y+3,53,22),Bearings[bearing],body);
+            Caption(new Rect(r.x+36,r.y+23,52,18),Mathf.RoundToInt(Navigation.Yaw)%360+"°",small);
             if (GUI.Button(r,new GUIContent("","Face north"),GUIStyle.none)) Navigation.FaceNorth();
         }
     }
@@ -55,7 +55,7 @@ namespace CityFoundry
         bool photoMode,capturingPhoto;
         int photoLighting;
         static readonly string[] LightNames={"City time","Daylight","Dusk","Night"};
-        float ViewDarkness=>photoMode && photoLighting!=0 ? (photoLighting==1?0:photoLighting==2?.5f:1) : clock.Darkness;
+        float ViewDarkness=>(photoMode || touring) && photoLighting!=0 ? (photoLighting==1?0:photoLighting==2?.5f:1) : clock.Darkness;
         string toast="";
         float toastUntil;
         void Tell(string message) { toast=message; toastUntil=Time.unscaledTime+2.8f; }
@@ -73,6 +73,12 @@ namespace CityFoundry
         }
         void CameraKeys()
         {
+            if (touring)
+            {
+                if (Input.GetKeyDown(KeyCode.F12) && !capturingPhoto) StartCoroutine(TakePhoto());
+                if (Input.GetKeyDown(KeyCode.L)) photoLighting=(photoLighting+1)%LightNames.Length;
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.F10))
             {
                 if (!photoMode) { ChangePlan(PlanningView.Closed); SetTool(BuildTool.Road); ClearPreview(); }
@@ -103,13 +109,12 @@ namespace CityFoundry
                 shot=ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(path,shot.EncodeToPNG()); Tell("Photo saved to "+Path.GetFileName(path));
             }
             catch (Exception e) { Tell("Photo could not be saved. "+e.Message); }
-            finally { if (shot!=null) Destroy(shot); capturingPhoto=false; map.ShowGrid(!world.Views.hideGrid && !photoMode); }
+            finally { if (shot!=null) Destroy(shot); capturingPhoto=false; map.ShowGrid(!world.Views.hideGrid && !photoMode && !touring); }
         }
         void DrawToast()
         {
             if (toastUntil<Time.unscaledTime || string.IsNullOrEmpty(toast) || capturingPhoto) return;
-            float width=Mathf.Min(Screen.width-20,440);
-            GUI.Box(new Rect((Screen.width-width)/2,5,width,24),toast);
+            hud.Toast(toast);
         }
     }
 }

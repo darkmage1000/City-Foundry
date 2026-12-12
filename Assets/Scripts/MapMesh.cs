@@ -14,14 +14,32 @@ namespace CityFoundry
         readonly MeshRenderer renderer;
         public bool Visible { set { if (renderer.enabled!=value) renderer.enabled=value; } }
 
-        public MapMesh(Transform parent, string name, Material material)
+        static Material shadow;
+        internal static void Sunlight(Material palette)
+        {
+            shadow=new Material(palette) { name="Projected city shadows",renderQueue=2460 };
+            shadow.EnableKeyword("FOUNDRY_SHADOW");
+            shadow.SetInt("_DepthWrite",0);
+            shadow.SetInt("_SourceBlend",(int)BlendMode.SrcAlpha);
+            shadow.SetInt("_DestBlend",(int)BlendMode.OneMinusSrcAlpha);
+            shadow.SetInt("_Compare",(int)CompareFunction.NotEqual);
+            shadow.SetInt("_Operation",(int)StencilOp.Replace);
+        }
+        internal static void ResetSun()
+        {
+            if (shadow!=null) Object.Destroy(shadow);
+            shadow=null;
+        }
+        public MapMesh(Transform parent, string name, Material material,bool casts=false)
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(parent, false);
             mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
             renderer = obj.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
+            // The same batched geometry is projected once after the opaque map.
+            if (casts && shadow!=null) renderer.sharedMaterials=new[]{material,shadow};
+            else renderer.sharedMaterial=material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
         }
@@ -84,6 +102,11 @@ namespace CityFoundry
             Color color=Tint(rgb);
             if ((lot.Supply&Supply.Power)!=0) color.a=0;
             return color;
+        }
+        // Map palette channels are carried in unused alpha on the opaque pass.
+        public static Color Palette(int rgb,float channel)
+        {
+            var c=Tint(rgb); c.a=channel; return c;
         }
         public static Color Tint(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
     }

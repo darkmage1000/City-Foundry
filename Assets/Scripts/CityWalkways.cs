@@ -82,8 +82,8 @@ namespace CityFoundry
     {
         readonly struct Link
         {
-            public readonly Vector2Int Node; public readonly Vector3 Offset; public readonly bool Path;
-            public Link(Vector2Int node,Vector3 offset,bool path) {Node=node;Offset=offset;Path=path;}
+            public readonly Vector2Int Node; public readonly Vector3 Offset; public readonly bool Path,Cycle;
+            public Link(Vector2Int node,Vector3 offset,bool path,bool cycle=false) {Node=node;Offset=offset;Path=path;Cycle=cycle;}
         }
         sealed class Edge
         {
@@ -92,14 +92,15 @@ namespace CityFoundry
         }
         readonly Dictionary<Vector2Int,List<Link>> graph=new();
         readonly Dictionary<Vector2Int,Dictionary<Vector2Int,Link>> cache=new();
-        bool hasPaths;
+        readonly Dictionary<Vector2Int,Dictionary<Vector2Int,Link>> cycleCache=new();
+        bool hasPaths,hasCycles;
         static Vector2Int Key(Vector3 p)=>new(Mathf.RoundToInt(p.x*1000),Mathf.RoundToInt(p.z*1000));
         static Vector3 Point(Vector2Int k)=>new(k.x*.001f,.16f,k.y*.001f);
         static float Cross(Vector3 a,Vector3 b)=>a.x*b.z-a.z*b.x;
-        void Add(Vector2Int a,Vector2Int b,Vector3 side,bool path)
+        void Add(Vector2Int a,Vector2Int b,Vector3 side,bool path,bool cycle=false)
         {
             if (!graph.TryGetValue(a,out var list)) graph[a]=list=new List<Link>();
-            list.Add(new Link(b,side,path));
+            list.Add(new Link(b,side,path,cycle));
         }
         public readonly Dictionary<Vector2Int,UtilitySpan> Platforms=new();
         public readonly Dictionary<Vector2Int,Vector3> FreightEntrances=new();
@@ -107,7 +108,7 @@ namespace CityFoundry
         public readonly Dictionary<Vector2Int,Vector3> PierRoads=new();
         public void Rebuild(RoadNetwork roads,CityWalkways paths,List<Vector3>[] streetPoints,LotZoning zoning=null)
         {
-            graph.Clear(); cache.Clear(); hasPaths=paths.Paths.Count>0;
+            graph.Clear(); cache.Clear(); cycleCache.Clear(); hasCycles=false; hasPaths=paths.Paths.Count>0;
             var edges=new List<Edge>();
             for (int i=0;i<roads.Segments.Count;i++)
             {
@@ -149,7 +150,9 @@ namespace CityFoundry
                 for (int i=1;i<e.Nodes.Count;i++)
                 {
                     var a=Key(e.Nodes[i-1]); var b=Key(e.Nodes[i]); if (a==b) continue;
-                    Add(a,b,e.Side,e.Path); Add(b,a,e.Side,e.Path);
+                    bool cycle=e.RoadIndex>=0 && roads.Segments[e.RoadIndex].Cycle;
+                    hasCycles|=cycle;
+                    Add(a,b,e.Side,e.Path,cycle); Add(b,a,e.Side,e.Path,cycle);
                 }
             }
         }
@@ -193,8 +196,9 @@ namespace CityFoundry
                 if (pier.Completed && CityHarbor.IsPier(pier.Use)) Connect(RoadNetwork.Snap(pier.Center),CityHarbor.Door(pier),pier,PierWalks,PierRoads);
             edges.AddRange(links);
         }
-        Dictionary<Vector2Int,Link> From(Vector2Int start)
+        Dictionary<Vector2Int,Link> From(Vector2Int start,bool cycling=false)
         {
+            var cache=cycling ? cycleCache : this.cache;
             if (cache.TryGetValue(start,out var parents)) return parents;
             if (cache.Count>=64) cache.Clear();
             cache[start]=parents=new();
@@ -207,20 +211,22 @@ namespace CityFoundry
                 var node=queue.Dequeue(); enqueued.Remove(node);
                 foreach (var next in graph[node])
                 {
+                    if (cycling && !next.Cycle && !next.Path) continue;
                     float cost=dist[node]+Vector2Int.Distance(node,next.Node)*.001f;
                     if (dist.TryGetValue(next.Node,out float old) && old<=cost+.0001f) continue;
-                    dist[next.Node]=cost; parents[next.Node]=new Link(node,next.Offset,next.Path);
+                    dist[next.Node]=cost; parents[next.Node]=new Link(node,next.Offset,next.Path,next.Cycle);
                     if (enqueued.Add(next.Node)) queue.Enqueue(next.Node);
                 }
             }
             return parents;
         }
-        public List<Vector3> Path(Vector3 a,Vector3 b,bool requireWalkway=false,float maxLength=float.PositiveInfinity)
+        public List<Vector3> Path(Vector3 a,Vector3 b,bool requireWalkway=false,float maxLength=float.PositiveInfinity,bool cycling=false)
         {
+            if (cycling && !hasCycles) return null;
             if (requireWalkway && !hasPaths) return null;
-            var start=Key(a); var node=Key(b); var tree=From(start);
+            var start=Key(a); var node=Key(b); var tree=From(start,cycling);
             if (!tree.ContainsKey(node)) return null;
-            bool used=false; float distance=0;
+            bool used=false,usedCycle=false; float distance=0;
             var points=new List<Vector3>{Point(node)};
             void AddPoint(Vector3 p)
             {
@@ -229,12 +235,12 @@ namespace CityFoundry
             }
             while (node!=start)
             {
-                var link=tree[node]; used|=link.Path;
+                var link=tree[node]; used|=link.Path; usedCycle|=link.Cycle;
                 AddPoint(Point(node)+link.Offset); AddPoint(Point(link.Node)+link.Offset);
                 node=link.Node;
             }
             AddPoint(Point(start));
-            if ((requireWalkway && !used) || distance>maxLength) return null;
+            if ((cycling && !usedCycle) || (requireWalkway && !used) || distance>maxLength) return null;
             points.Reverse(); return points;
         }
     }

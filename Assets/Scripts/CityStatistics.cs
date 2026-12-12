@@ -62,6 +62,7 @@ namespace CityFoundry
         {
             public int Number, Population, Employed, Qualified, Tax, Expenses, Trips, Flow,Visitors,Happiness;
             public long Cash, Net, Trade;
+            public string atlas;
             public bool hasRailReport;
             public RailwayReport railway;
             public int RailTrips, ResolvedCalls, BinsDelivered, FreightUnits, StoredPower, StoredWater, ExposedHomes;
@@ -77,6 +78,7 @@ namespace CityFoundry
                 Trips=buses.Boardings-lastBoardings, Flow=traffic.Flow,Visitors=budget.Tourism.lastGuests,Happiness=budget.Quality.Average };
             if (world!=null)
             {
+                m.atlas=CityAtlas.Pack(CityAtlas.Survey(world));
                 int freight=0;
                 foreach (int units in world.RailCargo.Delivered) freight+=units;
                 int Delta(int current,ref int previous)

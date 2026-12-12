@@ -86,7 +86,7 @@ namespace CityFoundry
             for (int bit=0;bit<4;bit++) if ((lot.Coverage&(1<<bit))!=0) cover++;
             int industry=CityTrade.IsIndustry(lot.Use)?0:lot.Pollution/4;
             lot.Happiness=Mathf.Clamp(45+services*11+lot.Value.ParkBonus/2+(lot.LeisureMonths>0?5:0)+(lot.Campus!=null?5:0)+cover*2
-                -lot.WaterPollution/6-lot.Noise/(UrbanDensity.IsHome(lot.Use)?4:8)-industry-Mathf.Min(20,lot.Trash/2)
+                -lot.FloodLevel*12-lot.WaterPollution/6-lot.Noise/(UrbanDensity.IsHome(lot.Use)?4:8)-industry-Mathf.Min(20,lot.Trash/2)
                 -Mathf.Max(0,rate-10)*2-(lot.Incident!=Incident.None?22:0)-(lot.FreightIdle?12:0),0,100);
             int homes=UrbanDensity.Homes(lot.Use);
             Households+=homes; Average+=homes*lot.Happiness;

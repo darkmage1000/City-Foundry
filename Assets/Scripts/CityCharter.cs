@@ -15,7 +15,7 @@ namespace CityFoundry
             new("First neighborhood","Fully service four households.",4,1800),
             new("Main street","Employ four residents in local workplaces.",4,1200),
             new("Clean water","Serve twelve households with clean water and sewer.",12,2000),
-            new("Transit connections","Carry twenty passengers by bus or train.",20,1600),
+            new("Transit connections","Carry twenty passengers by bus, metro or train.",20,1600),
             new("Made locally","Supply five local factory or shop inputs in one month.",5,2200),
             new("First responders","Resolve five actual emergency calls.",5,1500),
             new("Freight railway","Deliver sixteen units of goods by rail.",16,2400),
@@ -109,7 +109,7 @@ namespace CityFoundry
         internal void ClaimGrant(CityCharter charter,int id)
         {
             int award=charter.Claim(id); if (award<=0) return;
-            Cash+=award; charter.Log(Month,$"{CityCharter.Grants[id].Name} grant received   ·   {Money(award)}");
+            MatchGrant(award); charter.Log(Month,$"{CityCharter.Grants[id].Name} grant received   ·   {Money(award)}");
         }
     }
 }

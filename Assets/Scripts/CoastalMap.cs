@@ -26,8 +26,8 @@ namespace CityFoundry
         {
             land = new MapMesh(parent, "Coast and survey grid", material);
             survey = new MapMesh(parent, "Owned survey grid", material);
-            woodland = new MapMesh(parent, "Woodland", material);
-            Color grass = Tint(0xb1c79d);
+            woodland = new MapMesh(parent, "Woodland", material,true);
+            Color grass = Palette(0xaac79a,.25f);
             for (int z = -Extent; z < Extent; z += 2)
             {
                 float x = Coast(z), next = Coast(z + 2);
@@ -35,9 +35,9 @@ namespace CityFoundry
                 Band(x, next, x + 1.1f, next + 1.1f, z, Tint(0xbfc89e));
                 Band(x + 1.1f, next + 1.1f, x + 2.6f, next + 2.6f, z, Tint(0xdad2ae));
                 Band(x + 2.6f, next + 2.6f, x + 3.1f, next + 3.1f, z, Tint(0xd9e5d5));
-                Band(x + 3.1f, next + 3.1f, x + 6f, next + 6f, z, Tint(0x9ec9bc));
-                Band(x + 6f, next + 6f, x + 11f, next + 11f, z, Tint(0x83bcb8));
-                Band(x + 11f, next + 11f, Extent, Extent, z, Tint(0x74aeb1));
+                Band(x + 3.1f, next + 3.1f, x + 6f, next + 6f, z, Palette(0x85cfbc,.35f));
+                Band(x + 6f, next + 6f, x + 11f, next + 11f, z, Palette(0x65bcb9,.35f));
+                Band(x + 11f, next + 11f, Extent, Extent, z, Palette(0x52a2b2,.35f));
             }
             for (int i = 0; i < 420; i++)
             {
@@ -184,7 +184,7 @@ namespace CityFoundry
                 Vector3 first = p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * radius;
                 Vector3 next = p + new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * radius;
                 Color face = baseColor * ((height < 0 ? .84f : 1.0f) + .12f * Mathf.Cos(a + 1.9f));
-                face.a = 1;
+                face.a = rgb==0x857d61?1:(rgb==0x86a668 || rgb==0x789967) ? .45f : .55f;
                 woodland.Triangle(first, next, p + Vector3.up * height, face);
             }
         }

@@ -1,6 +1,45 @@
 # City Foundry
 
-A Unity city-building game. Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Individual painting charges per lot. The block and rectangle brushes quote the whole order and undo it together. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
+City Foundry is a coastal city simulator built in Unity. Start a new city with $50,000, load a manual save or automatic backup, or explore five playable examples. The live preview on the main menu runs separately from your saves.
+
+**Try Meridian first.** This example starts paused with 58 residents, an office district, a metro, a bus loop, cycle lanes and an airport. Its construction budget includes a one-time $150,000 scenario grant. Press **Space** to start the clock and **F6** to ride the bus. Select **Join a resident** during the tour to follow a commuter, then open **Travel diary** to see their recent journeys. **F1–F3** recall three city views.
+
+## Finding your way around
+
+| Control | What it does |
+| --- | --- |
+| **Tab** | Opens City hall at the council. Use the sidebar to switch departments. Tab returns to the map and Esc goes back. |
+| **Ctrl K** | Searches the tool directory by name, category or keyword. Try “metro”, “airport” or “walkability”. Use the arrows and Enter or click a result. |
+| **F4** | Hides inactive panels while retaining the construction tray, clock, cash and search. Press again to restore them. |
+| **F5 / F9** | Opens save or load confirmation for a manual slot. **City hall → Settings** controls automatic backups and whether entering City hall pauses time. |
+| **F6** | Opens or closes the city tour. Orbit the skyline, fly a drone or join a bus, train, ship or resident. Right-drag to look around. Fly with WASD and change altitude with Q and E. |
+| **F7** | Opens the city atlas. Pan the regional overview on the left and click the larger map to visit a location in the current city. Replay up to 24 recorded month-ends with population and cash. History starts after the first settlement in this version. |
+| **F8** | Enlarges menu text under the pointer. Pause over a label to read it. |
+| **F10 / L / F12** | Hide the interface, change photo lighting and capture a clean PNG. |
+| **B / N / U** | Opens the budget, demand chart or land purchases. |
+
+The main menu and **Settings** offer three sound options. Choose silence, coastal ambience with menu sounds, or ambience with the original instrumental track *Evening ferry*. The sound preference is local to this installation and starts off.
+
+## Decisions and consequences
+
+- **What if?** Save first with F5. Choose a one-, three- or six-month experiment, build while paused, then press Play or run at 4×. Review the before-and-after figures, keep the changes or rewind the whole city. The checkpoint exists only in memory. Manual saves, autosaves and city changes are on hold during an experiment. Save after keeping a result.
+- **City council** shows requests from named residents. Visit a signer's home or jump to a relevant tool. Make one pledge at a time and meet its target for two consecutive monthly reviews within six months. Only original signers count. The grant and progress are shown before you commit.
+- **Neighborhoods → Walking access** measures distance on connected streets and footpaths to completed shops, parks, schools, clinics and offices. Choose a 20, 40 or 65 metre limit. Click a home to trace the route, or use **Next gap** to find an underserved address. This measures proximity, separate from staffing, capacity and operating status.
+- **Travel diary** searches by name, occupation or home address. Each resident keeps their last five completed journeys, including travel mode, destination, total city seconds and time waiting at stops or blocked in traffic. Join them at street level. The view lifts above buildings and underground trains.
+- **Cash flow** reconciles receipts, purchases, borrowing, debt service and expenses against opening and closing balances for up to 12 settled months. Choose a low-cash pause at $1,000, $5,000 or $10,000. It triggers on a downward crossing and resets after recovery.
+- **Calendar → Storms & flood risk** compares current exposure with a storm. Exposed properties lose happiness and cost $60 or $160 each at settlement. A $480 street drain reduces risk within 16 metres. A $1,250 seawall protects 24 metres of shore. Both views spend real city cash when you build. Use **What if?** to experiment.
+
+## Transport
+
+Open **Tab → Transport** to manage services.
+
+- **Underground metro** uses two to twelve street entrances. A 54-seat train travels under blocks and bypasses street traffic. A line costs $800 per station plus $12 per tunnel metre and $180 per month before funding adjustments. A two-stop route shares its tunnel both ways. Metro and buses share six line slots, fares and a 22 metre walking limit at each end.
+- **Cycle network** adds lanes to streets with sidewalks for $5 per metre or removes them for $1 per metre. Riders can combine lanes and walking paths for trips up to 125 metres, leaving their car at home.
+- **Airports** manages scheduled flights at road-connected airport landmarks. Bay shuttle carries eight passengers and up to three cargo units, Island charter brings eighteen visitors and Cargo express handles up to ten cargo units. Select an import, follow a flight and connect nearby attractions to the pedestrian network. Schedule changes apply on the next flight.
+
+## Starting from scratch
+
+Lay a street on the coastal survey grid, choose **Residential**, **Business**, or **Industrial**, then click a cell or hold and drag to paint a row of lots. Individual painting charges per lot. The block and rectangle brushes quote the whole order and undo it together. A foundation appears immediately. A few seconds later a house, shop, or factory opens and its counter increases.
 
 Zoning extends up to four cells deep on each side of a street. Interior lots share narrow access paths to the curb, where they receive utilities and attract traffic. Hover over an empty lot to see its path. Cells fit around corners, road widths, and existing buildings. Expressways carry through traffic and offer no zoning. Open **City services** on the build bar for utilities, pocket parks, and property values.
 
@@ -8,7 +47,7 @@ The western interstate carries through traffic in both directions. Its diamond i
 
 ## Waterfront transport
 
-Open **Tab → Transit → Waterfront & piers** to build on the eastern shore. The waterfront panel shows service, lifetime ridership, freight and tourist receipts. Use **City files → Example · Gull Harbor** to try a working port. Press **Space** to start its clock.
+Open **Tab → Transport → Harbor** to build on the eastern shore. The waterfront panel shows service, lifetime ridership, freight and tourist receipts. Use **City files → Gull Harbor** to try a working port. Press **Space** to start its clock.
 
 - A **ferry pier** costs $1,100. Two accessible piers start a 12-seat coastal ferry. Residents walk up to 38 m at either end of a journey and pay $2 when they board. Free-fare districts cover the ticket. Existing landmark docks can serve as ferry stops.
 - A **cargo pier** costs $3,200. Give it a clear road connection and choose crops, timber, ore or crude in the waterfront panel. Each call lands up to six crates of the chosen material and six crates of finished goods, subject to storage. Factories, shops and warehouses buy landed supplies through the road network. Local producers can stage up to 16 crates per pier for export. The next monthly trade statement pays for shipments that reached outside waters.
@@ -18,13 +57,13 @@ Keep a clear approach within 18 m of the landward end of each pier. Passenger te
 
 ## Try Juniper Square
 
-Open **Tab → City files → Example · Juniper Square** for a playable town with 16 residents, a bus line, a walking path, a signalized junction and working utilities. The example opens paused. **Space** runs the city. New cities still open on the undeveloped coastal map.
+Open **Tab → City files → Juniper Square** for a playable town with 16 residents, a bus line, a walking path, a signalized junction and working utilities. The example opens paused. **Space** runs the city. New cities still open on the undeveloped coastal map.
 
 **City files** has three local save slots. **F5** opens Save and **F9** opens Load. Choosing an occupied slot asks for confirmation. Saves include residents and their journeys, roads, utilities, railways, bus lines, finances, city history and purchase undo. Loading restores the camera and pauses the clock. Each occupied slot retains its previous save as a recovery copy.
 
 ## Try Cedar Junction
 
-Open **Tab → City files → Example · Cedar Junction** for a working freight town. It starts paused. Press **F2** to see the goods yard, then choose **4×** and open **City hall → Freight**. Two warehouses trade crops by train. **Statistics → Operations → Goods by rail** records deliveries as they reach the receiving warehouse.
+Open **Tab → City files → Cedar Junction** for a working freight town. It starts paused. Press **F2** to see the goods yard, then choose **4×** and open **City hall → Freight & trade**. Two warehouses trade crops by train. **Statistics → Operations → Goods by rail** records deliveries as they reach the receiving warehouse.
 
 ## Try Founders Crossing
 
@@ -34,13 +73,13 @@ Open **Tab → City files → Founders Crossing**. **F1** takes you to Garden St
 | --- | --- |
 | Follow a crew from its depot to a call and back. Send a practice run or empty a landfill into a connected incinerator. | **City hall → Dispatch** |
 | Find properties missing fire, police, health, deathcare, school or refuse service. | **Dispatch → Service coverage → Find gap** |
-| Inspect local soil, woodland, ore and crude oil. Mines and oil fields draw down shared deposits. Warehouses each hold 36 units of one cargo, and rail wagons carry up to eight. | **City hall → Freight** |
-| Follow commuter trains, inspect station access and set bus or rail fares from $0 to $8. Residents can walk to a platform, commute by train and walk home after the return trip. | **Transit → Rail services & fares** |
+| Inspect local soil, woodland, ore and crude oil. Mines and oil fields draw down shared deposits. Warehouses each hold 36 units of one cargo, and rail wagons carry up to eight. | **City hall → Freight & trade** |
+| Follow commuter trains, inspect station access and set bus or rail fares from $0 to $8. Residents can walk to a platform, commute by train and walk home after the return trip. | **Transport → Rail & fares** |
 | Build a curve, a grid or a one-way roundabout. Name a street, change its posted speed, reverse a one-way street or plant sidewalk trees for $6 per metre. | **Roads** and **Statistics → Street directory** |
 | Paint a facing block or a rectangle of lots with one quoted cost and undo. Select apartments, a shopping center or a high-rise office over its lower-density counterpart to redevelop it in place. | **Housing**, **Business** or **Industrial** zoning palettes |
 | Search for a property by name, address, type or district. Inspect its services, rename it, protect it from bulldozing or locate it on the land use map. | **Neighborhoods → Property register** |
 | Track each district’s projected taxes and policy expenses. Housing relief reduces the taxable assessment of homes. Insulation reduces weather-related power demand, and clinic outreach lowers illness risk. | **Districts → Accounts** or **Households** |
-| Book a public event, set the ticket price and see who attends. The forecast shows how each month affects wind, solar power, crops and road speeds. | **City hall → City calendar** |
+| Book a public event, set the ticket price and see who attends. The forecast shows how each month affects wind, solar power, crops and road speeds. | **City hall → Calendar** |
 | Store surplus power in batteries and clean or contaminated water in towers. Choose automatic, charge-only or discharge-only operation. Place water intakes upstream or use advanced reclamation. | **City services → Utility reserves → Water quality** |
 | Claim one-time grants and revisit dated notices. | **City hall → City charter** or **Grants** |
 
@@ -50,18 +89,18 @@ Open **Tab → City files → Founders Crossing**. **F1** takes you to Garden St
 
 | Feature | Where to find it | How it affects the city |
 | --- | --- | --- |
-| Districts | **Tab → Districts & policies** | Create and name up to eight districts. Paint or erase owned land, choose a brush size and use **Z** to undo a stroke. Recycling cuts waste, water meters reduce demand, filters reduce industrial emissions, smoke alarms reduce home fire risk and free fares waive the boarding charge for residents departing the district. |
-| Bus lines | **Tab → Bus lines** | Click two to twelve stops on connected streets to open a loop. A line needs a legal return route and runs one 12-seat bus. At standard funding the line costs $60 per month and earns $2 per boarding. Inspect the route, locate the bus, rename the line or suspend it from City Hall. |
+| Districts | **Tab → Districts** | Create and name up to eight districts. Paint or erase owned land, choose a brush size and use **Z** to undo a stroke. Recycling cuts waste, water meters reduce demand, filters reduce industrial emissions, smoke alarms reduce home fire risk and free fares waive the boarding charge for residents departing the district. |
+| Bus lines | **Tab → Transport → + Bus loop** | Click two to twelve stops on connected streets to open a loop. A line needs a legal return route and runs one 12-seat bus. At standard funding the line costs $60 per month and earns $2 per boarding. Inspect the route, locate the bus, rename the line or suspend it from City Hall. |
 | Walking paths | **Roads → Walking path** | Join streets and other paths for $8 per metre. Pedestrians can cross streets, walk to bus stops and visit parks. A walking shortcut of up to 65 m between street addresses can make a job accessible even across separate road networks. |
-| Traffic lights | **Tab → Statistics & traffic → Inspect traffic on the map** | Street colors compare actual speeds to target speeds. Click a marked junction to install or remove signals. Approaches take turns and vehicles stop at red lights. |
+| Traffic lights | **Tab → Statistics → Inspect traffic on the map** | Street colors compare actual speeds to target speeds. Click a marked junction to install or remove signals. Approaches take turns and vehicles stop at red lights. |
 | Density | **Housing → Apartments** and **Business → Shopping center** | $750 builds four apartments with individual residents. $1,100 builds a shopping center with three retail jobs and demand for three units of finished goods per month. |
 | Renewable power | **City services** | A $950 turbine produces 22–60 units depending on its site. A $1,450 solar array produces up to 80 units at midday and shuts down at night. Both connect to the existing electricity network. These figures assume standard funding and mild weather. |
 | Service budgets | **B → Services** | Set six department budgets from 50% to 150%. Funding changes generating capacity, water and sewage capacity, collection rates, emergency coverage, school seats and bus layovers. |
 | Neighborhood conditions | **Tab → Neighborhoods** | Inspect noise, happiness or building levels on the map. Loud roads and industrial sites affect nearby homes. Three consecutive qualifying months earn level 2 and a 12% assessment bonus. Five more at 80% happiness earn level 3 and 25%. Properties need full services and uninterrupted operation. |
-| Tourism | **Tab → Statistics & traffic** | Tourist vehicles travel from the interstate to reachable parks and landmarks. Parks are free. Landmarks earn admission per arriving visitor, with receipts settled monthly. |
+| Tourism | **Tab → Statistics** | Tourist vehicles travel from the interstate to reachable parks and landmarks. Parks are free. Landmarks earn admission per arriving visitor, with receipts settled monthly. |
 | Demolition | **Delete** or **Roads → Bulldoze** | Clear an individual building or an empty street without a fee. Clear dependent buildings before removing their street. **Z** restores a demolition, including after a save and load. |
 
-The clock drives daylight, evening street lighting, solar production and overnight resident routines. Statistics keep the last 24 settled months of population, net income, bus boardings, traffic flow, treasury, tourist arrivals and happiness. The **Economy** chart group adds jobs, educational qualifications, tax projections, operating costs and net trade. Point at a bar to read its month and value.
+The clock drives daylight, evening street lighting, solar production and overnight resident routines. Statistics keep the last 24 settled months of population, net income, bus and metro boardings, traffic flow, treasury, tourist arrivals and happiness. The **Economy** chart group adds jobs, educational qualifications, tax projections, operating costs and net trade. Point at a bar to read its month and value.
 
 Use **Statistics → Survey distance & bearing** to measure any two map points in metres. Switch grid snapping off for a precise shoreline or building measurement. The survey draws ticks every 10 metres and works while paused.
 
@@ -235,7 +274,7 @@ Open the repository folder with Unity **6000.0.62f1**. Open `Assets/Scenes/Coast
 | Cancel the preview | Escape or right-click |
 | Undo the last road or zoning action | Z or the Undo button |
 
-Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for its building. The map resets when the play session ends.
+Each grid interval is four metres. Roadside lots follow the street angle. Roads can cross unzoned frontage. Once a lot is zoned, its land is reserved for its building. Save before quitting. Choose **Load city** on the main menu to return to a saved city.
 
 ## Land expansion
 
@@ -257,7 +296,7 @@ Before zoning industry, hover over a roadside lot. The dashed boundary shows the
 | Mine | 85 | 34 m |
 | Oil field | 100 | 40 m |
 
-Coastal winds stretch emissions downwind and shorten their reach upwind. The placement preview and affected-home count follow the current forecast. **City calendar → Pollution forecast map** compares the next three months at current output or full production. Arrows show which way each plume travels. Exposure falls with distance and caps at 100. A completed site that lacks utilities, has an incident, or was idle at its last freight settlement emits at one quarter of its normal rate. Removing a site removes its contribution immediately.
+Coastal winds stretch emissions downwind and shorten their reach upwind. The placement preview and affected-home count follow the current forecast. **Calendar → Pollution forecast map** compares the next three months at current output or full production. Arrows show which way each plume travels. Exposure falls with distance and caps at 100. A completed site that lacks utilities, has an incident, or was idle at its last freight settlement emits at one quarter of its normal rate. Removing a site removes its contribution immediately.
 
 ## Production and trade
 

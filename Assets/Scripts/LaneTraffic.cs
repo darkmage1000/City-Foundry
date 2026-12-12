@@ -73,8 +73,11 @@ namespace CityFoundry
                 {
                     Vector3 delta=lead.position-position;
                     if (delta.sqrMagnitude>20 || Vector3.Dot(heading,lead.heading)<.7f) continue;
-                    float forward=Vector3.Dot(delta,heading);
-                    if (forward<=.01f || (delta-heading*forward).sqrMagnitude>.52f) continue;
+                    // Both drivers must agree who is ahead while their lanes
+                    // converge. Separate projections can stop both indefinitely.
+                    var axis=(heading+lead.heading).normalized;
+                    float forward=Vector3.Dot(delta,axis);
+                    if (forward<=.01f || (delta-axis*forward).sqrMagnitude>.52f) continue;
                     speed=Mathf.Min(speed,Mathf.Max(0,forward-2.65f)*3);
                 }
             }

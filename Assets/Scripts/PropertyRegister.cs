@@ -77,10 +77,10 @@ namespace CityFoundry
             var site=Property; float left=x+22;
             if (ToolButton(new Rect(x+571,y+102,232,30),"Back to property register",false)) return PlanningAction.Register;
             if (site==null) return PlanningAction.None;
-            GUI.Label(new Rect(left,y+102,536,32),"Property designation",darkNumber);
-            GUI.Label(new Rect(left,y+156,780,26),PropertyRegister.Name(site.Use)+"   ·   "+(site.AddressLabel??"Civic grounds"),darkText);
-            GUI.Label(new Rect(left,y+211,157,26),"Building name",darkText);
-            string name=GUI.TextField(new Rect(x+184,y+204,466,33),site.PropertyName??"",36);
+            Caption(new Rect(left,y+102,536,32),"Property designation",darkNumber);
+            Caption(new Rect(left,y+156,780,26),PropertyRegister.Name(site.Use)+"   ·   "+(site.AddressLabel??"Civic grounds"),darkText);
+            Caption(new Rect(left,y+211,157,26),"Building name",darkText);
+            string name=InputField(new Rect(x+184,y+204,466,33),site.PropertyName??"",36);
             if (name!=(site.PropertyName??"")) { site.PropertyName=name; registerRevision=-1; }
             if (ToolButton(new Rect(left,y+272,274,35),site.Preserved?"Protected   ·   Release":"Protect this property",site.Preserved))
             {
@@ -88,20 +88,20 @@ namespace CityFoundry
                 var label=string.IsNullOrWhiteSpace(site.PropertyName)?site.AddressLabel??PropertyRegister.Name(site.Use):site.PropertyName;
                 Operations.Charter.Log(Operations.Budget.Month,label+(site.Preserved?" received protected status.":" was released from protection."),site.Center);
             }
-            GUI.Label(new Rect(left,y+334,780,30),"Protection prevents bulldozing and conversion to a higher-density building.",darkText);
-            GUI.Label(new Rect(left,y+375,780,28),"The property continues to operate, pay taxes and gain building levels.",darkText);
+            Caption(new Rect(left,y+334,780,30),"Protection prevents bulldozing and conversion to a higher-density building.",darkText);
+            Caption(new Rect(left,y+375,780,28),"The property continues to operate, pay taxes and gain building levels.",darkText);
             return PlanningAction.None;
         }
         PlanningAction DrawRegister(float x,float y)
         {
             float left=x+21;
-            GUI.Label(new Rect(left,y+101,225,28),"Property register",darkNumber);
-            GUI.Label(new Rect(x+240,y+108,62,22),"Search",darkText);
-            propertySearch=GUI.TextField(new Rect(x+304,y+102,274,28),propertySearch,36);
+            Caption(new Rect(left,y+101,225,28),"Property register",darkNumber);
+            Caption(new Rect(x+240,y+108,62,22),"Search",darkText);
+            propertySearch=InputField(new Rect(x+304,y+102,274,28),propertySearch,36);
             if (ToolButton(new Rect(x+592,y+102,211,28),PropertyRegister.Groups[PropertyFilter]+"   ›",false)) PropertyFilter=(PropertyFilter+1)%PropertyRegister.Groups.Length;
             RefreshRegister(); int pages=Mathf.Max(1,(register.Count+5)/6);
             registerPage=Mathf.Clamp(registerPage,0,pages-1);
-            GUI.Label(new Rect(left,y+141,780,23),$"{register.Count} matches   ·   Search by street address, building type or district",darkSmall);
+            Caption(new Rect(left,y+141,780,23),$"{register.Count} matches   ·   Search by street address, building type or district",darkSmall);
             for (int i=0;i<6 && registerPage*6+i<register.Count;i++)
             {
                 var site=register[registerPage*6+i]; float top=y+173+i*32;
@@ -109,25 +109,25 @@ namespace CityFoundry
                 Box(new Rect(left,top,6,29),MapMesh.Tint(PropertyRegister.Color(site)));
                 if (picked) Property=site;
             }
-            if (register.Count==0) GUI.Label(new Rect(left,y+184,770,35),"No properties match this search.",darkText);
+            if (register.Count==0) Caption(new Rect(left,y+184,770,35),"No properties match this search.",darkText);
             if (Property!=null)
             {
                 var s=Property; float detail=x+405;
-                GUI.Label(new Rect(detail,y+171,401,28),PropertyRegister.Name(s.Use),darkNumber);
-                GUI.Label(new Rect(detail,y+204,402,23),!string.IsNullOrWhiteSpace(s.PropertyName)?s.AddressLabel??PropertyRegister.District(Operations.Budget.Districts,s):PropertyRegister.District(Operations.Budget.Districts,s),darkText);
+                Caption(new Rect(detail,y+171,401,28),PropertyRegister.Name(s.Use),darkNumber);
+                Caption(new Rect(detail,y+204,402,23),!string.IsNullOrWhiteSpace(s.PropertyName)?s.AddressLabel??PropertyRegister.District(Operations.Budget.Districts,s):PropertyRegister.District(Operations.Budget.Districts,s),darkText);
                 string state=!s.Completed?"Under construction":CitySafety.IsStation(s.Use)?Operations.Safety.Describe(s):CityEducation.IsSchool(s.Use)?Operations.Education.Describe(s):s.Use==BuildTool.Warehouse && !Warehousing.Online(s)?"Offline · needs road access and electricity":s.Use==BuildTool.Warehouse?Warehousing.Describe(s):CityServices.Status(s);
-                GUI.Label(new Rect(detail,y+232,403,44),state,darkText);
+                Caption(new Rect(detail,y+232,403,44),state,darkText);
                 if (s.Completed && CityBudget.IsZone(s.Use))
                 {
-                    GUI.Label(new Rect(detail,y+270,403,22),$"Level {s.Level}   ·   {s.Happiness}% happiness   ·   {CityBudget.Money(s.Value.Assessed)} value",darkText);
-                    GUI.Label(new Rect(detail,y+298,403,22),$"{s.Trash} bins   ·   {s.Noise}/100 noise   ·   Water quality {((s.Supply&Supply.Water)!=0?(100-s.WaterPollution)+"%":"unserved")}",darkText);
-                    GUI.Label(new Rect(detail,y+327,400,40),s.Incident!=Incident.None?Operations.Safety.Describe(s):s.FreightIdle?"Waiting for freight supplies":UrbanDensity.IsHome(s.Use)?$"{UrbanDensity.Homes(s.Use)} households":"Employees   "+s.Employees,darkText);
+                    Caption(new Rect(detail,y+270,403,22),$"Level {s.Level}   ·   {s.Happiness}% happiness   ·   {CityBudget.Money(s.Value.Assessed)} value",darkText);
+                    Caption(new Rect(detail,y+298,403,22),$"{s.Trash} bins   ·   {s.Noise}/100 noise   ·   Water quality {((s.Supply&Supply.Water)!=0?(100-s.WaterPollution)+"%":"unserved")}",darkText);
+                    Caption(new Rect(detail,y+327,400,40),s.Incident!=Incident.None?Operations.Safety.Describe(s):s.FreightIdle?"Waiting for freight supplies":UrbanDensity.IsHome(s.Use)?$"{UrbanDensity.Homes(s.Use)} households":"Employees   "+s.Employees,darkText);
                 }
                 if (ToolButton(new Rect(detail,y+352,398,26),s.Preserved?"Name & protection   ·   Protected":"Name & protection",false)) return PlanningAction.PropertyCare;
                 if (ToolButton(new Rect(detail,y+384,188,31),"Locate property",false)) return PlanningAction.LocateProperty;
             }
             if (ToolButton(new Rect(left,y+384,74,31),"Prev",false)) registerPage=(registerPage+pages-1)%pages;
-            GUI.Label(new Rect(left+88,y+390,86,23),$"{registerPage+1} / {pages}",darkText);
+            Caption(new Rect(left+88,y+390,86,23),$"{registerPage+1} / {pages}",darkText);
             if (ToolButton(new Rect(left+163,y+384,78,31),"Next",false)) registerPage=(registerPage+1)%pages;
             if (ToolButton(new Rect(x+602,y+384,201,31),"Land use map",false)) return PlanningAction.PropertyMap;
             return PlanningAction.None;

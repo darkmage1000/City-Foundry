@@ -18,6 +18,11 @@ namespace CityFoundry
         public readonly CityDistricts Districts=new();
         public readonly CityFunding Funding=new();
         public CityTourism Tourism=new();
+        internal void BuildTunnel(int amount)
+        {
+            if (amount<0 || amount>Cash) throw new InvalidOperationException("Invalid tunnel price");
+            Cash-=amount; Ledger.current.construction+=amount;
+        }
         public int BusUpkeep { get; set; }
         public int RailUpkeep {get;set;}
         public int TransitUpkeep=>BusUpkeep+RailUpkeep;
@@ -108,7 +113,7 @@ namespace CityFoundry
         bool Purchase(BuildTool tool, int price, int upkeep, Func<bool> place)
         {
             if (price <= 0 || price > Cash || !place()) return false;
-            Cash -= price;
+            Cash -= price; Ledger.current.construction+=price;
             Upkeep += upkeep;
             Funding.Register(tool,upkeep);
             purchases.Push((tool, price, upkeep, tool));
@@ -121,7 +126,7 @@ namespace CityFoundry
             var purchase = purchases.Peek();
             remove(purchase.tool);
             purchases.Pop();
-            Cash += purchase.cost;
+            Cash += purchase.cost; Ledger.current.refunds+=purchase.cost;
             Upkeep -= purchase.upkeep;
             Funding.Register(purchase.account,-purchase.upkeep);
         }
@@ -143,6 +148,7 @@ namespace CityFoundry
             Districts.Assign(lots);
             Pollution.Rebuild(lots);
             Quality.Survey(lots);
+            float surge=FloodProtection.Reach(Month);
             foreach (var lot in lots)
             {
                 if (!lot.Completed) continue;
@@ -154,6 +160,7 @@ namespace CityFoundry
                 CitySize++;
                 lot.Pollution = Pollution.At(lot.Center);
                 lot.Noise=Quality.NoiseAt(lot.Center);
+                lot.FloodLevel=Flood.Risk(lot.Center,surge);
                 lot.Value = PropertyValue.Calculate(lot, parks);
                 Quality.Evaluate(lot,Rate(lot.Use));
                 taxBase[Sector(lot.Use)]+=TaxableAssessment(lot);
@@ -166,7 +173,7 @@ namespace CityFoundry
         {
             if (!CanBorrow) return false;
             loanBalances.Add(LoanAmount);
-            Cash += LoanAmount;
+            Cash += LoanAmount; Ledger.current.borrowed+=LoanAmount;
             Debt += LoanAmount;
             return true;
         }
@@ -175,7 +182,7 @@ namespace CityFoundry
         {
             int balance = Payoff;
             if (balance == 0 || Cash < balance) return false;
-            Cash -= balance;
+            Cash -= balance; Ledger.current.principal+=balance;
             Debt -= balance;
             loanBalances.RemoveAt(0);
             return true;
@@ -198,12 +205,14 @@ namespace CityFoundry
             while (seconds > 0)
             {
                 double step = Math.Min(seconds, MonthSeconds - elapsed);
+                Ledger.Accrue(this,step/MonthSeconds);
                 accrued += (MonthlyTax - OperatingExpenses - MonthlyInterest) * step / MonthSeconds;
                 elapsed += step;
                 seconds -= step;
                 if (elapsed < MonthSeconds) break;
                 LastNet = (long)Math.Round(accrued, MidpointRounding.AwayFromZero);
                 accrued -= LastNet;
+                long operatingNet=LastNet;
                 int principal = MonthlyPrincipal;
                 for (int i = loanBalances.Count - 1; i >= 0; i--)
                 {
@@ -215,14 +224,17 @@ namespace CityFoundry
                 LastNet += LastFares+Tourism.Settle()+Events.Settle(Month+1)-principal;
                 if (lots != null)
                 {
+                    LastNet-=Flood.Settle(lots,Month);
                     LastNet += Trade.Settle(Month, Cash + LastNet, lots, streets);
                     foreach (var lot in lots) if (lot.LeisureMonths>0) lot.LeisureMonths--;
                     Assess(lots);
                     if (CityQuality.Advance(lots)) Assess(lots);
                 }
                 Cash += LastNet;
+                Ledger.Close(this,operatingNet,principal,lots!=null);
                 elapsed = 0;
                 Month++;
+                if (lots!=null && FloodProtection.Reach(Month-1)!=FloodProtection.Reach(Month)) Assess(lots);
             }
         }
     }

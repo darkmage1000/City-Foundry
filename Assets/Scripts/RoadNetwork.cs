@@ -9,22 +9,22 @@ namespace CityFoundry
         public readonly Vector2Int End;
 
         public readonly RoadType Type;
-        public readonly bool StarterGrant,Trees;
+        public readonly bool StarterGrant,Trees,Cycle;
         public readonly string StreetName;
         public readonly int Pace;
         public float Speed=>Profile.Speed*StreetDirectory.Factor(Pace);
         public RoadProfile Profile => RoadProfile.For(Type);
 
-        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false,string streetName=null,int pace=0,bool trees=false)
+        public Road(Vector2Int start, Vector2Int end, RoadType type = RoadType.Street, bool starterGrant = false,string streetName=null,int pace=0,bool trees=false,bool cycle=false)
         {
-            StreetName=streetName; Pace=pace; Trees=trees && RoadProfile.For(type).Sidewalks;
+            StreetName=streetName; Pace=pace; Cycle=cycle && RoadProfile.For(type).Sidewalks; Trees=trees && RoadProfile.For(type).Sidewalks;
             StarterGrant = starterGrant;
             Type = type;
             Start = start;
             End = end;
         }
 
-        public Road WithType(RoadType type) => new(Start, End, type, StarterGrant,StreetName,Pace,Trees);
+        public Road WithType(RoadType type) => new(Start, End, type, StarterGrant,StreetName,Pace,Trees,Cycle);
         public float Length => Vector2Int.Distance(Start, End) * RoadNetwork.Spacing;
     }
 

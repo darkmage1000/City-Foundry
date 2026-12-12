@@ -6,9 +6,9 @@ namespace CityFoundry
 {
     internal sealed class ResidentDrawing
     {
-        sealed class View { public Transform Car, Person; }
+        sealed class View { public Transform Car, Person, Bike; }
         readonly Transform root;
-        readonly Transform[] cars = new Transform[6], figures = new Transform[6];
+        readonly Transform[] cars = new Transform[6], figures = new Transform[6], bikes=new Transform[6];
         readonly List<MapMesh> meshes = new();
         readonly Dictionary<Resident,View> views = new();
         readonly Transform marker;
@@ -43,6 +43,32 @@ namespace CityFoundry
                 Box(person,-.12f,.12f,-.11f,.12f,.73f,.97f,skin[i]);
                 Box(person,-.13f,.13f,-.13f,.10f,.94f,1.01f,0x524039);
                 person.Apply();
+                bikes[i]=Template("City bike",out var bike);
+                for (int end=-1;end<=1;end+=2)
+                {
+                    void Tire(float angle,out Vector3 inner,out Vector3 outer)
+                    {
+                        var d=new Vector3(0,Mathf.Cos(angle),Mathf.Sin(angle));
+                        var center=new Vector3(0,.21f,.39f*end);
+                        inner=center+d*.154f; outer=center+d*.208f;
+                    }
+                    for (int k=0;k<12;k++)
+                    {
+                        Tire(k*Mathf.PI/6,out var a,out var b);
+                        Tire((k+1)*Mathf.PI/6,out var c,out var d);
+                        bike.Quad(a,b,d,c,Tint(0x223443));
+                        bike.Quad(c,d,b,a,Tint(0x223443));
+                    }
+                }
+                Box(bike,-.048f,.048f,-.4f,.4f,.2f,.29f,0xfc9c35);
+                Box(bike,-.036f,.036f,.33f,.40f,.25f,.69f,0x364454);
+                Box(bike,-.22f,.22f,.30f,.37f,.65f,.72f,0x203244);
+                Box(bike,-.14f,.14f,-.15f,.09f,.27f,.54f,0x273852);
+                Box(bike,-.17f,.17f,-.17f,.14f,.51f,.87f,paints[(i+2)%paints.Length]);
+                Box(bike,-.17f,.17f,.12f,.36f,.67f,.75f,skin[i]);
+                Box(bike,-.12f,.12f,-.09f,.14f,.87f,1.06f,skin[i]);
+                Box(bike,-.155f,.155f,-.14f,.19f,1.03f,1.14f,0xffde64);
+                bike.Apply();
             }
             marker=new GameObject("Selected resident").transform; marker.SetParent(root,false);
             var ring=new MapMesh(marker,"Selection ring",material); meshes.Add(ring);
@@ -62,6 +88,7 @@ namespace CityFoundry
             {
                 if (live.Contains(pair.Key)) continue;
                 Object.Destroy(pair.Value.Car.gameObject); Object.Destroy(pair.Value.Person.gameObject);
+                if (pair.Value.Bike!=null) Object.Destroy(pair.Value.Bike.gameObject);
                 expired.Add(pair.Key);
             }
             foreach (var r in expired) views.Remove(r);
@@ -83,6 +110,13 @@ namespace CityFoundry
                 bool visible=!r.CarInGarage;
                 if (view.Car.gameObject.activeSelf!=visible) view.Car.gameObject.SetActive(visible);
                 if (visible) view.Car.SetPositionAndRotation(r.Car,Quaternion.LookRotation(r.CarFacing));
+                if (r.Mode==Motion.Cycling)
+                {
+                    if (view.Bike==null) view.Bike=Object.Instantiate(bikes[(r.Id-1)%bikes.Length],root);
+                    if (!view.Bike.gameObject.activeSelf) view.Bike.gameObject.SetActive(true);
+                    view.Bike.SetPositionAndRotation(r.Person,Quaternion.LookRotation(r.Facing));
+                }
+                else if (view.Bike!=null && view.Bike.gameObject.activeSelf) view.Bike.gameObject.SetActive(false);
                 bool walking=r.Mode==Motion.Walking || r.Mode==Motion.Waiting;
                 if (view.Person.gameObject.activeSelf!=walking) view.Person.gameObject.SetActive(walking);
                 if (walking) view.Person.SetPositionAndRotation(r.Person+Vector3.up*(.045f*Mathf.Abs(Mathf.Sin(r.WalkTime*7))),Quaternion.LookRotation(r.Facing));
@@ -110,7 +144,7 @@ namespace CityFoundry
             foreach (var r in residents.People)
             {
                 if (!r.CarInGarage) Candidate(r,r.Car+Vector3.up*.3f,.74f);
-                if (r.Mode==Motion.Walking || r.Mode==Motion.Waiting || r.Mode==Motion.Riding) Candidate(r,r.Person+Vector3.up*.55f,.55f);
+                if (r.Mode==Motion.Walking || r.Mode==Motion.Waiting || r.Mode==Motion.Riding || r.Mode==Motion.Cycling) Candidate(r,r.Person+Vector3.up*.55f,.55f);
             }
             if (found!=null) return found;
             return residents.AtHome(zoning.At(camera.GroundAt(mouse,2.1f))) ?? residents.AtHome(zoning.At(camera.GroundAt(mouse)));

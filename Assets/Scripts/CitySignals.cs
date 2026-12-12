@@ -10,6 +10,7 @@ namespace CityFoundry
         {
             public Vector3 Center;
             public Vector3[] Arms,Axes;
+            public float[] ArmWidths;
             public float Width;
             public bool Enabled;
             public int Phase(double time)

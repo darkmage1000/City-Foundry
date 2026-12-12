@@ -21,7 +21,7 @@ namespace CityFoundry
         internal bool Preserved;
         internal int LeisureMonths,LocalVisits,Reserve,StorageFlow;
         internal ReserveMode StorageMode;
-        internal int WaterPollution;
+        internal int WaterPollution,FloodLevel;
         internal float RefillPollution;
         internal double StoredContaminant;
         public Vector3 Socket => Point(HalfWidth-.35f, -HalfDepth+.35f);

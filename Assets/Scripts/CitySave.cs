@@ -24,9 +24,12 @@ namespace CityFoundry
         public TrainData[] trains;
         public RegionalRail.Snapshot regionalRail;
         public CityHarbor.State harbor;
+        public CityAviation.Record aviation;
         public LevelCrossings.State[] crossings;
         public double crossingDelay;
         public CityCharter.Saved charter;
+        public CityCouncil.Record council;
+        public FloodProtection.Record flood;
         public CityEvents.Snapshot events;
         public RailFreight.Saved railFreight;
         public NaturalResources.Drawdown[] resources;
@@ -47,7 +50,7 @@ namespace CityFoundry
         public bool hasVehicles;
         public bool hasTransitPricing;
         public int railTrips,railBoardings,busFare,railFare;
-        public int busSerial,boardings,personSerial,workSerial,previousBoardings;
+        public int bikeTrips,busSerial,boardings,personSerial,workSerial,previousBoardings;
         public int previousRail,previousCalls,previousBins,previousFreight;
         public Line[] routes;
         public Citizen[] citizens;
@@ -59,9 +62,9 @@ namespace CityFoundry
 
         [Serializable] internal struct RoadData
         {
-            public Vector2Int start,end; public RoadType type; public bool grant,trees; public string name; public int pace;
-            public RoadData(Road r) { start=r.Start; end=r.End; type=r.Type; grant=r.StarterGrant; name=r.StreetName; pace=r.Pace; trees=r.Trees; }
-            public Road Road=>new(start,end,type,grant,name,pace,trees);
+            public Vector2Int start,end; public RoadType type; public bool grant,trees,cycle; public string name; public int pace;
+            public RoadData(Road r) { start=r.Start; end=r.End; type=r.Type; grant=r.StarterGrant; name=r.StreetName; pace=r.Pace; trees=r.Trees; cycle=r.Cycle; }
+            public Road Road=>new(start,end,type,grant,name,pace,trees,cycle);
         }
         [Serializable] internal struct TrainData { public int index; public float distance,dwell; }
         [Serializable] internal struct RemovedLot { public int index; public Lot lot; }
@@ -90,6 +93,7 @@ namespace CityFoundry
         }
         [Serializable] internal sealed class Finances
         {
+            public CityLedger ledger;
             public long balance,net;
             public int upkeep,month,fares,lastFares;
             public double elapsed,accrued;
@@ -115,7 +119,7 @@ namespace CityFoundry
         {
             public string name;
             public int color,stop,next,boardings,trips;
-            public bool enabled;
+            public bool enabled,metro;
             public Vector3[] stops;
             public Vector3 position,heading;
             public float dwell,speed;
@@ -139,6 +143,8 @@ namespace CityFoundry
             public Errand purpose; public Motion mode;
             public Vector3 car,person,carFacing,facing;
             public float wait,walkTime,speed;
+            public TripNote journey;
+            public TripNote[] trips;
             public Step[] steps;
             public bool hasTicket;
             public Ticket ticket;
@@ -150,6 +156,7 @@ namespace CityFoundry
             public readonly RoadNetwork Roads=new();
             public CityViews Views=new();
             public readonly CityCharter Charter=new();
+            public readonly CityCouncil Council=new();
             public readonly CitySignals Signals=new();
             public readonly LotZoning Zoning=new();
             public readonly CityBudget Budget=new();
@@ -159,6 +166,7 @@ namespace CityFoundry
             public readonly RailFreight RailCargo=new();
             public readonly PassengerRail RailPeople;
             public readonly CityHarbor Harbor;
+            public readonly CityAviation Aviation;
             public readonly MunicipalFleet Fleet;
             public readonly CityEducation Education=new();
             public readonly Residents People=new();
@@ -169,6 +177,7 @@ namespace CityFoundry
             public World()
             {
                 Buses=new CityBuses(Budget);
+                Aviation=Budget.Trade.Aviation=new CityAviation(Budget);
                 Harbor=new CityHarbor(Budget); People.Harbor=Budget.Trade.Harbor=Harbor;
                 RailPeople=new PassengerRail(Budget); People.Rail=RailPeople;
                 Fleet=new MunicipalFleet(Safety,Sanitation);
@@ -185,7 +194,7 @@ namespace CityFoundry
                 var ids=Zoning.Marked.Select((lot,i)=>(lot,i)).ToDictionary(p=>p.lot,p=>p.i);
                 data.hasTransitPricing=true; data.busFare=Buses.TicketPrice; data.railFare=RailPeople.TicketPrice;
                 data.railTrips=RailPeople.Completions; data.railBoardings=RailPeople.Boardings;
-                data.charter=Charter.Save(); data.harbor=Harbor.Save();
+                data.charter=Charter.Save(); data.council=Council.Save(); data.flood=Budget.Flood.Save(); data.harbor=Harbor.Save(); data.aviation=Aviation.Save();
                 data.events=Budget.Events.Save(ids);
                 data.railFreight=RailCargo.Save(Zoning.Rail,ids);
                 data.resources=Budget.Trade.Resources.Save();
@@ -205,7 +214,7 @@ namespace CityFoundry
             var w=new World();
             w.Budget.Trade.Resources.Restore(resources);
             w.Views=views??new CityViews(); w.Views.Normalize();
-            w.Charter.Restore(charter);
+            w.Charter.Restore(charter); w.Council.Restore(council); w.Budget.Flood.Restore(flood);
             w.Clock.Restore(time,speed); w.Signals.Restore(signals); w.Signals.Time=time;
             if (hasVehicles) { vehicles.Validate(lots.Length); w.SavedVehicles=vehicles; }
             w.Roads.Land.Restore(parcels);
@@ -221,6 +230,7 @@ namespace CityFoundry
             var streets=new StreetRoutes();
             w.Buses.Restore(this,w.Roads,w.Zoning,streets);
             w.RailPeople.Bind(w.Zoning.Rail,streets.Feet);
+            w.Aviation.Restore(aviation); w.Aviation.Bind(w.Zoning,streets);
             w.Harbor.Restore(harbor); w.Harbor.Bind(w.Zoning,streets);
             if (hasTransitPricing) { w.Buses.TicketPrice=Mathf.Clamp(busFare,0,8); w.RailPeople.TicketPrice=Mathf.Clamp(railFare,0,8); }
             w.RailPeople.Completions=railTrips; w.RailPeople.Boardings=railBoardings;

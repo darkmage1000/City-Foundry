@@ -109,13 +109,13 @@ namespace CityFoundry
             if (site==null || !site.Completed || !Recreation.Venue(site.Use) || (!site.VisitorAccess && site.StreetDistrict==0)) return "The venue needs a working street connection.";
             if (start<=Month || start>Month+3 || (price!=0 && price!=8 && price!=16)) return "Choose an upcoming month and a ticket price.";
             int fee=Recreation.Fee(site.Use); if (Cash<fee) return $"Booking needs {Money(fee)}.";
-            Cash-=fee; Events.Schedule(site,start,price); return null;
+            Cash-=fee; Ledger.current.bookings+=fee; Events.Schedule(site,start,price); return null;
         }
         public bool CancelEvent()
         {
             if (Events.Venue==null || Month>=Events.Start) return false;
-            Cash+=Recreation.Fee(Events.Venue.Use); Events.Clear(); return true;
+            ReturnFee(Recreation.Fee(Events.Venue.Use)); Events.Clear(); return true;
         }
-        public void CheckEventVenue(IReadOnlyList<BuildingLot> sites)=>Cash+=Events.CheckVenue(sites);
+        public void CheckEventVenue(IReadOnlyList<BuildingLot> sites)=>ReturnFee(Events.CheckVenue(sites));
     }
 }

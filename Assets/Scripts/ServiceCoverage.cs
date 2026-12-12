@@ -57,7 +57,7 @@ namespace CityFoundry
                 if (ToolButton(new Rect(x+i*82,b.y+7,78,29),ServiceCoverage.Names[i],CoverageFilter==(CoverageLayer)i))
                 { CoverageFilter=(CoverageLayer)i; return PlanningAction.Coverage; }
             if (Coverage.Gaps>0 && ToolButton(new Rect(x+500,b.y+7,168,29),"Find gap   ·   "+Coverage.Gaps,false)) return PlanningAction.NextGap;
-            GUI.Label(new Rect(b.x+12,b.y+39,b.width-24,23),PlanMessage,body);
+            Caption(new Rect(b.x+12,b.y+39,b.width-24,23),PlanMessage,body);
             return PlanningAction.None;
         }
     }

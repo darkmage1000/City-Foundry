@@ -10,7 +10,7 @@ namespace CityFoundry
 
         public RoadDrawing(Transform parent, Material material)
         {
-            built = new MapMesh(parent, "City streets", material);
+            built = new MapMesh(parent, "City streets", material,true);
             preview = new MapMesh(parent, "Placement preview", material);
         }
 
@@ -96,6 +96,12 @@ namespace CityFoundry
                 float next = Mathf.Min(d + 1.5f, road.Length - .5f);
                 if (InJunction((d + next) / 2)) continue;
                 Vector3 a = start + forward * d, b = start + forward * next;
+                if (road.Cycle)
+                {
+                    var curb=side*(profile.Pavement*.5f+.15f);
+                    built.Strip(a+curb,b+curb,.32f,Tint(0x19917b));
+                    built.Strip(a-curb,b-curb,.32f,Tint(0x19917b));
+                }
                 if (road.Type == RoadType.Gravel)
                 {
                     for (int track = -1; track <= 1; track += 2)

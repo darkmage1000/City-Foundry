@@ -12,7 +12,7 @@ namespace CityFoundry
             data.busSerial=serial; data.boardings=Boardings;
             data.routes=lines.Select(l=>new CitySave.Line {
                 name=l.Name,color=l.Color,stop=l.Stop,next=l.Next,boardings=l.Boardings,trips=l.Trips,
-                enabled=l.Enabled,stops=l.Stops.ToArray(),position=l.Position,heading=l.Heading,dwell=l.Dwell,speed=l.Speed }).ToArray();
+                enabled=l.Enabled,metro=l.Metro,stops=l.Stops.ToArray(),position=l.Position,heading=l.Heading,dwell=l.Dwell,speed=l.Speed }).ToArray();
         }
         internal void Restore(CitySave data,RoadNetwork roads,LotZoning zoning,StreetRoutes streets)
         {
@@ -20,7 +20,7 @@ namespace CityFoundry
             foreach (var saved in data.routes)
             {
                 if (saved.stops.Length<2 || saved.stops.Length>MaxStops) throw new ArgumentException("Invalid bus stops");
-                var line=new Line {Name=saved.name,Color=saved.color,Enabled=saved.enabled,Boardings=saved.boardings,Trips=saved.trips};
+                var line=new Line {Name=saved.name,Metro=saved.metro,Color=saved.color,Enabled=saved.enabled,Boardings=saved.boardings,Trips=saved.trips};
                 line.Stops.AddRange(saved.stops); lines.Add(line);
             }
             PrepareGraph(streets); streets.Rebuild(roads,zoning); Rebuild(roads,streets);
@@ -38,7 +38,7 @@ namespace CityFoundry
     {
         internal void Save(CitySave data,Dictionary<BuildingLot,int> ids,CityBuses buses,CityRail rail)
         {
-            data.personSerial=serial; data.workSerial=siteSerial;
+            data.bikeTrips=BikeTrips; data.personSerial=serial; data.workSerial=siteSerial;
             data.workplaces=sites.Select(p=>new CitySave.Workplace {lot=ids[p.Key],id=p.Value}).ToArray();
             int Lot(BuildingLot lot)=>lot!=null && ids.TryGetValue(lot,out int id) ? id : -1;
             var trainIds=rail.Trains.ToList();
@@ -48,6 +48,7 @@ namespace CityFoundry
             {
                 var p=people[i];
                 var c=data.citizens[i]=new CitySave.Citizen {
+                    journey=p.Current,trips=p.Trips.ToArray(),
                     id=p.Id,unit=p.Unit,home=Lot(p.Home),work=Lot(p.Work),site=Lot(p.Site),target=Lot(p.Target),carSite=Lot(p.CarSite),
                     bay=p.Bay,siteBay=p.SiteBay,next=p.Next,routine=p.Routine,purpose=p.Purpose,mode=p.Mode,
                     car=p.Car,person=p.Person,carFacing=p.CarFacing,facing=p.Facing,wait=p.Wait,walkTime=p.WalkTime,
@@ -61,7 +62,7 @@ namespace CityFoundry
         }
         internal void Restore(CitySave data,LotZoning zoning,RoadNetwork roads,StreetRoutes graph,CityBuses buses)
         {
-            serial=data.personSerial; siteSerial=data.workSerial;
+            BikeTrips=data.bikeTrips; serial=data.personSerial; siteSerial=data.workSerial;
             BuildingLot Lot(int id)=>id<0 ? null : zoning.Marked[id];
             foreach (var site in data.workplaces) sites.Add(Lot(site.lot),site.id);
             foreach (var c in data.citizens)
@@ -73,6 +74,8 @@ namespace CityFoundry
                     Unit=c.unit,Work=Lot(c.work),Site=Lot(c.site),Target=Lot(c.target),CarSite=Lot(c.carSite),Bay=c.bay,
                     SiteBay=c.siteBay,Next=c.next,Routine=c.routine,Purpose=c.purpose,Mode=c.mode,Car=c.car,Person=c.person,
                     CarFacing=c.carFacing,Facing=c.facing,Wait=c.wait,WalkTime=c.walkTime,MovingSpeed=c.speed };
+                p.Current=c.journey;
+                if (c.trips!=null) p.Trips.AddRange(c.trips.Take(5));
                 foreach (var step in c.steps) p.Steps.Add(new JourneyStep(step.point,step.mode,step.speed));
                 if (c.hasTicket)
                 {

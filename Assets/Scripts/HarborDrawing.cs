@@ -7,7 +7,7 @@ namespace CityFoundry
     {
         readonly MapMesh fleet;
         bool visible;
-        public HarborDrawing(Transform parent,Material material) { fleet=new MapMesh(parent,"Harbor vessels and shore parties",material); }
+        public HarborDrawing(Transform parent,Material material) { fleet=new MapMesh(parent,"Harbor vessels and shore parties",material,true); }
         public void Dispose()=>fleet.Dispose();
         public static void Pier(MapMesh mesh,BuildingLot site)
         {

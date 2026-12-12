@@ -42,8 +42,9 @@ namespace CityFoundry
         {
             budget.Quality.Bind(roads,trafficSurvey);
             civic=new CivicDrawing(transform,mapMaterial);
+            civic.Defences(budget.Flood);
             fleetDrawing=new FleetDrawing(transform,mapMaterial);
-            hud.Operations=world; hud.Navigation=mapCamera;
+            hud.Operations=world; hud.DraftRoute=draftStops; hud.Navigation=mapCamera;
             sky=new WeatherDrawing(transform,mapMaterial); SetWeather();
             buses=world.Buses;
             buses.Attach(traffic.Streets);
@@ -55,6 +56,7 @@ namespace CityFoundry
             traffic.Buses=buses; traffic.Harbor=world.Harbor;
             harborDrawing=new HarborDrawing(transform,mapMaterial);
             traffic.Signals=world.Signals;
+            traffic.Aviation=world.Aviation;
             traffic.Tourism=budget.Tourism;
             world.Signals.Time=clock.Elapsed;
             RefreshPlanningNetwork();
@@ -65,6 +67,7 @@ namespace CityFoundry
         void RefreshPlanningNetwork()
         {
             budget.CheckEventVenue(zoning.Marked);
+            world.Aviation.Bind(zoning,traffic.Streets); civic.Aircraft(world.Aviation);
             world.Harbor.Bind(zoning,traffic.Streets); harborDrawing.Draw(world.Harbor);
             world.Fleet.Bind(traffic.Streets,zoning.Marked);
             world.RailCargo.Bind(zoning.Rail,zoning.Marked);
@@ -72,6 +75,7 @@ namespace CityFoundry
             buses.Rebuild(roads,traffic.Streets);
             civic.RebuildStops(buses,roads);
             world.Signals.Rebuild(traffic.Streets);
+            civic.Crosswalks(world.Signals);
             civic.Signals(world.Signals);
             civic.Paths(zoning.Walkways,traffic.Streets.Feet);
             civic.StreetLights(roads);
@@ -98,7 +102,16 @@ namespace CityFoundry
         {
             int solar=Renewables.Solar(clock.Hour);
             bool weatherChanged=budget.Month!=priorMonth;
-            if (weatherChanged) SetWeather();
+            if (weatherChanged)
+            {
+                SetWeather();
+                if (hud.Planning==PlanningView.FloodMap) DrawFloodRisk();
+                budget.Flood.Estimate(zoning.Marked,FloodProtection.Reach(budget.Month),out int hit,out _);
+                if (hit>0) Tell($"Coastal flood   ·   {hit} properties exposed   ·   Calendar has flood protection");
+                else if (budget.Flood.LastBill>0) Tell("Flood cleanup cost "+CityBudget.Money(budget.Flood.LastBill));
+                else if (budget.Flood.Estimate(zoning.Marked,FloodProtection.Reach(budget.Month+1),out int due,out _)>0)
+                    Tell($"Flood warning for {due} properties next month. Open Calendar.");
+            }
             if (weatherChanged || solar!=zoning.Utilities.SolarOutput)
             {
                 zoning.Utilities.SolarOutput=solar;
@@ -108,8 +121,13 @@ namespace CityFoundry
             int tick=(int)(clock.Elapsed*12);
             if (tick!=rotorTick || weatherChanged) { rotorTick=tick; civic.Spin((float)clock.Elapsed); }
             civic.Festival(budget.Events); civic.Shore(zoning.Utilities.Quality);
-            sky.Draw(zoning.Utilities.Weather,(float)clock.Elapsed,mapCamera.Focus,mapCamera.Zoom,hud.ShowWeather);
+            sky.Draw(zoning.Utilities.Weather,(float)clock.Elapsed,mapCamera.Focus,mapCamera.Zoom,hud.ShowWeather && !touring);
             Shader.SetGlobalFloat(NightTint,ViewDarkness);
+            float sun=(float)(clock.Hour-12)*.13f;
+            float season=(budget.Month-1)%12;
+            Shader.SetGlobalVector("_FoundryLight",new Vector4(Mathf.Clamp(sun,-1,1),.42f+.2f*Mathf.Abs(sun),
+                season>=6 && season<9 ? 1:0,season>=9 ? 1:0));
+            Shader.SetGlobalFloat("_FoundryTime",(float)(clock.Elapsed%20000));
             civic.Night(ViewDarkness>.3f);
             if (delta>0) { civic.Pose(); fleetDrawing.Pose(world.Fleet,(float)clock.Elapsed); }
             if (hud.Planning==PlanningView.FollowCrew)
@@ -170,7 +188,7 @@ namespace CityFoundry
         {
             if (hud.Planning==PlanningView.Paint) FinishBrush();
             if (hud.Planning==PlanningView.Stops && view!=PlanningView.Stops) draftStops.Clear();
-            for (int i=0;i<buses.Lines.Count;i++) if (string.IsNullOrWhiteSpace(buses.Lines[i].Name)) buses.Lines[i].Name="Bus line "+(i+1);
+            for (int i=0;i<buses.Lines.Count;i++) if (string.IsNullOrWhiteSpace(buses.Lines[i].Name)) buses.Lines[i].Name=buses.Lines[i].Mode+" "+(i+1);
             foreach (var d in budget.Districts.All)
                 if (string.IsNullOrWhiteSpace(d.Name)) d.Name="Unnamed district";
             if (hud.Planning==PlanningView.Closed)
@@ -183,6 +201,8 @@ namespace CityFoundry
                 ClearPreview();
             }
             civic.Clear(); hud.SetPlanning(view);
+            if (view==PlanningView.Find) hud.StartFinder();
+            if (view==PlanningView.Trial && !clock.Paused) clock.TogglePause();
             if (hud.QualityMap) DrawQualityMap();
             if (view==PlanningView.Street) hud.SelectStreet(hud.StreetIndex);
             if (view==PlanningView.Ruler) { drawnRulerStart=drawnRulerEnd=null; civic.Measure(rulerStart,rulerEnd); }
@@ -198,15 +218,76 @@ namespace CityFoundry
             if (view==PlanningView.Paint) civic.Districts(budget.Districts);
             if (view==PlanningView.Stops) civic.Lines(buses,draftStops);
             if (view==PlanningView.LineMap) civic.Lines(buses,draftStops,buses.Lines[hud.LineIndex]);
+            if (view==PlanningView.Atlas) hud.OpenAtlas();
+            if (view==PlanningView.WalkMap) WalkSurvey();
+            if (view==PlanningView.FloodMap)
+            {
+                hud.SimulateStorm=true;
+                mapCamera.FocusAt(new Vector3(67,0,mapCamera.Focus.z));
+                DrawFloodRisk();
+            }
+            if (view==PlanningView.BikeMap) { hud.RemoveLanes=false; civic.CycleMap(roads,zoning.Walkways); }
             if (view==PlanningView.Traffic) SampleStreets();
             if (view==PlanningView.Closed) zoneDrawing.ShowFrontage(zoning,tool);
         }
 
         void HandlePlan(PlanningAction action)
         {
+            if (hud.Trial.Active && action is PlanningAction.Save or PlanningAction.Load or PlanningAction.ResumeAuto
+                or PlanningAction.TitleMenu or PlanningAction.NewCity or PlanningAction.Meridian or PlanningAction.ExampleTown or PlanningAction.CrossingTown or PlanningAction.HarborTown or PlanningAction.FreightTown)
+            { ChangePlan(PlanningView.Trial); return; }
             var districts=budget.Districts;
             switch (action)
             {
+                case PlanningAction.Tour: BeginTour(); break;
+                case PlanningAction.Diary:
+                    hud.DiaryFor(residents.Selected??hud.Reader);
+                    ChangePlan(PlanningView.Diary); break;
+                case PlanningAction.Join:
+                    if (hud.Reader!=null) { BeginTour(); SetView(Perspective.Person); }
+                    break;
+                case PlanningAction.ShowReader:
+                    if (hud.Reader==null) break;
+                    ChangePlan(PlanningView.Closed); SetTool(BuildTool.People);
+                    residents.Select(hud.Reader); residentDrawing.Mark(hud.Reader); mapCamera.FocusAt(hud.Reader.Location);
+                    break;
+                case PlanningAction.Atlas: ChangePlan(PlanningView.Atlas); break;
+                case PlanningAction.AtlasJump:
+                    ChangePlan(PlanningView.Closed);
+                    mapCamera.Restore(hud.AtlasPoint,Mathf.Min(30,mapCamera.Zoom),mapCamera.Yaw,mapCamera.Pitch);
+                    break;
+                case PlanningAction.WalkMap: ChangePlan(PlanningView.WalkMap); break;
+                case PlanningAction.WalkBuild:
+                case PlanningAction.WalkLink:
+                    ChangePlan(PlanningView.Closed);
+                    SetTool(action==PlanningAction.WalkLink?BuildTool.Walkway:WalkAccess.Tools[hud.Access.Category]);
+                    break;
+                case PlanningAction.WalkGap:
+                    hud.Access.NextGap();
+                    if (hud.Access.Selected!=null) mapCamera.FocusAt(hud.Access.Selected.Lot.Center);
+                    goto case PlanningAction.RefreshWalk;
+                case PlanningAction.RefreshWalk:
+                    hud.Access.Tally(); civic.WalkMap(hud.Access,traffic.Streets.Feet);
+                    break;
+                case PlanningAction.FloodMap: ChangePlan(PlanningView.FloodMap); break;
+                case PlanningAction.RefreshFlood: DrawFloodRisk(); break;
+                case PlanningAction.BikeMap: ChangePlan(PlanningView.BikeMap); break;
+                case PlanningAction.Council: ChangePlan(PlanningView.Council); break;
+                case PlanningAction.SignPetition:
+                    if (world.Council.Sign(hud.Requested,world)) Tell("Pledge signed. Review progress in City council.");
+                    break;
+                case PlanningAction.HelpSigner:
+                case PlanningAction.FindSigner: VisitSigner(action==PlanningAction.HelpSigner); break;
+                case PlanningAction.Find: ChangePlan(PlanningView.Find); break;
+                case PlanningAction.Launch: LaunchResult(); break;
+                case PlanningAction.Trial: ChangePlan(PlanningView.Trial); break;
+                case PlanningAction.BeginTrial: BeginTrial(); break;
+                case PlanningAction.RestoreTrial: RestoreTrial(); break;
+                case PlanningAction.AcceptTrial:
+                    hud.Trial.End(); ChangePlan(PlanningView.Closed); Tell("Trial accepted. You can save this city now."); break;
+                case PlanningAction.RunTrial:
+                    if (hud.Trial.Active) { ChangePlan(PlanningView.Closed); clock.Play(4); }
+                    break;
                 case PlanningAction.Ruler: ChangePlan(PlanningView.Ruler); break;
                 case PlanningAction.ClearRuler: rulerStart=rulerEnd=null; civic.Measure(null,null); break;
                 case PlanningAction.Plume: ChangePlan(PlanningView.Plume); break;
@@ -240,6 +321,11 @@ namespace CityFoundry
                 case PlanningAction.NextCrossing: hud.CrossingIndex++; FocusCrossing(); break;
                 case PlanningAction.StationOperations: ChangePlan(PlanningView.StationOperations); break;
                 case PlanningAction.BeginBranch: ChangePlan(PlanningView.Closed); BeginRegionalBranch(); break;
+                case PlanningAction.Airport: ChangePlan(PlanningView.Airport); break;
+                case PlanningAction.NewAirport: ChangePlan(PlanningView.Closed); SetTool(BuildTool.Airport); break;
+                case PlanningAction.LocateAirport:
+                    ChangePlan(PlanningView.Closed); mapCamera.FocusAt(world.Aviation.Data.fields[hud.AirportIndex].center); break;
+                case PlanningAction.RidePlane: BeginTour(); SetView(Perspective.Flight); break;
                 case PlanningAction.Harbor: ChangePlan(PlanningView.Harbor); break;
                 case PlanningAction.PlacePier:
                     ChangePlan(PlanningView.Closed); SetTool(hud.HarborTool); mapCamera.FocusAt(new Vector3(71,0,0)); break;
@@ -302,7 +388,9 @@ namespace CityFoundry
                 case PlanningAction.Files: ChangePlan(PlanningView.Files); break;
                 case PlanningAction.Save: SaveSlot(); break;
                 case PlanningAction.Load: LoadSlot(); break;
+                case PlanningAction.TitleMenu: ReloadMap(true); break;
                 case PlanningAction.NewCity: ReloadMap(); break;
+                case PlanningAction.Meridian: LoadMeridian(); break;
                 case PlanningAction.ExampleTown: LoadExample(); break;
                 case PlanningAction.Close: ChangePlan(PlanningView.Closed); break;
                 case PlanningAction.Districts: ChangePlan(PlanningView.Districts); break;
@@ -312,9 +400,13 @@ namespace CityFoundry
                 case PlanningAction.LocateBus: mapCamera.FocusAt(buses.Lines[hud.LineIndex].Position); break;
                 case PlanningAction.NextStop:
                     var stops=buses.Lines[hud.LineIndex].Stops; hud.StopIndex=(hud.StopIndex+1)%stops.Count; mapCamera.FocusAt(stops[hud.StopIndex]); break;
+                case PlanningAction.Ledger: hud.LedgerBack=0; ChangePlan(PlanningView.Ledger); break;
                 case PlanningAction.Statistics: ChangePlan(PlanningView.Statistics); break;
                 case PlanningAction.Paint: ChangePlan(PlanningView.Paint); break;
-                case PlanningAction.Stops: ChangePlan(PlanningView.Stops); break;
+                case PlanningAction.Metro:
+                case PlanningAction.Stops:
+                    hud.DraftMetro=action==PlanningAction.Metro;
+                    ChangePlan(PlanningView.Stops); break;
                 case PlanningAction.Traffic: ChangePlan(PlanningView.Traffic); break;
                 case PlanningAction.AddDistrict:
                     int id=districts.Create();
@@ -331,7 +423,7 @@ namespace CityFoundry
                     if (draftStops.Count>0) draftStops.RemoveAt(draftStops.Count-1);
                     hud.PlanMessage=""; civic.Lines(buses,draftStops); break;
                 case PlanningAction.OpenLine:
-                    string error=buses.Create(draftStops,roads,zoning,traffic.Streets);
+                    string error=buses.Create(draftStops,roads,zoning,traffic.Streets,hud.DraftMetro);
                     if (error!=null) { hud.PlanMessage=error; break; }
                     hud.LineIndex=buses.Lines.Count-1;
                     RefreshPlanningNetwork(); ChangePlan(PlanningView.Transit); break;
@@ -395,7 +487,7 @@ namespace CityFoundry
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
             {
                 ChangePlan(hud.Planning switch {
-                    PlanningView.Harbor=>PlanningView.Transit, PlanningView.Crossings=>PlanningView.StationOperations, PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
+                    PlanningView.Views=>PlanningView.Settings, PlanningView.Atlas or PlanningView.Ledger=>PlanningView.Statistics, PlanningView.Diary or PlanningView.WalkMap=>PlanningView.Environment, PlanningView.FloodMap=>PlanningView.Calendar, PlanningView.Airport or PlanningView.BikeMap or PlanningView.Harbor=>PlanningView.Transit, PlanningView.Crossings=>PlanningView.StationOperations, PlanningView.Paint=>PlanningView.Districts, PlanningView.Stops or PlanningView.LineMap=>PlanningView.Transit,
                     PlanningView.Ruler=>PlanningView.Statistics, PlanningView.Plume=>PlanningView.Calendar, PlanningView.Coverage=>PlanningView.Dispatch, PlanningView.PropertyMap or PlanningView.PropertyCare=>PlanningView.Register, PlanningView.WaterMap=>PlanningView.Reserves, PlanningView.RailMap=>PlanningView.RailDesk, PlanningView.Resources=>PlanningView.Logistics, PlanningView.FollowCrew=>PlanningView.Dispatch, PlanningView.Traffic=>PlanningView.Statistics, _ when hud.QualityMap=>PlanningView.Environment, _=>PlanningView.Closed });
                 return;
             }
@@ -404,6 +496,25 @@ namespace CityFoundry
             var mouse=Input.mousePosition;
             bool inside=mouse.x>=0 && mouse.y>=0 && mouse.x<Screen.width && mouse.y<Screen.height;
             Vector3? point=inside && !hud.PlanCovers(mouse) && !Input.GetMouseButton(2) ? mapCamera.GroundAt(mouse) : null;
+            if (hud.Planning==PlanningView.WalkMap) { WalkInput(point); return; }
+            if (hud.Planning==PlanningView.FloodMap) { FloodInput(point); return; }
+            if (hud.Planning==PlanningView.BikeMap)
+            {
+                int index=point.HasValue?roads.PickSegment(point.Value):-1;
+                hud.PlanMessage="";
+                if (index<0) return;
+                var road=roads.Segments[index];
+                if (!road.Profile.Sidewalks) { hud.PlanMessage="Choose a street with sidewalks."; return; }
+                if (road.Cycle!=hud.RemoveLanes) { hud.PlanMessage=road.Cycle?"This street already has bike lanes.":"No lanes to remove here."; return; }
+                int cost=CityBudget.CyclePrice(road);
+                hud.PlanMessage=$"{road.Profile.Name}    ·    {road.Length:0} m    ·    {CityBudget.Money(cost)}    ·    Cash {CityBudget.Money(budget.Cash)}";
+                if (budget.Cash<cost) { hud.PlanMessage+="    ·    Not enough cash"; return; }
+                if (Input.GetMouseButtonDown(0) && budget.CycleStreet(roads,index,zoning))
+                {
+                    RefreshNetwork(); roadDrawing.Rebuild(roads); civic.CycleMap(roads,zoning.Walkways);
+                }
+                return;
+            }
             if (hud.Planning==PlanningView.Crossings)
             {
                 if (point.HasValue && Input.GetMouseButtonDown(0))

@@ -122,17 +122,18 @@ namespace CityFoundry
             {
                 if (node.Value.Count<3) continue;
                 var center=World(node.Key);
-                var arms=new List<Vector3>(); var axes=new List<Vector3>(); float width=0; bool pedestrianStreet=true;
+                var arms=new List<Vector3>(); var widths=new List<float>(); var axes=new List<Vector3>(); float width=0; bool pedestrianStreet=true;
                 foreach (var neighbor in node.Value)
                 {
                     var arm=(World(neighbor)-center).normalized;
                     if (!directions.TryGetValue((node.Key,neighbor),out var type)) type=directions[(neighbor,node.Key)];
                     var profile=type.Profile; pedestrianStreet&=profile.Frontage; width=Mathf.Max(width,profile.Pavement*.5f);
-                    if (!arms.Exists(v=>Vector3.Dot(v,arm)>.99f)) arms.Add(arm);
+                    if (!arms.Exists(v=>Vector3.Dot(v,arm)>.99f))
+                    { arms.Add(arm); widths.Add(profile.Sidewalks?profile.Pavement*.5f:0); }
                     if (!axes.Exists(v=>Mathf.Abs(Vector3.Dot(v,arm))>.94f)) axes.Add(arm);
                 }
                 if (pedestrianStreet && arms.Count>=3 && axes.Count>=2)
-                    Intersections.Add(new CitySignals.Junction {Center=center,Arms=arms.ToArray(),Axes=axes.ToArray(),Width=width});
+                    Intersections.Add(new CitySignals.Junction {Center=center,Arms=arms.ToArray(),ArmWidths=widths.ToArray(),Axes=axes.ToArray(),Width=width});
             }
             // Utilities may operate on a self-contained street network without an interstate link.
             var components = new Dictionary<Vector2Int,int>();

@@ -24,12 +24,25 @@ namespace CityFoundry
     {
         public const int Capacity=12, MonthlyCost=60, Fare=2, MaxLines=6, MaxStops=12;
         public const float WalkRadius=22f;
+        public const int MetroUpkeep=180;
+        // A two-station shuttle reuses the same tunnel on its return trip.
+        public static int TunnelPrice(IReadOnlyList<Vector3> stops)
+        {
+            float length=0;
+            for (int i=1;i<stops.Count;i++) length+=Vector3.Distance(stops[i-1],stops[i]);
+            if (stops.Count>2) length+=Vector3.Distance(stops[^1],stops[0]);
+            return 800*stops.Count+Mathf.CeilToInt(length*12);
+        }
+        static readonly int[] MetroColors={0x6355c5,0x028d95,0xc54877,0x3464be,0xe98635,0x834793};
         public static readonly int[] Colors={0xe3a54f,0x499ab2,0xb675a6,0x57a772,0xc96954,0x9182bb};
         internal sealed class Line
         {
             public string Name;
             public int Color, Stop, Next, Boardings, Trips;
-            public bool Enabled=true, Connected;
+            public bool Enabled=true, Connected, Metro;
+            public int Seats=>Metro ? 54 : Capacity;
+            public int Upkeep=>Metro ? MetroUpkeep : MonthlyCost;
+            public string Mode=>Metro ? "Metro" : "Bus";
             public bool Active=>Enabled && Connected;
             public readonly List<Vector3> Stops=new();
             public readonly List<List<JourneyStep>> Legs=new();
@@ -77,7 +90,7 @@ namespace CityFoundry
         }
         public void Attach(StreetRoutes routes)=>PrepareGraph(routes);
 
-        public string Create(IReadOnlyList<Vector3> draft,RoadNetwork roads,LotZoning zoning,StreetRoutes routes)
+        public string Create(IReadOnlyList<Vector3> draft,RoadNetwork roads,LotZoning zoning,StreetRoutes routes,bool metro=false)
         {
             if (lines.Count>=MaxLines) return "All six line slots are in use.";
             if (draft.Count<2 || draft.Count>MaxStops) return "Choose between 2 and 12 distinct stops.";
@@ -86,9 +99,11 @@ namespace CityFoundry
                 if (!OnStreet(roads,draft[i])) return "Every stop needs a zoning street.";
                 for (int j=0;j<i;j++) if ((draft[i]-draft[j]).sqrMagnitude<9) return "Space stops at least 3 m apart.";
             }
+            int construction=metro ? TunnelPrice(draft) : 0;
+            if (metro && budget.Cash<construction) return "Not enough cash for stations and tunnels.";
             PrepareGraph(routes,draft);
             routes.Rebuild(roads,zoning);
-            var line=new Line { Name="Line "+(serial+1), Color=Colors[serial%Colors.Length] };
+            var line=new Line { Metro=metro, Name=(metro?"Metro ":"Line ")+(serial+1), Color=metro?MetroColors[serial%MetroColors.Length]:Colors[serial%Colors.Length] };
             line.Stops.AddRange(draft);
             RebuildLine(line,roads,routes);
             if (!line.Connected)
@@ -96,6 +111,7 @@ namespace CityFoundry
                 PrepareGraph(routes); routes.Rebuild(roads,zoning);
                 return "A bus needs a legal route between every stop and back to the first.";
             }
+            if (metro) budget.BuildTunnel(construction);
             serial++; lines.Add(line);
             PrepareGraph(routes);
             UpdateCost();
@@ -119,9 +135,16 @@ namespace CityFoundry
             for (int i=0;i<line.Stops.Count;i++)
             {
                 var a=line.Stops[i]; var b=line.Stops[(i+1)%line.Stops.Count];
+                if (line.Metro)
+                {
+                    if (!OnStreet(roads,a)) { Cancel(line); return; }
+                    line.Legs.Add(new List<JourneyStep>{new JourneyStep(b+Vector3.up*.14f,Motion.Driving,19f)});
+                    continue;
+                }
                 var centers=routes.LocalPath(a,b);
                 if (!OnStreet(roads,a) || centers==null || centers.Count<2) { Cancel(line); return; }
                 var leg=new List<JourneyStep>();
+                if (!running && i==0) line.Heading=(centers[1]-centers[0]).normalized;
                 routes.AddLanes(centers,0,(p,s)=>leg.Add(new JourneyStep(p,Motion.Driving,Mathf.Min(s,8f))));
                 leg.Add(new JourneyStep(b+Vector3.up*.14f,Motion.Driving,3));
                 line.Legs.Add(leg);
@@ -165,8 +188,8 @@ namespace CityFoundry
         void UpdateCost()
         {
             int active=0;
-            foreach (var line in lines) if (line.Active) active++;
-            budget.BusUpkeep=active*MonthlyCost;
+            foreach (var line in lines) if (line.Active) active+=line.Upkeep;
+            budget.BusUpkeep=active;
         }
 
         internal static float WalkLength(List<Vector3> path)
@@ -195,8 +218,9 @@ namespace CityFoundry
                         if (i==j || (destination.Center-line.Stops[j]).sqrMagnitude>WalkRadius*WalkRadius) continue;
                         var exit=routes.Feet.Path(line.Stops[j],destination.StreetAddress);
                         float to=WalkLength(exit)+Vector3.Distance(destination.Center,destination.StreetAddress);
-                        if (to>WalkRadius || from+to>=best) continue;
-                        best=from+to;
+                        float score=from+to-(line.Metro?3f:0f);
+                        if (to>WalkRadius || score>=best) continue;
+                        best=score;
                         ride=new TransitRide { Line=line,From=i,To=j,Approach=walk,Exit=exit,
                             Free=(origin.Policies & LocalPolicy.FreeFares)!=0 };
                     }
@@ -224,7 +248,7 @@ namespace CityFoundry
             }
             foreach (var t in line.Tickets)
             {
-                if (line.Riders>=Capacity) break;
+                if (line.Riders>=line.Seats) break;
                 if (t.Stage!=RideStage.Waiting || t.From!=line.Stop) continue;
                 t.Stage=RideStage.Riding; line.Riders++; line.Boardings++; Boardings++;
                 if (!t.Free) budget.CollectFare(TicketPrice);
@@ -233,7 +257,7 @@ namespace CityFoundry
         public float TerminusWait=>Mathf.Max(0,(150-budget.Funding.Rate(Department.Transit))*.08f);
         public void AddTraffic(LaneTraffic lanes)
         {
-            foreach (var line in lines) if (line.Active) lanes.Add(line.Position,line.Heading,line.Speed);
+            foreach (var line in lines) if (line.Active && !line.Metro) lanes.Add(line.Position,line.Heading,line.Speed);
         }
         public void Step(float seconds,LaneTraffic traffic=null)
         {
@@ -254,8 +278,8 @@ namespace CityFoundry
                     var delta=step.Point-line.Position;
                     float distance=delta.magnitude;
                     if (distance>.0001f) line.Heading=delta/distance;
-                    float speed=traffic?.Limit(line.Position,line.Heading,step.Speed)??step.Speed;
-                    if (traffic!=null) speed=Mathf.Min(speed,traffic.CrossingStep(line.Position,line.Heading,speed*time)/time);
+                    float speed=line.Metro ? step.Speed : traffic?.Limit(line.Position,line.Heading,step.Speed)??step.Speed;
+                    if (!line.Metro && traffic!=null) speed=Mathf.Min(speed,traffic.CrossingStep(line.Position,line.Heading,speed*time)/time);
                     line.Speed=speed;
                     if (speed<=.001f) break;
                     float used=Mathf.Min(time,distance/speed);

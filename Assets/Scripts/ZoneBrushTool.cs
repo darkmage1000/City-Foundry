@@ -11,7 +11,7 @@ namespace CityFoundry
         bool DrawZoneBrush()
         {
             var r=BrushPanel; Box(r,Ink);
-            GUI.Label(new Rect(r.x+11,r.y+8,128,22),"Zoning brush",body);
+            Caption(new Rect(r.x+11,r.y+8,128,22),"Zoning brush",body);
             for (int i=0;i<3;i++)
             {
                 var mode=(ZoneBrush)i;

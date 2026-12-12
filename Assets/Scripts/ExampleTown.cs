@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace CityFoundry
 {
-    internal static class ExampleTown
+    internal static partial class ExampleTown
     {
         public static CitySave.World Harbor()
         {

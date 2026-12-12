@@ -44,6 +44,19 @@ namespace CityFoundry
             ApplyPose();
         }
 
+        internal void Tour(Vector3 eye,Quaternion heading)
+        {
+            view.orthographic=false;
+            view.fieldOfView=63;
+            view.nearClipPlane=.065f;
+            transform.SetPositionAndRotation(eye,heading);
+        }
+        internal void ReturnToMap()
+        {
+            view.orthographic=true;
+            view.nearClipPlane=.3f;
+            ApplyPose();
+        }
         void ApplyPose()
         {
             focus.x = Mathf.Clamp(focus.x, RoadNetwork.MinX * RoadNetwork.Spacing, RoadNetwork.MaxX * RoadNetwork.Spacing);

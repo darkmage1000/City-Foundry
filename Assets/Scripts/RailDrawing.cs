@@ -8,8 +8,8 @@ namespace CityFoundry
         readonly MapMesh network, vehicles, pointer;
         public RailDrawing(Transform parent, Material material)
         {
-            network = new MapMesh(parent,"Railway and platforms",material);
-            vehicles = new MapMesh(parent,"Passenger shuttles",material);
+            network = new MapMesh(parent,"Railway and platforms",material,true);
+            vehicles = new MapMesh(parent,"Passenger shuttles",material,true);
             pointer = new MapMesh(parent,"Rail placement cursor",material);
         }
 

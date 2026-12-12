@@ -14,6 +14,7 @@ namespace CityFoundry
         internal NaturalResources Resources;
         internal RegionalRail Regional;
         internal CityHarbor Harbor;
+        internal CityAviation Aviation;
         static readonly int[] BuyPrice = { 90, 90, 90, 90, 70 };
         static readonly int[] SellPrice = { 38, 38, 38, 38, 42 };
         public readonly int[] Made = new int[5], Local = new int[5], Imported = new int[5], Exported = new int[5], Stored = new int[5];
@@ -45,7 +46,7 @@ namespace CityFoundry
             IdleSources = IdleFactories = IdleShops = 0;
             for (int i=0;i<Exported.Length;i++)
             {
-                Exported[i]=(Regional?.SettleExports(i)??0)+(Harbor?.SettleExports(i)??0);
+                Exported[i]=(Regional?.SettleExports(i)??0)+(Harbor?.SettleExports(i)??0)+(Aviation?.SettleExports(i)??0);
                 ExportIncome+=(long)Exported[i]*SellPrice[i];
             }
             var markets = new List<Market>();
@@ -120,10 +121,11 @@ namespace CityFoundry
         }
         bool TerminalImport(BuildingLot customer,Cargo item,StreetRoutes streets,long funds)
         {
-            FreightTerminal platform=(FreightTerminal)Regional?.Transfer(customer,streets,item,false) ?? Harbor?.Transfer(customer,streets,item,false);
+            FreightTerminal platform=(FreightTerminal)Regional?.Transfer(customer,streets,item,false) ?? (FreightTerminal)Harbor?.Transfer(customer,streets,item,false) ?? Aviation?.Transfer(customer,streets,item,false);
             if (platform==null || !Import(item,funds)) return false;
             platform.Adjust(item,-1);
             if (platform is CityHarbor.Port) Harbor.Data.imports++;
+            if (platform is CityAviation.Terminal airport) airport.imports++;
             return true;
         }
         bool TakeStored(Market market,bool finished)
@@ -215,7 +217,7 @@ namespace CityFoundry
             int item=(int)cargo;
             while (lot.FreightStock>0)
             {
-                FreightTerminal platform=(FreightTerminal)Regional?.Transfer(lot,streets,cargo,true) ?? Harbor?.Transfer(lot,streets,cargo,true);
+                FreightTerminal platform=(FreightTerminal)Regional?.Transfer(lot,streets,cargo,true) ?? (FreightTerminal)Harbor?.Transfer(lot,streets,cargo,true) ?? Aviation?.Transfer(lot,streets,cargo,true);
                 if (platform==null) break;
                 int load=Math.Min(lot.FreightStock,platform.ExportCapacity-platform.WaitingCargo);
                 platform.outbound[item]+=load; lot.FreightStock-=load;

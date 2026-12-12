@@ -4,12 +4,12 @@ using static CityFoundry.MapMesh;
 
 namespace CityFoundry
 {
-    internal sealed class CivicDrawing
+    internal sealed partial class CivicDrawing
     {
         sealed class BusView { public Transform Body; public MapMesh Mesh; }
         readonly Transform root, lampsRoot;
         readonly Material material;
-        readonly MapMesh overlay, pointer, stops, lamps,rotors,paths,signals,festival,waterPlume;
+        readonly MapMesh crossings, overlay, pointer, stops, lamps,rotors,paths,signals,festival,waterPlume;
         int waterRevision=-1;
         BuildingLot festivalSite;
         readonly List<BuildingLot> turbines=new();
@@ -29,14 +29,17 @@ namespace CityFoundry
         public CivicDrawing(Transform root,Material material)
         {
             this.root=root; this.material=material;
+            planes=new MapMesh(root,"Airport departures",material,true);
+            floodWorks=new MapMesh(root,"Storm drains and seawalls",material,true);
             waterPlume=new MapMesh(root,"Coastal discharge",material);
             festival=new MapMesh(root,"Festival decorations",material);
+            crossings=new MapMesh(root,"Pedestrian crossings",material);
             signals=new MapMesh(root,"Intersection lights",material);
             paths=new MapMesh(root,"Pedestrian paths",material);
             rotors=new MapMesh(root,"Wind rotors",material);
             overlay=new MapMesh(root,"Planning overlays",material);
             pointer=new MapMesh(root,"Planning cursor",material);
-            stops=new MapMesh(root,"Bus stop flags",material);
+            stops=new MapMesh(root,"Bus stop flags",material,true);
             lampsRoot=new GameObject("Evening street lights").transform; lampsRoot.SetParent(root,false);
             lamps=new MapMesh(lampsRoot,"Street lamps",material); lampsRoot.gameObject.SetActive(false);
         }
@@ -83,11 +86,49 @@ namespace CityFoundry
                 paths.Strip(entry.A+Vector3.up*.13f,entry.B+Vector3.up*.13f,.67f,Tint(0xc8b799));
             paths.Apply();
         }
+        public void CycleMap(RoadNetwork roads,CityWalkways walks)
+        {
+            overlay.Clear();
+            foreach (var r in roads.Segments)
+            {
+                if (!r.Profile.Sidewalks) continue;
+                overlay.Strip(RoadNetwork.World(r.Start,.27f),RoadNetwork.World(r.End,.27f),
+                    r.Cycle?1.15f:.54f,Tint(r.Cycle?0x2eedac:0x9aa5aa));
+            }
+            foreach (var span in walks.Paths)
+                overlay.Strip(span.A+Vector3.up*.29f,span.B+Vector3.up*.29f,.6f,Tint(0xf9c957));
+            overlay.Apply();
+        }
         public void StopPointer(Vector3? p)
         {
             pointer.Clear();
             if (p.HasValue) pointer.Disc(p.Value+Vector3.up*.26f,1f,Tint(0xffd37c));
             pointer.Apply();
+        }
+        public void Crosswalks(CitySignals network)
+        {
+            crossings.Clear();
+            foreach (var j in network.Junctions)
+            {
+                for (int i=0;i<j.Arms.Length;i++)
+                {
+                    var arm=j.Arms[i];
+                    float half=j.ArmWidths[i];
+                    if (half<1) continue;
+                    var side=Vector3.Cross(Vector3.up,arm);
+                    Vector3 center=j.Center+arm*(j.Width+.68f);
+                    center.y=.161f;
+                    int bars=Mathf.FloorToInt((half-.18f)/.45f);
+                    for (int k=-bars;k<=bars;k++)
+                    {
+                        var stripe=center+side*(k*.45f);
+                        crossings.Strip(stripe-arm*.45f,stripe+arm*.45f,.23f,Tint(0xe1e3d7));
+                    }
+                    var hold=center+arm*.75f;
+                    crossings.Strip(hold-side*.06f,hold-side*(half-.12f),.12f,Tint(0xf1f1e4));
+                }
+            }
+            crossings.Apply();
         }
         public void Signals(CitySignals network)
         {
@@ -101,7 +142,7 @@ namespace CityFoundry
                     var post=new BuildingLot(p,side,arm,.25f,halfDepth:3.2f);
                     WorkplaceDrawing.Box(signals,post,-.06f,.06f,-.06f,.06f,.12f,1.84f,Tint(0x64716b));
                     WorkplaceDrawing.Box(signals,post,-.23f,.23f,-.18f,.18f,1.55f,2.17f,Tint(0x414d4c));
-                    var light=Tint(j.Green(-arm,network.Time)?0x95dc87:0xf37b59);
+                    var light=Palette(j.Green(-arm,network.Time)?0x95dc87:0xf37b59,.1f);
                     WorkplaceDrawing.Box(signals,post,-.15f,.15f,.17f,.21f,1.73f,2.03f,light);
                     signals.Disc(p+Vector3.up*2.20f,.18f,light,8);
                 }
@@ -360,6 +401,16 @@ namespace CityFoundry
                     var side=Vector3.Cross(Vector3.up,along);
                     var p=point+side*(r.Profile.Pavement/2+.20f);
                     var sign=new BuildingLot(p,along,side,.3f,halfDepth:3.2f);
+                    if (line.Metro)
+                    {
+                        void Canopy(float a,float b,float c,float d,float lo,float hi,int color)=>
+                            WorkplaceDrawing.Box(stops,sign,a,b,c,d,lo,hi,Tint(color));
+                        Canopy(-1.12f,1.12f,-.42f,.42f,.08f,.21f,0x344558);
+                        for (int k=-1;k<=1;k+=2) Canopy(k-.06f,k+.06f,-.09f,.09f,.2f,1.82f,0x284457);
+                        Canopy(-1.24f,1.24f,-.54f,.54f,1.76f,1.94f,line.Color);
+                        Canopy(-.39f,.39f,-.39f,.39f,1.94f,1.99f,0xfdf2c7);
+                        continue;
+                    }
                     WorkplaceDrawing.Box(stops,sign,-.07f,.07f,-.07f,.07f,.1f,1.95f,Tint(0x586565));
                     WorkplaceDrawing.Box(stops,sign,-.32f,.32f,-.09f,.09f,1.53f,2.02f,Tint(line.Color));
                 }
@@ -373,7 +424,7 @@ namespace CityFoundry
             }
             foreach (var line in buses.Lines)
             {
-                if (vehicles.ContainsKey(line)) continue;
+                if (line.Metro || vehicles.ContainsKey(line)) continue;
                 var t=new GameObject(line.Name+" bus").transform; t.SetParent(root,false);
                 var mesh=new MapMesh(t,"Transit bus",material);
                 void Box(float l,float r,float f,float b,float low,float h,int c)=>
@@ -410,8 +461,8 @@ namespace CityFoundry
                     var p=a+dir*d+side*(r.Profile.Pavement/2+.35f);
                     var post=new BuildingLot(p,dir,side,.12f,halfDepth:3.2f);
                     WorkplaceDrawing.Box(lamps,post,-.055f,.055f,-.055f,.055f,.13f,1.92f,Tint(0x728478));
-                    lamps.Disc(p+Vector3.up*1.97f,.24f,Tint(0xffe5a2),8);
-                    lamps.Disc(p-side*.4f+Vector3.up*.166f,.56f,Tint(0xb5a273),12);
+                    lamps.Disc(p+Vector3.up*1.97f,.24f,Palette(0xffe5a2,.1f),8);
+                    lamps.Disc(p-side*.4f+Vector3.up*.166f,.56f,Palette(0x877b55,.1f),12);
                 }
             }
             lamps.Apply();
@@ -422,7 +473,7 @@ namespace CityFoundry
         }
         public void Dispose()
         {
-            signals.Dispose(); festival.Dispose(); waterPlume.Dispose(); paths.Dispose(); rotors.Dispose(); overlay.Dispose(); pointer.Dispose(); stops.Dispose(); lamps.Dispose();
+            planes.Dispose(); crossings.Dispose(); floodWorks.Dispose(); signals.Dispose(); festival.Dispose(); waterPlume.Dispose(); paths.Dispose(); rotors.Dispose(); overlay.Dispose(); pointer.Dispose(); stops.Dispose(); lamps.Dispose();
             foreach (var v in vehicles.Values) v.Mesh.Dispose();
         }
     }

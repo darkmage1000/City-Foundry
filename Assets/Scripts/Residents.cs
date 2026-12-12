@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CityFoundry
 {
     internal enum Errand { Home, Work, Shop, Walk, Park }
-    internal enum Motion { Inside, Walking, Driving, Waiting, Riding }
+    internal enum Motion { Inside, Walking, Driving, Waiting, Riding, Cycling }
 
     internal readonly struct JourneyStep
     {
@@ -29,6 +29,8 @@ namespace CityFoundry
         public Vector3 Car, Person, CarFacing, Facing;
         public int Bay, SiteBay, Next, Routine;
         public float Wait, WalkTime, MovingSpeed;
+        public TripNote Current;
+        public readonly List<TripNote> Trips=new(5);
         public readonly List<JourneyStep> Steps = new();
         public bool Traveling => Ticket!=null || Next < Steps.Count;
         public bool OnRoad => Next<Steps.Count && Mode==Motion.Driving && Steps[Next].Speed>=3;
@@ -50,15 +52,16 @@ namespace CityFoundry
                 {
                     if (Ticket.Stage==RideStage.Waiting) return "Waiting for "+Ticket.ServiceName;
                     if (Ticket.Stage==RideStage.Riding) return "Riding "+Ticket.ServiceName;
-                    return Ticket.Ferry!=null?"Walking to the ferry pier":Ticket.Train==null?"Walking to the bus stop":"Walking to the rail station";
+                    return Ticket.Ferry!=null?"Walking to the ferry pier":Ticket.Train!=null?"Walking to the rail station":Ticket.Line.Metro?"Walking to the metro":"Walking to the bus stop";
                 }
+                if (Mode==Motion.Cycling) return "Cycling "+(Purpose==Errand.Home?"home":Purpose==Errand.Work?"to work":Purpose==Errand.Park?"to the park":"to shop");
                 if (Purpose==Errand.Park && Ticket==null) return Traveling ? "Heading to "+(Target!=null?Recreation.Name(Target.Use):"the park") : Site.Use==BuildTool.Park?"Visiting the park":"Visiting "+Recreation.Name(Site.Use);
                 if (Traveling && CarSite!=null && Target!=null && Purpose!=Errand.Walk) return "Walking to "+(Purpose==Errand.Home ? "home" : Purpose==Errand.Work ? "work" : "the shop");
                 if (Purpose == Errand.Walk) return "Walking around the neighborhood";
                 if (Traveling)
                 {
                     string where = Purpose == Errand.Home ? "home" : Purpose == Errand.Work ? "work" : "the shop";
-                    if (Mode == Motion.Driving) return "Driving to " + where;
+                    if (Mode == Motion.Driving) return Purpose==Errand.Home ? "Driving home" : "Driving to " + where;
                     return Next == 0 ? "Walking to the car" : "Walking from the car";
                 }
                 return Purpose == Errand.Work ? "Working a shift" : Purpose == Errand.Shop ? "Shopping" : "At home";
@@ -72,7 +75,7 @@ namespace CityFoundry
         }
         public void ResetHome()
         {
-            CityBuses.Abandon(Ticket); Ticket=null; CarSite=Home;
+            Current=default; CityBuses.Abandon(Ticket); Ticket=null; CarSite=Home;
             Site=Home; Target=null; Steps.Clear(); Next=Bay=SiteBay=0;
             Purpose=Errand.Home; Mode=Motion.Inside;
             Car=Residents.Parking(Home,0); Person=Residents.Door(Home);
@@ -93,6 +96,7 @@ namespace CityFoundry
         StreetRoutes routes;
         public PassengerRail Rail;
         public CityHarbor Harbor;
+        public int BikeTrips { get; private set; }
         public CityBuses Buses { get; set; }
         public bool Night { get; set; }
 
@@ -206,7 +210,7 @@ namespace CityFoundry
             return -1;
         }
 
-        bool CanCommute(BuildingLot a,BuildingLot b)=>routes.RoundTrip(a,b) || routes.Walkable(a,b) || (FindTransit(a,b,false)!=null && FindTransit(b,a,false)!=null);
+        bool CanCommute(BuildingLot a,BuildingLot b)=>routes.RoundTrip(a,b) || routes.Walkable(a,b) || CycleRoute(a,b)!=null || (FindTransit(a,b,false)!=null && FindTransit(b,a,false)!=null);
 
         TransitRide FindTransit(BuildingLot from,BuildingLot to,bool reserve)
         {
@@ -224,11 +228,26 @@ namespace CityFoundry
             }
             return ride;
         }
+        List<Vector3> CycleRoute(BuildingLot from,BuildingLot to)
+        {
+            if ((from.Center-to.Center).sqrMagnitude<64) return null;
+            return routes.Feet.Path(from.StreetAddress,to.StreetAddress,false,125,true);
+        }
         bool Drive(Resident r,BuildingLot to,Errand purpose)
         {
             if (to==null) return false;
             if (r.CarSite==r.Home)
             {
+                var bike=CycleRoute(r.Site,to);
+                // Some residents will trade a long ride for a train or bus.
+                if (bike!=null && (r.Id%3==0 || CityBuses.WalkLength(bike)<24 || FindTransit(r.Site,to,false)==null))
+                {
+                    r.Target=to; r.Purpose=purpose; r.Next=0; r.Steps.Clear();
+                    r.Mode=Motion.Cycling;
+                    foreach (var p in bike) r.Steps.Add(new JourneyStep(p+Vector3.up*.05f,Motion.Cycling,5.1f));
+                    r.Steps.Add(new JourneyStep(Door(to),Motion.Cycling,2.2f));
+                    return true;
+                }
                 bool park=purpose==Errand.Park || Recreation.Park(r.Site.Use);
                 var foot=routes.Feet.Path(r.Site.StreetAddress,to.StreetAddress,!park,65);
                 if (foot!=null) { r.Target=to; r.Purpose=purpose; StartStreetWalk(r,foot,to); return true; }
@@ -329,12 +348,13 @@ namespace CityFoundry
                 float time=seconds;
                 while (time>0)
                 {
+                    if (r.Traveling && r.Current.mode==null) r.Current.Start(r);
                     if (r.Ticket!=null)
                     {
                         var ride=r.Ticket;
                         if (ride.Stage==RideStage.Cancelled) { r.ResetHome(); break; }
-                        if (ride.Stage==RideStage.Waiting) { r.Mode=Motion.Waiting; break; }
-                        if (ride.Stage==RideStage.Riding) { r.Mode=Motion.Riding; r.Person=ride.Position; break; }
+                        if (ride.Stage==RideStage.Waiting) { r.Mode=Motion.Waiting; r.Current.Wait(time); break; }
+                        if (ride.Stage==RideStage.Riding) { r.Mode=Motion.Riding; r.Person=ride.Position; r.Current.seconds+=time; break; }
                         if (ride.Stage==RideStage.Exit)
                         {
                             r.Person=ride.Arrival+Vector3.up*.18f;
@@ -349,6 +369,7 @@ namespace CityFoundry
                         if (time<=0) break;
                         Depart(r);
                         if (!r.Traveling) continue;
+                        r.Current.Start(r);
                     }
                     var step=r.Steps[r.Next];
                     r.Mode=step.Mode;
@@ -363,22 +384,28 @@ namespace CityFoundry
                         if (r.OnRoad) speed=lanes.Limit(current,heading,speed);
                         speed=Mathf.Min(speed,lanes.CrossingStep(current,heading,speed*time,drives)/time);
                     }
+                    if (drives && heading.sqrMagnitude>.5f) r.CarFacing=heading;
                     r.MovingSpeed=speed;
-                    if (speed<=.001f) break;
+                    if (speed<=.001f) { r.Current.Wait(time); break; }
                     float used=Mathf.Min(time,distance/speed);
                     Vector3 p=distance<=speed*time ? step.Point : current+heading*(used*speed);
-                    if (drives) { r.Car=r.Person=p; if (heading.sqrMagnitude>.5f) r.CarFacing=heading; }
+                    if (drives) r.Car=r.Person=p;
                     else { r.Person=p; r.WalkTime+=used; if (heading.sqrMagnitude>.5f) r.Facing=heading; }
-                    time-=used;
+                    time-=used; r.Current.seconds+=used;
                     if (Vector3.Distance(p,step.Point)>.0001f) break;
                     r.Next++;
                     if (r.Next==r.Steps.Count)
                     {
                         if (r.Ticket!=null)
                         {
-                            r.Ticket.Stage=RideStage.Waiting; r.Mode=Motion.Waiting; break;
+                            r.Ticket.Stage=RideStage.Waiting; r.Mode=Motion.Waiting; r.Current.Wait(time); break;
                         }
+                        if (r.Mode==Motion.Cycling) BikeTrips++;
                         r.Site=r.Target;
+                        r.Current.arrival=r.Site.AddressLabel??PropertyRegister.Name(r.Site.Use);
+                        if (r.Trips.Count==5) r.Trips.RemoveAt(4);
+                        r.Trips.Insert(0,r.Current);
+                        r.Current=default;
                         if (r.Purpose==Errand.Park && Recreation.Park(r.Site.Use)) { r.Site.LocalVisits++; r.Home.LeisureMonths=2; Events?.Admit(r.Site,1,r.Id); }
                         if (r.CarSite==null) r.CarSite=r.Site;
                         r.SiteBay=r.Bay; r.Target=null; r.Mode=Motion.Inside;

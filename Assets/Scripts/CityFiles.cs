@@ -108,6 +108,15 @@ namespace CityFoundry
             }
             catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not load this city. "+e.Message; }
         }
+        void LoadMeridian()
+        {
+            try
+            {
+                pendingCity=ExampleTown.Meridian(); pendingFocus=new Vector3(-3,0,-5);
+                pendingYaw=24; pendingPitch=50; pendingZoom=49; ReloadMap();
+            }
+            catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not open Meridian. "+e.Message; }
+        }
         void LoadExample()
         {
             try
@@ -140,7 +149,11 @@ namespace CityFoundry
             try { pendingYaw=14; pendingPitch=57; pendingCity=ExampleTown.Freight(); pendingFocus=new Vector3(30,0,9); pendingZoom=32; ReloadMap(); }
             catch (Exception e) { pendingCity=null; hud.PlanMessage="Could not open freight town. "+e.Message; }
         }
-        void ReloadMap()=>SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        void ReloadMap(bool home=false)
+        {
+            startingCity=!home;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
     }
     internal sealed partial class RoadHud
     {
@@ -163,27 +176,36 @@ namespace CityFoundry
         }
         PlanningAction DrawFiles(float x,float y)
         {
-            GUI.Label(new Rect(x+22,y+100,280,23),"Local city saves",darkText);
+            Caption(new Rect(x+22,y+100,280,23),"Local city saves",darkText);
             if (ToolButton(new Rect(x+360,y+98,211,28),"Camera & viewpoints",false)) return PlanningAction.Views;
             if (ToolButton(new Rect(x+578,y+98,225,28),"Name & autosaves",false)) return PlanningAction.Settings;
+            if (Trial.Active)
+            {
+                Caption(new Rect(x+22,y+166,750,35),"Your original city is protected",darkNumber);
+                Caption(new Rect(x+22,y+218,770,32),"Finish this trial to save, load or start another city. Your regular saves are unchanged.",darkText);
+                if (ToolButton(new Rect(x+22,y+280,224,35),"Review trial",true)) return PlanningAction.Trial;
+                return PlanningAction.None;
+            }
             for (int i=0;i<fileLabels.Length;i++)
             {
                 var row=new Rect(x+21,y+133+i*51,783,43);
-                Box(row,i+1==FileSlot ? Mint : MapMesh.Tint(0xe6e9df));
-                GUI.Label(new Rect(row.x+12,row.y+10,112,25),"City "+(i+1),darkText);
-                GUI.Label(new Rect(row.x+124,row.y+10,645,25),fileLabels[i],darkText);
+                Box(row,i+1==FileSlot ? Mint : Mist);
+                Caption(new Rect(row.x+12,row.y+10,112,25),"City "+(i+1),darkText);
+                Caption(new Rect(row.x+124,row.y+10,645,25),fileLabels[i],darkText);
                 if (GUI.Button(row,GUIContent.none,GUIStyle.none)) { FileSlot=i+1; fileConfirm=PlanningAction.None; PlanMessage=""; }
             }
             if (fileConfirm!=PlanningAction.None)
             {
                 string question=fileConfirm==PlanningAction.Load ? $"Load city {FileSlot} and replace the current session?" :
+                    fileConfirm==PlanningAction.TitleMenu ? "Return to the main menu? Unsaved changes will be lost." :
+                    fileConfirm==PlanningAction.Meridian ? "Open Meridian? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.HarborTown ? "Open Gull Harbor? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.CrossingTown ? "Open Founders Crossing? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.FreightTown ? "Open Cedar Junction? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.ExampleTown ? "Open Juniper Square? Unsaved changes to this session will be lost." :
                     fileConfirm==PlanningAction.NewCity ? "Start a new city? Unsaved progress will be lost." :
                     occupied[FileSlot-1] ? $"Overwrite city {FileSlot}? A backup of the previous save will be kept." : $"Save the current city in slot {FileSlot}?";
-                GUI.Label(new Rect(x+21,y+296,780,26),question,darkText);
+                Caption(new Rect(x+21,y+296,780,26),question,darkText);
                 if (ToolButton(new Rect(x+21,y+333,170,34),"Confirm",true)) { var a=fileConfirm; fileConfirm=PlanningAction.None; return a; }
                 if (ToolButton(new Rect(x+198,y+333,160,34),"Cancel",false)) fileConfirm=PlanningAction.None;
             }
@@ -195,12 +217,14 @@ namespace CityFoundry
                     fileConfirm=PlanningAction.Save;
                 }
                 if (occupied[FileSlot-1] && ToolButton(new Rect(x+201,y+306,150,35),"Load slot",false)) fileConfirm=PlanningAction.Load;
-                if (ToolButton(new Rect(x+357,y+306,230,35),"Example · Juniper Square",false)) fileConfirm=PlanningAction.ExampleTown;
+                if (ToolButton(new Rect(x+357,y+306,230,35),"Juniper Square",false)) fileConfirm=PlanningAction.ExampleTown;
                 if (ToolButton(new Rect(x+593,y+306,211,35),"Start new city",false)) fileConfirm=PlanningAction.NewCity;
-                if (ToolButton(new Rect(x+21,y+350,246,33),"Example · Gull Harbor",false)) fileConfirm=PlanningAction.HarborTown;
+                if (ToolButton(new Rect(x+21,y+350,160,33),"Gull Harbor",false)) fileConfirm=PlanningAction.HarborTown;
+                if (ToolButton(new Rect(x+187,y+350,164,33),"Meridian",true)) fileConfirm=PlanningAction.Meridian;
                 if (ToolButton(new Rect(x+593,y+350,211,33),"Founders Crossing",false)) fileConfirm=PlanningAction.CrossingTown;
-                if (ToolButton(new Rect(x+357,y+350,230,33),"Example · Cedar Junction",false)) fileConfirm=PlanningAction.FreightTown;
-                GUI.Label(new Rect(x+21,y+392,782,25),PlanMessage.Length>0?PlanMessage:"Cities reopen paused. F5 opens Save and F9 opens Load.",darkText);
+                if (ToolButton(new Rect(x+357,y+350,230,33),"Cedar Junction",false)) fileConfirm=PlanningAction.FreightTown;
+                if (ToolButton(new Rect(x+593,y+395,211,32),"Return to main menu",false)) fileConfirm=PlanningAction.TitleMenu;
+                Caption(new Rect(x+21,y+395,560,32),PlanMessage.Length>0?PlanMessage:"Try Meridian for metro, cycling and flights. F5 saves and F9 loads.",darkText);
             }
             return PlanningAction.None;
         }

@@ -154,6 +154,7 @@ namespace CityFoundry
         public MunicipalFleet Services;
         public CityBuses Buses { get; set; }
         public CityHarbor Harbor;
+        public CityAviation Aviation;
         readonly LaneTraffic lanes = new();
         public int WeatherSpeed { set=>lanes.WeatherSpeed=value; }
         public CitySignals Signals { set=>lanes.Signals=value; }
@@ -169,13 +170,16 @@ namespace CityFoundry
                 foreach (var person in residents.People)
                 {
                     if (person.Mode==Motion.Driving && person.Traveling) lanes.Add(person.Car,person.CarFacing,person.MovingSpeed);
-                    else if (person.Mode==Motion.Walking && person.Traveling) lanes.AddWalker(person.Person);
+                    else if ((person.Mode==Motion.Walking || person.Mode==Motion.Cycling) && person.Traveling) lanes.AddWalker(person.Person);
                 }
                 foreach (var platform in rail.Region.AllPlatforms)
                     if (platform.tour!=null) lanes.AddWalker(platform.tour.Position);
                 Services?.AddTraffic(lanes);
                 Buses?.AddTraffic(lanes);
                 if (Harbor?.Data.tour!=null) lanes.AddWalker(Harbor.Data.tour.Position);
+                if (Aviation!=null)
+                    foreach (var field in Aviation.Data.fields)
+                        if (field.tour!=null) lanes.AddWalker(field.tour.Position);
                 rail.Crossings.Update(rail,lanes,dt/steps);
                 rail.Advance(dt/steps,true);
                 MoveVehicles(dt/steps);
@@ -195,7 +199,7 @@ namespace CityFoundry
                 if (r.OnRoad) sample.Record(roads,r.Car,r.MovingSpeed,r.Steps[r.Next].Speed);
             if (Buses!=null)
                 foreach (var line in Buses.Lines)
-                    if (line.Active && line.Dwell<=0) sample.Record(roads,line.Position,line.Speed,line.Legs[line.Stop][line.Next].Speed);
+                    if (line.Active && !line.Metro && line.Dwell<=0) sample.Record(roads,line.Position,line.Speed,line.Legs[line.Stop][line.Next].Speed);
             if (Services!=null)
                 foreach (var u in Services.Units)
                     if (u.Phase!=CrewPhase.Working) sample.Record(roads,u.Position,u.Speed,u.Path[u.Next].Speed);

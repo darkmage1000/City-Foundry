@@ -19,10 +19,11 @@ namespace CityFoundry
         public static void Draw(MapMesh mesh, BuildingLot lot, float width)
         {
             bool tower = lot.Use == BuildTool.OfficeTower;
-            int floors = tower ? 12 + lot.Style % 3 : 3 + lot.Style % 2;
+            int variant=Mathf.Abs(Mathf.RoundToInt(lot.Center.x*3+lot.Center.z*7))%4;
+            int floors = tower ? 10 + variant*3 : 3 + lot.Style % 2;
             const float floorHeight = .91f;
-            int glass = tower ? 0x4b8192 : 0x648487;
-            int trim = tower ? 0xccd6ce : 0xd4bc98;
+            int glass = tower ? variant switch {0=>0x4f8991,1=>0x456d91,2=>0x527f87,_=>0x465f7c} : 0x648487;
+            int trim = tower ? variant switch {0=>0xb5ccbf,1=>0xe8ddbf,2=>0x98bcb2,_=>0xb7c4da} : 0xd4bc98;
             void Box(float x, float front, float back, float low, float high, int color) =>
                 WorkplaceDrawing.Box(mesh,lot,-x,x,front,back,low,high,Tint(color));
 
@@ -32,7 +33,7 @@ namespace CityFoundry
             float roof = 1.42f;
             for (int floor = 0; floor < floors; floor++)
             {
-                bool setback = tower && floor >= floors-3;
+                bool setback = tower && floor >= floors-variant-1;
                 float x = width * (setback ? .71f : .94f);
                 float front = setback ? -.99f : -1.63f;
                 Box(x,front,2.25f,roof,roof+floorHeight,glass);
@@ -40,6 +41,23 @@ namespace CityFoundry
                 {
                     float mullion = x*i*.67f;
                     WorkplaceDrawing.Box(mesh,lot,mullion-.027f,mullion+.027f,front-.02f,front,roof,roof+floorHeight,Tint(trim));
+                }
+                if (tower)
+                {
+                    var lit=WindowTint(0x7fa9b1,lot);
+                    float y=roof+.19f;
+                    foreach (int side in new[]{-1,1})
+                    {
+                        float edge=side*x;
+                        for (int pane=0;pane<4;pane++)
+                        {
+                            float at=front+.17f+pane*(2.16f-front)/4;
+                            Color panel=(floor+pane+lot.Style)%3==0?lit:Tint(0x79a1af);
+                            WorkplaceDrawing.Box(mesh,lot,edge-.023f,edge+.023f,at,at+.49f,y,y+.43f,panel);
+                        }
+                        if ((floor+side+lot.Style)%3!=0)
+                            WorkplaceDrawing.Box(mesh,lot,(side-.62f)*x*.48f,(side+.62f)*x*.48f,front-.034f,front,y,y+.44f,lit);
+                    }
                 }
                 roof += floorHeight;
                 Box(x+.04f,front-.04f,2.3f,roof-.13f,roof,trim);
